@@ -546,6 +546,7 @@ export const api = {
       serialNumber?: string;
       supplierId?: string | null;
       suppliers?: string[];
+      receivedAccessories?: string | null;
     },
   ) =>
     request<{ data: StockItem }>(`/stock/${id}`, {
@@ -811,6 +812,8 @@ export const api = {
       imei?: string;
       serialNumber?: string;
       purchasePrice: number;
+      /** Second hand: what came with it, "BOX,CHARGER". */
+      receivedAccessories?: string | null;
     }>;
     payment?: PaymentAtPurchase | null;
   }) =>

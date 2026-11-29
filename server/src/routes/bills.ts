@@ -374,11 +374,38 @@ billsRouter.get("/exchange-intake", async (req, res, next) => {
       if (!item) continue;
       res.json({
         data: {
+          source: "EXCHANGE",
           billId: bill.id,
           invoiceNumber: bill.invoiceNumber,
           billDate: bill.billDate.toISOString(),
           customerName: bill.customerName,
           accessories: item.accessories ?? [],
+        },
+      });
+      return;
+    }
+    // Bought second hand from a seller: what was ticked when adding the stock.
+    const unit = await prisma.stockItem.findFirst({
+      where: { imei, condition: "USED", receivedAccessories: { not: null } },
+      select: {
+        receivedAccessories: true,
+        createdAt: true,
+        supplier: { select: { name: true } },
+        purchaseItem: { select: { purchase: { select: { purchaseDate: true } } } },
+      },
+    });
+    if (unit) {
+      res.json({
+        data: {
+          source: "PURCHASE",
+          billId: null,
+          invoiceNumber: null,
+          billDate: (unit.purchaseItem?.purchase.purchaseDate ?? unit.createdAt).toISOString(),
+          customerName: unit.supplier?.name ?? "",
+          accessories: parseIncludedAccessories(unit.receivedAccessories).map((key) => ({
+            key,
+            status: "GIVEN",
+          })),
         },
       });
       return;

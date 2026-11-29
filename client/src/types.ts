@@ -444,6 +444,8 @@ export type StockItem = {
   imei: string | null;
   serialNumber?: string | null;
   purchasePrice: number;
+  /** Second hand: what came with it from the seller, "BOX,CHARGER". */
+  receivedAccessories?: string | null;
   suppliers: string[];
   supplierId?: string | null;
   supplierName?: string | null;
@@ -895,10 +897,12 @@ export type ReturnLookup = {
   alreadyReturned: { createdAt: string; note: string | null } | null;
 };
 
-/** Accessories that came in with a second-hand phone on its exchange bill. */
+/** Accessories that came in with a second-hand phone (exchange bill or purchase). */
 export type ExchangeIntake = {
-  billId: string;
-  invoiceNumber: string;
+  /** EXCHANGE: taken on an exchange bill; PURCHASE: bought second hand from a seller. */
+  source?: "EXCHANGE" | "PURCHASE";
+  billId: string | null;
+  invoiceNumber: string | null;
   billDate: string;
   customerName: string;
   accessories: ExchangeAccessory[];

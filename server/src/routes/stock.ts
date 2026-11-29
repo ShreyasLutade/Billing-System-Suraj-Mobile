@@ -5,6 +5,7 @@ import { normalizeCapacity } from "../lib/capacity";
 import { requireAdmin } from "../middleware/auth";
 import { upsertSupplierByName } from "../services/suppliers";
 import { intakeKindFromNote, retireStockImei } from "../services/stockSync";
+import { parseIncludedAccessories, serializeIncludedAccessories } from "../lib/exchangeItems";
 import { binStockItem } from "../services/recycleBin";
 import { buildStockExportPdf } from "../services/stockExportPdf";
 import { applyPendingReturnCredits } from "../services/productReturns";
@@ -45,6 +46,7 @@ function mapStockItem(item: {
   imei: string | null;
   serialNumber?: string | null;
   purchasePrice: number;
+  receivedAccessories?: string | null;
   suppliers: string;
   supplierId?: string | null;
   status: string;
@@ -785,6 +787,8 @@ const updateStockSchema = z
       .max(1)
       .optional()
       .default([]),
+    /** Second hand: what came with it; omit to keep. */
+    receivedAccessories: z.string().trim().max(60).optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.platform === "ANDROID" && !data.ram?.trim()) {
@@ -918,6 +922,16 @@ stockRouter.patch("/:id", requireAdmin, async (req, res, next) => {
           serialNumber,
           suppliers: serializeSuppliers([supplier!.name]),
           supplierId: supplier!.id,
+          ...(data.receivedAccessories !== undefined
+            ? {
+                receivedAccessories:
+                  condition === "USED"
+                    ? serializeIncludedAccessories(
+                        parseIncludedAccessories(data.receivedAccessories),
+                      )
+                    : null,
+              }
+            : {}),
         },
         include: {
           supplier: { select: { id: true, name: true, isExchange: true } },

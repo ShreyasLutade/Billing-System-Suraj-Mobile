@@ -14,6 +14,7 @@ import {
 import { DangerConfirmModal, RECYCLE_BIN_DAYS } from "./RemoveConfirmModals";
 import { FieldPicker } from "./FieldPicker";
 import { MobileNameSearch } from "./MobileNameSearch";
+import { ReceivedWithStockPicker } from "./UsedPhoneAccessories";
 
 function mobileNameLabel(
   name: string,
@@ -64,6 +65,9 @@ export function EditStockUnitModal({
   );
   const [imei, setImei] = useState(unit.imei || "");
   const [serialNumber, setSerialNumber] = useState(unit.serialNumber || "");
+  const [receivedAccessories, setReceivedAccessories] = useState<string | null>(
+    unit.receivedAccessories ?? null,
+  );
   const [supplierId, setSupplierId] = useState(unit.supplierId || "");
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [saving, setSaving] = useState(false);
@@ -172,6 +176,7 @@ export function EditStockUnitModal({
         purchasePrice: price,
         imei: nextImei,
         serialNumber: nextSerial,
+        receivedAccessories: condition === "USED" ? receivedAccessories : null,
         supplierId: allowSupplierEdit
           ? supplierId
           : unit.supplierId || supplierId,
@@ -422,6 +427,14 @@ export function EditStockUnitModal({
                 </ScanFieldShell>
               </div>
             </div>
+
+            {condition === "USED" && unit.kind !== "ACCESSORY" ? (
+              <ReceivedWithStockPicker
+                value={receivedAccessories}
+                disabled={busy}
+                onChange={setReceivedAccessories}
+              />
+            ) : null}
 
             {allowSupplierEdit ? (
               <div>

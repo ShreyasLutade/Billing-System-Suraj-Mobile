@@ -1,5 +1,6 @@
 import clsx from "clsx";
 import { format } from "date-fns";
+import { AnimatePresence, motion } from "framer-motion";
 import { Check, Info } from "lucide-react";
 import {
   EXCHANGE_ACCESSORIES,
@@ -22,7 +23,7 @@ export function ReceivedWithPhoneNote({ intake }: { intake: ExchangeIntake }) {
   return (
     <div
       className="flex items-center gap-2 overflow-hidden whitespace-nowrap rounded-lg border border-sky-200 bg-sky-50/80 px-2.5 py-1.5 text-[12px] text-sky-900 dark:border-sky-500/30 dark:bg-sky-500/10 dark:text-sky-100"
-      title={`From exchange: ${source}`}
+      title={`${intake.source === "PURCHASE" ? "From purchase" : "From exchange"}: ${source}`}
     >
       <Info className="h-3.5 w-3.5 shrink-0" strokeWidth={2.2} />
       <span className="shrink-0 font-semibold">
@@ -51,11 +52,157 @@ export function ReceivedWithPhoneNote({ intake }: { intake: ExchangeIntake }) {
   );
 }
 
+type Tone = "received" | "given";
+
+const TONES: Record<
+  Tone,
+  { tile: string; iconOn: string; badge: string; ring: string }
+> = {
+  received: {
+    tile: "border-amber-300 bg-gradient-to-b from-amber-50 to-white dark:border-amber-400/40 dark:from-amber-400/15 dark:to-transparent",
+    iconOn: "bg-gradient-to-br from-[#FFD24D] to-[#F5A300] text-[#3B2600] shadow-[0_6px_14px_-6px_rgba(245,163,0,.9)]",
+    badge: "bg-amber-500",
+    ring: "ring-amber-400/40",
+  },
+  given: {
+    tile: "border-emerald-300 bg-gradient-to-b from-emerald-50 to-white dark:border-emerald-400/40 dark:from-emerald-400/15 dark:to-transparent",
+    iconOn: "bg-gradient-to-br from-[#34D399] to-[#059669] text-white shadow-[0_6px_14px_-6px_rgba(5,150,105,.9)]",
+    badge: "bg-emerald-500",
+    ring: "ring-emerald-400/40",
+  },
+};
+
+/** Box / Charger / Cable / Bill as four tap tiles with a popping tick. */
+function AccessoryTiles({
+  selected,
+  onToggle,
+  tone,
+  disabled,
+}: {
+  selected: ExchangeAccessoryKey[];
+  onToggle: (key: ExchangeAccessoryKey) => void;
+  tone: Tone;
+  disabled?: boolean;
+}) {
+  const t = TONES[tone];
+  return (
+    <div className="grid grid-cols-4 gap-2">
+      {EXCHANGE_ACCESSORIES.map(({ key, label, icon: Icon }) => {
+        const on = selected.includes(key);
+        return (
+          <motion.button
+            key={key}
+            type="button"
+            aria-pressed={on}
+            disabled={disabled}
+            whileTap={{ scale: 0.92 }}
+            onClick={() => onToggle(key)}
+            className={clsx(
+              "relative flex flex-col items-center gap-1.5 rounded-2xl border px-1 pb-2.5 pt-3 transition-colors focus-visible:outline-none focus-visible:ring-4 disabled:opacity-60",
+              t.ring,
+              on
+                ? t.tile
+                : "border-ink-100 bg-white hover:border-ink-200 dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated",
+            )}
+          >
+            <span
+              className={clsx(
+                "grid h-10 w-10 place-items-center rounded-xl transition-all duration-200",
+                on ? t.iconOn : "bg-ink-900/[0.05] text-ink-400 dark:bg-white/[0.07]",
+              )}
+            >
+              <Icon className="h-[19px] w-[19px]" strokeWidth={2.1} />
+            </span>
+            <span
+              className={clsx(
+                "text-[12.5px] font-bold leading-none",
+                on ? "text-ink-900" : "text-ink-500",
+              )}
+            >
+              {label}
+            </span>
+            <AnimatePresence>
+              {on ? (
+                <motion.span
+                  key="tick"
+                  initial={{ scale: 0, rotate: -40 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  exit={{ scale: 0, opacity: 0 }}
+                  transition={{ type: "spring", stiffness: 520, damping: 22 }}
+                  className={clsx(
+                    "absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full text-white shadow-sm ring-2 ring-white dark:ring-surface-elevated",
+                    t.badge,
+                  )}
+                >
+                  <Check className="h-3 w-3" strokeWidth={3.4} />
+                </motion.span>
+              ) : null}
+            </AnimatePresence>
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+}
+
+function toggleKey(selected: ExchangeAccessoryKey[], key: ExchangeAccessoryKey) {
+  return serializeIncludedAccessories(
+    selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key],
+  );
+}
+
+const ALL_KEYS = EXCHANGE_ACCESSORIES.map((a) => a.key);
+
+/**
+ * Adding second-hand stock: what the seller handed over with the phone.
+ * Shown again on New Bill when this phone is sold.
+ */
+export function ReceivedWithStockPicker({
+  value,
+  onChange,
+  disabled,
+}: {
+  value?: string | null;
+  onChange: (next: string | null) => void;
+  disabled?: boolean;
+}) {
+  const selected = parseIncludedAccessories(value);
+  const all = selected.length === ALL_KEYS.length;
+  return (
+    <div className="rounded-2xl border border-amber-200/70 bg-amber-50/40 p-3 dark:border-amber-400/20 dark:bg-amber-400/[0.06]">
+      <div className="mb-2.5 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-[13.5px] font-bold text-ink-900">Came with the phone</p>
+          <p className="text-[11.5px] text-ink-500">
+            {selected.length
+              ? `${selected.length} of 4 · shown when you sell it`
+              : "Tick what the seller gave you"}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={disabled}
+          className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[11.5px] font-bold text-amber-700 shadow-sm ring-1 ring-amber-200 transition hover:bg-amber-50 dark:bg-surface-elevated dark:text-amber-300 dark:ring-amber-400/30"
+          onClick={() => onChange(all ? null : serializeIncludedAccessories(ALL_KEYS))}
+        >
+          {all ? "Clear" : "All 4"}
+        </button>
+      </div>
+      <AccessoryTiles
+        selected={selected}
+        tone="received"
+        disabled={disabled}
+        onToggle={(key) => onChange(toggleKey(selected, key))}
+      />
+    </div>
+  );
+}
+
 type PickerProps = {
   /** "BOX,CHARGER" */
   value?: string | null;
   onChange: (next: string | null) => void;
-  /** Items actually in hand from the exchange — offered as a one-tap fill. */
+  /** Items actually in hand (exchange or second-hand purchase) — a one-tap fill. */
   receivedKeys?: ExchangeAccessoryKey[];
 };
 
@@ -67,75 +214,29 @@ export function GivenWithPhonePicker({ value, onChange, receivedKeys }: PickerPr
     serializeIncludedAccessories(receivedKeys!) !==
       serializeIncludedAccessories(selected);
 
-  function toggle(key: ExchangeAccessoryKey) {
-    onChange(
-      serializeIncludedAccessories(
-        selected.includes(key)
-          ? selected.filter((k) => k !== key)
-          : [...selected, key],
-      ),
-    );
-  }
-
   return (
     <div>
-      <div className="mb-1.5 flex items-center justify-between gap-2">
-        <span className="label mb-0">Given with this phone</span>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="min-w-0">
+          <span className="label mb-0">Given with this phone</span>
+          <p className="text-[11.5px] text-ink-400">Printed on the bill</p>
+        </div>
         {canCopy ? (
-          <button
+          <motion.button
             type="button"
-            className="text-[11.5px] font-semibold text-tide-600 hover:underline"
+            whileTap={{ scale: 0.94 }}
+            className="shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11.5px] font-bold text-emerald-700 ring-1 ring-emerald-500/25 transition hover:bg-emerald-500/15 dark:text-emerald-300"
             onClick={() => onChange(serializeIncludedAccessories(receivedKeys!))}
           >
             Same as received
-          </button>
+          </motion.button>
         ) : null}
       </div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {EXCHANGE_ACCESSORIES.map(({ key, label, icon: Icon }) => {
-          const on = selected.includes(key);
-          return (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={on}
-              onClick={() => toggle(key)}
-              className={clsx(
-                "flex items-center gap-2 rounded-xl border px-3 py-2.5 text-left transition",
-                on
-                  ? "border-emerald-300 bg-emerald-50/70 dark:border-emerald-500/40 dark:bg-emerald-500/10"
-                  : "border-ink-100 bg-white hover:border-ink-200 dark:bg-transparent",
-              )}
-            >
-              <Icon
-                className={clsx(
-                  "h-4 w-4 shrink-0",
-                  on ? "text-emerald-600 dark:text-emerald-400" : "text-ink-400",
-                )}
-                strokeWidth={2.1}
-              />
-              <span
-                className={clsx(
-                  "min-w-0 flex-1 truncate text-sm font-semibold",
-                  on ? "text-ink-900" : "text-ink-500",
-                )}
-              >
-                {label}
-              </span>
-              <span
-                className={clsx(
-                  "grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border transition",
-                  on
-                    ? "border-emerald-500 bg-emerald-500 text-white"
-                    : "border-ink-200 bg-white dark:bg-transparent",
-                )}
-              >
-                {on ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+      <AccessoryTiles
+        selected={selected}
+        tone="given"
+        onToggle={(key) => onChange(toggleKey(selected, key))}
+      />
     </div>
   );
 }

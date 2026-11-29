@@ -271,6 +271,8 @@ model StockItem {
   /// Optional when imei is set; required for ACCESSORY
   serialNumber  String?  @unique
   purchasePrice Float
+  /// Second hand: what came with the phone from the seller, "BOX,CHARGER,CABLE,BILL"
+  receivedAccessories String?
   /// Legacy JSON string array of supplier names (kept for old rows)
   suppliers     String   @default("[]")
   supplierId    String?

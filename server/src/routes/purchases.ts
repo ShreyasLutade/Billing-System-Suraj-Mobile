@@ -8,6 +8,7 @@ import { requireAdmin } from "../middleware/auth";
 import { setPurchaseCondition } from "../services/fixPurchaseCondition";
 import { retireStockImei } from "../services/stockSync";
 import { format } from "date-fns";
+import { parseIncludedAccessories, serializeIncludedAccessories } from "../lib/exchangeItems";
 import { applyPendingReturnCredits } from "../services/productReturns";
 import {
   paymentAtPurchaseError,
@@ -39,6 +40,8 @@ const purchaseItemSchema = z
     imei: z.string().trim().max(20).optional().default(""),
     serialNumber: z.string().trim().max(40).optional().default(""),
     purchasePrice: z.coerce.number().positive(),
+    /** Second hand: what came with it, "BOX,CHARGER,CABLE,BILL". */
+    receivedAccessories: z.string().trim().max(60).optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.platform === "ANDROID" && !data.ram?.trim()) {
@@ -384,6 +387,10 @@ purchasesRouter.post("/", async (req, res, next) => {
             imei: ids.imei,
             serialNumber: ids.serialNumber,
             purchasePrice: item.purchasePrice,
+            receivedAccessories:
+              data.condition === "USED"
+                ? serializeIncludedAccessories(parseIncludedAccessories(item.receivedAccessories))
+                : null,
             suppliers: serializeSuppliers([supplier!.name]),
             supplierId: supplier!.id,
             status: "AVAILABLE",

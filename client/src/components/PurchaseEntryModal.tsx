@@ -36,6 +36,7 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import { api, formatINR } from "../lib/api";
 import type { PhoneModel, Purchase, Supplier } from "../types";
+import { ReceivedWithStockPicker } from "./UsedPhoneAccessories";
 import clsx from "clsx";
 export type PurchasePrefill = Partial<
   Pick<
@@ -64,6 +65,8 @@ type DraftMobile = {
   color: string;
   units: DraftUnit[];
   purchasePrice: string;
+  /** Second hand: what came with it, "BOX,CHARGER" (null = nothing ticked). */
+  receivedAccessories: string | null;
 };
 
 const MAX_QTY = 30;
@@ -110,6 +113,7 @@ function blankDraft(prefill?: PurchasePrefill | null): DraftMobile {
     color: prefill?.color || "",
     units: [blankUnit()],
     purchasePrice: "",
+    receivedAccessories: null,
   };
 }
 
@@ -460,6 +464,8 @@ export function PurchaseEntryModal({
           imei: item.imei,
           serialNumber: item.serialNumber,
           purchasePrice: Number(item.purchasePrice),
+          receivedAccessories:
+            condition === "USED" ? item.receivedAccessories : null,
         })),
         payment: isAdmin ? paymentPayload(payment, purchaseTotal) : null,
       });
@@ -732,6 +738,7 @@ export function PurchaseEntryModal({
                         idHint?.draftKey === item.id ? idHint.unitIndex : null
                       }
                       wide
+                      showReceived={condition === "USED"}
                     />
                   ) : null}
                 </section>
@@ -768,6 +775,7 @@ export function PurchaseEntryModal({
                   idHint?.draftKey === "current" ? idHint.unitIndex : null
                 }
                 wide
+                showReceived={condition === "USED"}
               />
             </section>
 
@@ -1063,6 +1071,7 @@ export function PurchaseEntryModal({
                               ? idHint.unitIndex
                               : null
                           }
+                          showReceived={condition === "USED"}
                         />
                         <button
                           type="button"
@@ -1097,6 +1106,7 @@ export function PurchaseEntryModal({
               forceIdHintUnit={
                 idHint?.draftKey === "current" ? idHint.unitIndex : null
               }
+              showReceived={condition === "USED"}
             />
             {queued.length > 0 ? (
               <button
@@ -1422,6 +1432,7 @@ function DraftFields({
   autoFocusTarget = null,
   wide = false,
   forceIdHintUnit = null,
+  showReceived = false,
 }: {
   draft: DraftMobile;
   disabled?: boolean;
@@ -1430,7 +1441,16 @@ function DraftFields({
   autoFocusTarget?: "name" | "imei" | null;
   wide?: boolean;
   forceIdHintUnit?: number | null;
+  /** Second-hand stock: ask what came with the phone. */
+  showReceived?: boolean;
 }) {
+  const received = showReceived ? (
+    <ReceivedWithStockPicker
+      value={draft.receivedAccessories}
+      disabled={disabled}
+      onChange={(receivedAccessories) => onChange({ receivedAccessories })}
+    />
+  ) : null;
   if (wide) {
     return (
       <div className="space-y-3">
@@ -1569,6 +1589,7 @@ function DraftFields({
           autoFocusTarget={autoFocusTarget}
           forceIdHintUnit={forceIdHintUnit}
         />
+        {received}
       </div>
     );
   }
@@ -1700,6 +1721,7 @@ function DraftFields({
         autoFocusTarget={autoFocusTarget}
         forceIdHintUnit={forceIdHintUnit}
       />
+      {received}
     </div>
   );
 }
