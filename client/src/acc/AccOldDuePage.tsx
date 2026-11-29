@@ -1,10 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import clsx from "clsx";
 import { Check, Loader2 } from "lucide-react";
 import { BackLink } from "../components/ui";
-import { accApi } from "./accApi";
+import { accApi, type AccCustomerRow } from "./accApi";
 import { GroupPicker } from "./AccGroups";
-import { errorText, inr, toast } from "./shared";
+import { completePhone, errorText, inr, toast } from "./shared";
 
 /**
  * Old dues from Tally: name, mobile, pending amount and (optionally) the
@@ -21,6 +22,36 @@ export function AccOldDuePage() {
   const [groupId, setGroupId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<Array<{ id: string; customerId: string; name: string; amount: number }>>([]);
+  /** Saved customer with this mobile: details filled in, old due shown. */
+  const [found, setFound] = useState<AccCustomerRow | null>(null);
+  const digits = completePhone(phone);
+  useEffect(() => {
+    if (digits.length !== 10) {
+      setFound(null);
+      return;
+    }
+    let live = true;
+    const t = setTimeout(() => {
+      accApi
+        .customers({ q: digits, limit: 5 })
+        .then(({ data }) => {
+          if (!live) return;
+          const c = data.find((x) => x.phone === digits) ?? null;
+          setFound(c);
+          if (c) {
+            setName(c.name);
+            setShopName(c.shopName || "");
+            setAddress(c.address || "");
+            setGroupId(c.group?.id ?? null);
+          }
+        })
+        .catch(() => undefined);
+    }, 200);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [digits]);
 
   async function save(event: React.FormEvent) {
     event.preventDefault();
@@ -45,6 +76,7 @@ export function AccOldDuePage() {
       setDueDate("");
       setShopName("");
       setAddress("");
+      setFound(null);
       // Group stays picked: old dues are usually typed in one area at a time.
     } catch (err) {
       toast(errorText(err), { tone: "error" });
@@ -60,18 +92,18 @@ export function AccOldDuePage() {
       </BackLink>
       <h1 className="acc-h1">Old dues</h1>
       <p className="acc-hint">
-        Enter pending amounts from Tally. Same mobile number = same customer (an existing customer's due is added to theirs).
+        Enter pending amounts from Tally. Type the mobile first: a saved customer's details fill in, and this amount is added to their due.
       </p>
 
       <form className="acc-card acc-form" onSubmit={save}>
         <div className="acc-form-grid">
           <label className="acc-field">
-            <span>Name *</span>
-            <input value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+            <span>Mobile number *</span>
+            <input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={13} required autoFocus />
           </label>
           <label className="acc-field">
-            <span>Mobile number *</span>
-            <input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={13} required />
+            <span>Name *</span>
+            <input value={name} onChange={(e) => setName(e.target.value)} required />
           </label>
           <label className="acc-field">
             <span>Shop name</span>
@@ -82,6 +114,22 @@ export function AccOldDuePage() {
             <input value={address} onChange={(e) => setAddress(e.target.value)} />
           </label>
         </div>
+        {found ? (
+          <div className={clsx("acc-od-found", found.balance > 0 && "is-due")} role="status">
+            <span>
+              <b>Saved customer · {found.shopName || found.name}</b>
+              <small>
+                {found.billCount ? `${found.billCount} bills · ` : ""}
+                current due <Link to={`/acc/dues/${found.id}`}>{inr(found.balance)}</Link>
+              </small>
+            </span>
+            {Number(amount) > 0 ? (
+              <em>
+                + {inr(Number(amount))} = <b>{inr(found.balance + Number(amount))}</b>
+              </em>
+            ) : null}
+          </div>
+        ) : null}
         <div className="acc-field">
           <span>Group</span>
           <GroupPicker value={groupId} onChange={setGroupId} />
