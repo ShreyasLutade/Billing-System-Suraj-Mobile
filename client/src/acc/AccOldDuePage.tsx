@@ -116,18 +116,11 @@ export function AccOldDuePage() {
         </div>
         {found ? (
           <div className={clsx("acc-od-found", found.balance > 0 && "is-due")} role="status">
+            <b>{found.shopName || found.name}</b>
             <span>
-              <b>Saved customer · {found.shopName || found.name}</b>
-              <small>
-                {found.billCount ? `${found.billCount} bills · ` : ""}
-                current due <Link to={`/acc/dues/${found.id}`}>{inr(found.balance)}</Link>
-              </small>
+              due <Link to={`/acc/dues/${found.id}`}>{inr(found.balance)}</Link>
+              {Number(amount) > 0 ? <> + {inr(Number(amount))} = <b>{inr(found.balance + Number(amount))}</b></> : null}
             </span>
-            {Number(amount) > 0 ? (
-              <em>
-                + {inr(Number(amount))} = <b>{inr(found.balance + Number(amount))}</b>
-              </em>
-            ) : null}
           </div>
         ) : null}
         <div className="acc-field">

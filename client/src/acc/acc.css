@@ -12712,7 +12712,9 @@ html.dark .acc {
 /* Old dues: saved customer found by mobile */
 .acc-od-found {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  min-height: 42px;
+  white-space: nowrap;
   align-items: center;
   justify-content: space-between;
   gap: 6px 12px;
@@ -12750,4 +12752,43 @@ html.dark .acc {
   font-size: 13px;
   font-style: normal;
   font-weight: 600;
+}
+
+.acc-od-found > b {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.acc-od-found > span {
+  display: inline !important;
+  flex: none;
+  color: var(--a-muted);
+  font-size: 13px;
+}
+
+.acc-od-found > span a {
+  color: var(--a-red);
+  font-weight: 700;
+}
+
+.acc-od-found > span b {
+  color: var(--a-ink);
+}
+
+.acc .acc-od-found {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  gap: 8px;
+  padding: 9px 11px;
+}
+
+.acc .acc-od-found > b {
+  flex: 1 1 auto;
+  font-size: 13.5px;
+}
+
+.acc .acc-od-found > span {
+  font-size: 12.5px;
 }
