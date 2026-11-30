@@ -903,6 +903,8 @@ export const api = {
       nextDueDate?: string | null;
       /** Day it was received, YYYY-MM-DD (default today). */
       paidAt?: string | null;
+      /** What it was for, shown on the entry. */
+      note?: string | null;
     },
   ) =>
     request<{ data: Bill }>(`/dues/${id}/settle`, {

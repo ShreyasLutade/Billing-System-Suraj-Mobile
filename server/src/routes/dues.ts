@@ -634,6 +634,8 @@ const settleSchema = z
     nextDueDate: z.string().optional().nullable(),
     /** Day the money was received (default today). */
     paidAt: entryDateField,
+    /** What it was for, e.g. "Finance cheque", shown on the entry. */
+    note: z.string().trim().max(200).optional().nullable(),
   })
   .superRefine((data, ctx) => {
     if (data.mode === "custom") {
@@ -697,6 +699,7 @@ duesRouter.patch("/:id/settle", requireAdmin, async (req, res, next) => {
               kind: left <= 0.005 ? "full" : "partial",
               paidAt,
               chargePart: amount,
+              note: parsed.data.note?.trim() || null,
             },
           },
         },
@@ -773,6 +776,7 @@ duesRouter.patch("/:id/settle", requireAdmin, async (req, res, next) => {
             kind: isFull ? "full" : "partial",
             paidAt,
             chargePart,
+            note: parsed.data.note?.trim() || null,
             dueDateBefore:
               !isFull && parsed.data.nextDueDate ? bill.dueDate : null,
           },

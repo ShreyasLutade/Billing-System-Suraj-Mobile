@@ -932,6 +932,7 @@ function GotSheet({
 }) {
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PayMethod | null>(null);
+  const [note, setNote] = useState("");
   const [paidOn, setPaidOn] = useState(todayIST);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -958,6 +959,7 @@ function GotSheet({
         method,
         amount: paid,
         paidAt: paidOn,
+        note: note.trim() || null,
       });
       await onSaved();
     } catch (err) {
@@ -1024,6 +1026,21 @@ function GotSheet({
           </button>
         ))}
       </div>
+
+      <label className="mt-2 block">
+        <span className="mb-1 block text-[10.5px] font-bold uppercase tracking-[0.12em] text-ink-400">
+          Note
+        </span>
+        <input
+          id="due-got-note"
+          className="field sheet-field"
+          maxLength={200}
+          autoComplete="off"
+          value={note}
+          placeholder="Cheque, finance payout, part payment…"
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </label>
 
       <ErrorNote error={error} />
 
