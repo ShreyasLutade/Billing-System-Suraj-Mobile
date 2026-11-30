@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { notePage } from "../lib/navHistory";
+import { notePage, pageToRestore, rememberPage } from "../lib/navHistory";
 import { createPortal } from "react-dom";
 import {
   Link,
@@ -192,10 +192,20 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
   // routes. Start new pages at the top; keep the position on Back (POP).
   const location = useLocation();
   const navType = useNavigationType();
+  // Reopen the app on the page it was closed on (e.g. accessories Dues).
+  const restoredRef = useRef(false);
   useEffect(() => {
+    if (restoredRef.current) return;
+    restoredRef.current = true;
+    const target = pageToRestore(location.pathname);
+    if (target) navigate(target, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    rememberPage(location.pathname, location.search);
     notePage(location.pathname, navType);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   const navigate = useNavigate();
   const navigationType = useNavigationType();

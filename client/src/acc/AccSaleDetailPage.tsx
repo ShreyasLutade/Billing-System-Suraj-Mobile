@@ -20,6 +20,7 @@ import {
   UserRound,
   Wallet,
 } from "lucide-react";
+import { previousInShop } from "../lib/navHistory";
 import { BackLink } from "../components/ui";
 import { useAuth } from "../auth/AuthContext";
 import { accApi, type AccCustomerDetail, type AccSale } from "./accApi";
@@ -355,7 +356,10 @@ export function AccSaleDetailPage() {
         </section>
       ) : null}
       {cancelling ? (
-        <CancelBillSheet sale={sale} onClose={() => setCancelling(false)} onDeleted={() => navigate("/acc/sales", { replace: true })} />
+        <CancelBillSheet sale={sale} onClose={() => setCancelling(false)} onDeleted={() =>
+            // Back to where it was opened from (e.g. the customer's dues), else Bills.
+            previousInShop(window.location.pathname) ? navigate(-1) : navigate(sale.customerId ? `/acc/dues/${sale.customerId}` : "/acc/sales", { replace: true })
+          } />
       ) : null}
     </div>
   );
