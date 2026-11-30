@@ -318,12 +318,14 @@ export function AddAccessoriesPage() {
       setError("Enter a valid purchase price");
       return;
     }
-    if (cleaned.some((s) => s.length < 3)) {
-      setError("Enter a serial number for each unit (min 3 characters)");
+    // Serial numbers are optional; ones that are typed must look real.
+    const typed = cleaned.filter(Boolean);
+    if (typed.some((s) => s.length < 3)) {
+      setError("Serial numbers need at least 3 characters (or leave them blank)");
       return;
     }
-    const unique = new Set(cleaned.map((s) => s.toLowerCase()));
-    if (unique.size !== cleaned.length) {
+    const unique = new Set(typed.map((s) => s.toLowerCase()));
+    if (unique.size !== typed.length) {
       setError("Serial numbers must be unique");
       return;
     }
@@ -377,7 +379,7 @@ export function AddAccessoriesPage() {
             Add accessories
           </h1>
           <p className="mt-1 text-sm text-ink-500">
-            Supplier, name, quantity, and one serial number per unit.
+            Supplier, name and quantity. Serial numbers are optional.
           </p>
         </div>
       </div>
@@ -527,11 +529,11 @@ export function AddAccessoriesPage() {
         <div className="space-y-3">
           {serials.map((serial, index) => (
             <div key={`serial-${index}`}>
-              <label
-                className="label required"
-                htmlFor={`acc-serial-${index}`}
-              >
+              <label className="label" htmlFor={`acc-serial-${index}`}>
                 {unitCount > 1 ? `Serial number · unit ${index + 1}` : "Serial number"}
+                <span className="ml-1 font-medium normal-case tracking-normal text-ink-400">
+                  (optional)
+                </span>
               </label>
               <ScanFieldShell>
                 <input
@@ -539,8 +541,7 @@ export function AddAccessoriesPage() {
                   className={scanFieldInputClass}
                   value={serial}
                   disabled={saving}
-                  placeholder="Scan or type serial"
-                  required
+                  placeholder="Scan, type or leave blank"
                   onChange={(e) => {
                     const next = [...serials];
                     next[index] = e.target.value;
