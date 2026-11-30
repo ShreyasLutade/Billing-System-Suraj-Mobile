@@ -26,7 +26,9 @@ import { COMMON_PHONE_BRANDS, Sheet, errorText, patchCatalogProduct, plural, toa
  * find covers for a phone at the counter.
  */
 
-export const isCover = (p: Pick<AccProduct, "categoryName">) => /cover/i.test(p.categoryName);
+/** Categories split by phone model and kept in boxes: covers and glass. */
+export const MODEL_SPLIT = /cover|glass/i;
+export const isCover = (p: Pick<AccProduct, "categoryName">) => MODEL_SPLIT.test(p.categoryName);
 const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
 /* ---------------- shared data: boxes + phone names ---------------- */
@@ -765,7 +767,7 @@ export function AccCoverBoxesPage() {
       <div className="acc-page acc-boxes-page">
         <div className="acc-boxes-head">
           <div>
-            <h1 className="acc-h1">Cover boxes</h1>
+            <h1 className="acc-h1">Cover &amp; glass boxes</h1>
             <p>
               {plural(boxes?.length ?? 0, "box", "boxes")} · {plural(totals.all, "cover")}
             </p>

@@ -363,7 +363,7 @@ function StockSection({
           <b>{inr(value)}</b>
           <ChevronDown className="acc-section-chevron" aria-hidden />
         </button>
-        {/cover/i.test(category.name) ? (
+        {/cover|glass/i.test(category.name) ? (
           <button type="button" className="acc-section-sort" onClick={() => navigate("/acc/covers")} title="Sort covers into boxes">
             <Grid3x3 /> Sort
           </button>

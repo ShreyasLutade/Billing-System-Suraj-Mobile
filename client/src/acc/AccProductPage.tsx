@@ -99,7 +99,7 @@ export function AccProductPage() {
 
   const { sorted, unsorted } = sortedQty(product);
   // Sorting stock by phone brand only makes sense for covers.
-  const byBrand = /cover/i.test(product.categoryName);
+  const byBrand = /cover|glass/i.test(product.categoryName);
   const total = Math.max(product.stockQty, 0);
   const overSorted = unsorted < 0;
 

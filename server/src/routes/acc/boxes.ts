@@ -159,7 +159,7 @@ accBoxesRouter.get("/boxes/pdf", async (req, res, next) => {
         include: { category: { select: { name: true } }, models: true },
       }),
     ]);
-    const covers = products.filter((p) => /cover/i.test(p.category.name));
+    const covers = products.filter((p) => /cover|glass/i.test(p.category.name));
     const byId = new Map(covers.map((p) => [p.id, p]));
     // Lots of a model in entry order: lot 0 = first "iPhone 15 Pro", lot 1 = second…
     const lotsOf = (p: (typeof covers)[number], model: string) =>
@@ -252,7 +252,7 @@ accBoxesRouter.get("/boxes/pdf", async (req, res, next) => {
 
     const one = boxId ? picked[0] : null;
     const pdf = await renderAccPdf({
-      title: one ? `Box ${one.code}` : "Cover Boxes",
+      title: one ? `Box ${one.code}` : "Cover & Glass Boxes",
       twoUp: !one,
       subtitle: one ? "Covers in this box" : "Where every cover is kept",
       summary: one

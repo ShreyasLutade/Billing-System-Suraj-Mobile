@@ -206,11 +206,11 @@ export function AccCounterPage() {
   }
 
   const showingSearch = tokens.length > 0;
-  const inCovers = Boolean(category && /cover/i.test(category.name));
+  const inCovers = Boolean(category && /cover|glass/i.test(category.name));
   // In Cover, the one search also finds covers by phone model (CoverFinder).
   const coverPhoneHit =
     inCovers && showingSearch
-      ? products.some((p) => /cover/i.test(p.categoryName) && p.models.some((m) => m.qty > 0 && m.model.toLowerCase().includes(query.trim().toLowerCase())))
+      ? products.some((p) => /cover|glass/i.test(p.categoryName) && p.models.some((m) => m.qty > 0 && m.model.toLowerCase().includes(query.trim().toLowerCase())))
       : false;
   const level: "home" | "drill" | "products" = !category ? "home" : drillKey === null ? "drill" : "products";
   const drillCrumb = drillKey === null ? null : drillLabel(drillKey, drillBy);
@@ -235,7 +235,7 @@ export function AccCounterPage() {
           <input
             type="search"
             value={query}
-            placeholder={inCovers ? "Search phone (iPhone 15 Pro) or cover…" : "Search cover, model, brand, barcode…"}
+            placeholder={inCovers ? "Search phone (iPhone 15 Pro) or item…" : "Search cover, model, brand, barcode…"}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") onSearchEnter();
