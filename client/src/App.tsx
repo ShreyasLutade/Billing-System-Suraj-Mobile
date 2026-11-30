@@ -15,6 +15,7 @@ import { AnalyticsMotionLayout } from "./components/AnalyticsMotionLayout";
 import { AnalyticsPendingItemsPage } from "./pages/AnalyticsPendingItemsPage";
 import { BackupPage } from "./pages/BackupPage";
 import { RecycleBinPage } from "./pages/RecycleBinPage";
+import { StockApprovalsPage } from "./pages/StockApprovalsPage";
 import { ManageUsersPage } from "./pages/ManageUsersPage";
 import { ReplaceProductPage } from "./pages/ReplaceProductPage";
 import { AddAccessoriesPage } from "./pages/AddAccessoriesPage";
@@ -98,6 +99,7 @@ export default function App() {
                   </Route>
                   <Route path="backup" element={<BackupPage />} />
                   <Route path="recycle-bin" element={<RecycleBinPage />} />
+                  <Route path="approvals" element={<StockApprovalsPage />} />
                   <Route path="users" element={<ManageUsersPage />} />
                   <Route path="bills/replace" element={<ReplaceProductPage />} />
                 </Route>

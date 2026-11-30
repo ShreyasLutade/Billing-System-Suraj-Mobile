@@ -80,7 +80,7 @@ export async function buildSupplierMobilesPdf(
   const items = await prisma.stockItem.findMany({
     where: {
       condition,
-      NOT: { kind: "ACCESSORY" },
+      NOT: [{ kind: "ACCESSORY" }, { status: "PENDING" }],
       OR: [{ supplierId: supplier.id }, { purchaseItem: { purchase: { supplierId: supplier.id } } }],
     },
     include: {

@@ -6,6 +6,7 @@ import { requireAdmin } from "../middleware/auth";
 import { upsertSupplierByName } from "../services/suppliers";
 import { intakeKindFromNote, retireStockImei } from "../services/stockSync";
 import { parseIncludedAccessories, serializeIncludedAccessories } from "../lib/exchangeItems";
+import { PENDING_STATUS, holdsId, needsApproval } from "../lib/stockApproval";
 import { binStockItem } from "../services/recycleBin";
 import { buildStockExportPdf } from "../services/stockExportPdf";
 import { applyPendingReturnCredits } from "../services/productReturns";
@@ -268,9 +269,10 @@ const createAccessoriesSchema = z
     purchasePrice: z.coerce
       .number({ invalid_type_error: "Purchase price is required" })
       .min(0, "Purchase price cannot be negative"),
+    /** One entry per unit; a blank one = that unit has no serial number. */
     serials: z
-      .array(z.string().trim().min(1, "Serial number is required").max(40))
-      .min(1, "Add at least one serial number")
+      .array(z.string().trim().max(40))
+      .min(1, "Add at least one unit")
       .max(50),
     supplierId: z.string().trim().optional().nullable(),
     supplierName: z.string().trim().min(2).max(100).optional().nullable(),
@@ -310,7 +312,9 @@ stockRouter.post("/accessories", async (req, res, next) => {
 
     const name = parsed.data.name.trim();
     const purchasePrice = parsed.data.purchasePrice;
-    const serials = parsed.data.serials.map((s) => cleanId(s));
+    // Serial numbers are optional for accessories: blank = no serial.
+    const units = parsed.data.serials.map((s) => cleanId(s));
+    const serials = units.filter(Boolean);
 
     if (serials.some((s) => s.length < 3)) {
       res.status(400).json({ error: "Each serial number must be at least 3 characters" });
@@ -330,7 +334,7 @@ stockRouter.post("/accessories", async (req, res, next) => {
         where: { serialNumber: serial },
         select: { id: true, status: true },
       });
-      if (existing?.status === "AVAILABLE") {
+      if (existing && holdsId(existing.status)) {
         res.status(409).json({ error: `Serial ${serial} is already in stock` });
         return;
       }
@@ -357,13 +361,14 @@ stockRouter.post("/accessories", async (req, res, next) => {
     }
 
     const purchaseDate = new Date();
-    const totalAmount = round2(purchasePrice * serials.length);
+    const totalAmount = round2(purchasePrice * units.length);
     const paymentError = paymentAtPurchaseError(payment, totalAmount);
     if (paymentError) {
       res.status(400).json({ error: paymentError });
       return;
     }
 
+    const pending = needsApproval(req.user);
     const created = await prisma.$transaction(async (tx) => {
       for (const owner of soldSerialOwners) {
         await tx.stockItem.update({
@@ -379,13 +384,15 @@ stockRouter.post("/accessories", async (req, res, next) => {
           note: "ACCESSORIES",
           condition: "NEW",
           totalAmount,
+          pendingApproval: pending,
           createdByUserId: req.user?.id || null,
           createdByName: req.user?.name || null,
         },
       });
 
       const items = [];
-      for (const serialNumber of serials) {
+      for (const serial of units) {
+        const serialNumber = serial || null;
         const item = await tx.stockItem.create({
           data: {
             kind: "ACCESSORY",
@@ -400,7 +407,7 @@ stockRouter.post("/accessories", async (req, res, next) => {
             purchasePrice,
             suppliers: serializeSuppliers([supplier!.name]),
             supplierId: supplier!.id,
-            status: "AVAILABLE",
+            status: pending ? PENDING_STATUS : "AVAILABLE",
             createdAt: purchaseDate,
             createdByUserId: req.user?.id || null,
             createdByName: req.user?.name || null,
@@ -420,9 +427,11 @@ stockRouter.post("/accessories", async (req, res, next) => {
         });
         items.push(item);
       }
-      await recordPaymentAtPurchase(tx, purchase, payment);
-      // Supplier credit from returned products clears what's left unpaid.
-      await applyPendingReturnCredits(tx, purchase.supplierId);
+      if (!pending) {
+        await recordPaymentAtPurchase(tx, purchase, payment);
+        // Supplier credit from returned products clears what's left unpaid.
+        await applyPendingReturnCredits(tx, purchase.supplierId);
+      }
       return items;
     });
 
@@ -676,14 +685,14 @@ stockRouter.post("/", async (req, res, next) => {
     const soldImeiOwner = imei
       ? await prisma.stockItem.findUnique({ where: { imei } })
       : null;
-    if (soldImeiOwner?.status === "AVAILABLE") {
+    if (soldImeiOwner && holdsId(soldImeiOwner.status)) {
       res.status(409).json({ error: `IMEI ${imei} is already in stock` });
       return;
     }
     const soldSerialOwner = serialNumber
       ? await prisma.stockItem.findUnique({ where: { serialNumber } })
       : null;
-    if (soldSerialOwner?.status === "AVAILABLE") {
+    if (soldSerialOwner && holdsId(soldSerialOwner.status)) {
       res
         .status(409)
         .json({ error: `Serial ${serialNumber} is already in stock` });
@@ -703,6 +712,7 @@ stockRouter.post("/", async (req, res, next) => {
       return;
     }
 
+    const pending = needsApproval(req.user);
     const result = await prisma.$transaction(async (tx) => {
       if (soldImeiOwner && imei) {
         await tx.stockItem.update({
@@ -725,6 +735,7 @@ stockRouter.post("/", async (req, res, next) => {
           condition: data.condition,
           totalAmount: data.purchasePrice,
           purchaseDate: new Date(),
+          pendingApproval: pending,
           createdByUserId: req.user?.id || null,
           createdByName: req.user?.name || null,
         },
@@ -747,7 +758,7 @@ stockRouter.post("/", async (req, res, next) => {
             purchasePrice: data.purchasePrice,
           suppliers: serializeSuppliers([supplier!.name]),
           supplierId: supplier!.id,
-          status: "AVAILABLE",
+          status: pending ? PENDING_STATUS : "AVAILABLE",
           createdByUserId: req.user?.id || null,
           createdByName: req.user?.name || null,
         },

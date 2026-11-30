@@ -8,6 +8,7 @@ import { requireAdmin } from "../middleware/auth";
 import { setPurchaseCondition } from "../services/fixPurchaseCondition";
 import { retireStockImei } from "../services/stockSync";
 import { format } from "date-fns";
+import { PENDING_STATUS, holdsId, needsApproval } from "../lib/stockApproval";
 import { parseIncludedAccessories, serializeIncludedAccessories } from "../lib/exchangeItems";
 import { applyPendingReturnCredits } from "../services/productReturns";
 import {
@@ -94,7 +95,7 @@ purchasesRouter.get("/", async (req, res, next) => {
       typeof req.query.supplierId === "string" ? req.query.supplierId : undefined;
 
     const purchases = await prisma.purchase.findMany({
-      where: supplierId ? { supplierId } : undefined,
+      where: { pendingApproval: false, ...(supplierId ? { supplierId } : {}) },
       orderBy: { purchaseDate: "desc" },
       include: {
         supplier: { select: { id: true, name: true } },
@@ -275,7 +276,7 @@ purchasesRouter.post("/", async (req, res, next) => {
         where: { imei: { in: imeis } },
         select: { id: true, imei: true, status: true },
       });
-      const inStock = existingImei.filter((e) => e.status === "AVAILABLE");
+      const inStock = existingImei.filter((e) => holdsId(e.status));
       if (inStock.length) {
         res.status(409).json({
           error: `IMEI already in stock: ${inStock.map((e) => e.imei).join(", ")}`,
@@ -293,12 +294,12 @@ purchasesRouter.post("/", async (req, res, next) => {
         select: { id: true, serialNumber: true, status: true },
       });
       for (const e of existingSerial) {
-        if (e.status !== "AVAILABLE" && e.serialNumber) {
+        if (!holdsId(e.status) && e.serialNumber) {
           soldSerialOwners.push({ id: e.id, serialNumber: e.serialNumber });
         }
       }
       const inStockSerials = existingSerial.filter(
-        (e) => e.status === "AVAILABLE",
+        (e) => holdsId(e.status),
       );
       if (inStockSerials.length) {
         res.status(409).json({
@@ -342,6 +343,7 @@ purchasesRouter.post("/", async (req, res, next) => {
       return;
     }
 
+    const pending = needsApproval(req.user);
     const purchase = await prisma.$transaction(async (tx) => {
       for (const owner of soldImeiOwners) {
         await tx.stockItem.update({
@@ -363,6 +365,7 @@ purchasesRouter.post("/", async (req, res, next) => {
           note: data.note || null,
           condition: data.condition,
           totalAmount,
+          pendingApproval: pending,
           createdByUserId: req.user?.id || null,
           createdByName: req.user?.name || null,
         },
@@ -393,7 +396,7 @@ purchasesRouter.post("/", async (req, res, next) => {
                 : null,
             suppliers: serializeSuppliers([supplier!.name]),
             supplierId: supplier!.id,
-            status: "AVAILABLE",
+            status: pending ? PENDING_STATUS : "AVAILABLE",
             createdAt: purchaseDate,
             createdByUserId: req.user?.id || null,
             createdByName: req.user?.name || null,
@@ -408,9 +411,11 @@ purchasesRouter.post("/", async (req, res, next) => {
         stockItems.push(stock);
       }
 
-      await recordPaymentAtPurchase(tx, created, data.payment);
-      // Supplier credit from returned products clears what's left unpaid.
-      await applyPendingReturnCredits(tx, created.supplierId);
+      if (!pending) {
+        await recordPaymentAtPurchase(tx, created, data.payment);
+        // Supplier credit from returned products clears what's left unpaid.
+        await applyPendingReturnCredits(tx, created.supplierId);
+      }
 
       return tx.purchase.findUniqueOrThrow({
         where: { id: created.id },

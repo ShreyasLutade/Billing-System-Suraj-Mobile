@@ -25,6 +25,7 @@ import { EditStockUnitModal } from "../components/EditStockUnitModal";
 import { AddStockFab } from "../components/AddStockFab";
 import { DangerConfirmModal, RECYCLE_BIN_DAYS } from "../components/RemoveConfirmModals";
 import { StockExportModal } from "../components/StockExportModal";
+import { PendingApprovalStrip } from "../components/PendingApprovalStrip";
 import { LoadMoreSentinel } from "../components/LoadMoreSentinel";
 import { useInfiniteReveal } from "../hooks/useInfiniteReveal";
 import { usePersistedTab } from "../hooks/usePersistedTab";
@@ -567,6 +568,8 @@ export function StockPage() {
           <StockExportModal onClose={() => setExportOpen(false)} />
         ) : null}
       </AnimatePresence>
+
+      <PendingApprovalStrip isAdmin={isAdmin} />
 
       <div className="tb-toolbar">
         <div className="tb-tabs tb-tabs-3" role="tablist" aria-label="Stock type">

@@ -276,7 +276,7 @@ model StockItem {
   /// Legacy JSON string array of supplier names (kept for old rows)
   suppliers     String   @default("[]")
   supplierId    String?
-  /// AVAILABLE | SOLD
+  /// AVAILABLE | SOLD | PENDING (added by staff, waiting for admin approval)
   status        String   @default("AVAILABLE")
   createdByUserId String?
   createdByName   String?
@@ -333,6 +333,8 @@ model Purchase {
   /// Paid so far while not fully paid (part payments)
   paidAmount   Float     @default(0)
   createdByUserId String?
+  /// Added by staff: hidden from stock and supplier dues until an admin approves.
+  pendingApproval Boolean @default(false)
   createdByName   String?
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt

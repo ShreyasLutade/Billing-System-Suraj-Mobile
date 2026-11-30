@@ -33,7 +33,7 @@ export async function applyCreditTracked(
   const parts: AppliedPart[] = [];
   if (amountPaise <= 0) return { applied: 0, parts };
   const unpaid = await tx.purchase.findMany({
-    where: { supplierId, paidAt: null },
+    where: { supplierId, paidAt: null, pendingApproval: false },
     select: { id: true, totalAmount: true, paidAmount: true },
     orderBy: [{ purchaseDate: "asc" }, { createdAt: "asc" }],
   });
@@ -147,7 +147,7 @@ export async function settlePendingReturnCredits(supplierId?: string) {
     where: {
       unapplied: { gt: 0 },
       ...(supplierId ? { supplierId } : {}),
-      supplier: { purchases: { some: { paidAt: null } } },
+      supplier: { purchases: { some: { paidAt: null, pendingApproval: false } } },
     },
     select: { supplierId: true },
     distinct: ["supplierId"],

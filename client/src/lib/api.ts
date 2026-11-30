@@ -1,4 +1,6 @@
 import type {
+  StockApprovalCount,
+  StockApprovalEntry,
   StaffSalesSummary,
   MonthlyTrend,
   ExchangeMobilesSummary,
@@ -552,6 +554,21 @@ export const api = {
     request<{ data: StockItem }>(`/stock/${id}`, {
       method: "PATCH",
       body: JSON.stringify(payload),
+    }),
+  /** Stock waiting for admin approval (admin: all; staff: their own). */
+  stockApprovalCount: () =>
+    request<{ data: StockApprovalCount }>("/stock-approvals/count"),
+  listStockApprovals: () =>
+    request<{ data: StockApprovalEntry[] }>("/stock-approvals"),
+  approveStock: (purchaseIds: string[]) =>
+    request<{ data: { approved: number; units: number } }>("/stock-approvals/approve", {
+      method: "POST",
+      body: JSON.stringify({ purchaseIds }),
+    }),
+  rejectStock: (purchaseIds: string[]) =>
+    request<{ data: { rejected: number; units: number } }>("/stock-approvals/reject", {
+      method: "POST",
+      body: JSON.stringify({ purchaseIds }),
     }),
   deleteStockItem: (id: string) =>
     request<{

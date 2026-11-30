@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUp,
   BarChart3,
+  ClipboardCheck,
   FilePlus2,
   LogOut,
   Moon,
@@ -22,12 +23,17 @@ import { useAuth } from "../auth/AuthContext";
 import { useTheme } from "../theme/ThemeContext";
 import { clearListUiSession } from "../hooks/useSessionState";
 import { brand } from "../lib/brand";
+import { useStockApprovalCount } from "../hooks/useStockApprovals";
+import { ApprovalNotice } from "./ApprovalNotice";
 
 const menuItemClass =
   "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900 focus-visible:bg-ink-50 focus-visible:outline-none dark:text-ink-100 dark:hover:bg-white/5";
 
 export function AppShell() {
   const { isAdmin, user, logout } = useAuth();
+  // Admin: stock added by staff waiting for approval (badge, menu, popup).
+  const { count: approvals } = useStockApprovalCount(isAdmin);
+  const waiting = isAdmin ? approvals?.units ?? 0 : 0;
   const shopBrand = brand();
   const { theme, toggleTheme } = useTheme();
   const mainRef = useRef<HTMLElement | null>(null);
@@ -197,7 +203,7 @@ export function AppShell() {
           <button
             type="button"
             className={clsx(
-              "grid h-9 w-9 place-items-center rounded-full bg-ink-900 font-display text-[15px] sm:h-11 sm:w-11 sm:text-base font-semibold text-white shadow-soft ring-offset-2 transition hover:bg-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tide-400 dark:bg-tide-400 dark:text-ink-50 dark:ring-offset-surface",
+              "relative grid h-9 w-9 place-items-center rounded-full bg-ink-900 font-display text-[15px] sm:h-11 sm:w-11 sm:text-base font-semibold text-white shadow-soft ring-offset-2 transition hover:bg-ink-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tide-400 dark:bg-tide-400 dark:text-ink-50 dark:ring-offset-surface",
               accountMenuOpen && "ring-2 ring-tide-400",
             )}
             aria-haspopup="menu"
@@ -207,6 +213,11 @@ export function AppShell() {
             onClick={() => setAccountMenuOpen((open) => !open)}
           >
             {accountName.slice(0, 1).toUpperCase()}
+            {waiting > 0 ? (
+              <span className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-rose-500 px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white dark:ring-surface">
+                {waiting > 99 ? "99+" : waiting}
+              </span>
+            ) : null}
           </button>
 
           <AnimatePresence>
@@ -228,6 +239,25 @@ export function AppShell() {
                     {user?.phone || (isAdmin ? "Admin" : "Staff")}
                   </p>
                 </div>
+                {isAdmin ? (
+                  <Link
+                    to="/approvals"
+                    role="menuitem"
+                    className={menuItemClass}
+                    onClick={() => {
+                      onMainNavClick();
+                      setAccountMenuOpen(false);
+                    }}
+                  >
+                    <ClipboardCheck className="h-4 w-4" />
+                    <span className="flex-1">Approvals</span>
+                    {waiting > 0 ? (
+                      <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-bold tabular-nums text-white">
+                        {waiting}
+                      </span>
+                    ) : null}
+                  </Link>
+                ) : null}
                 <button
                   type="button"
                   role="menuitem"
@@ -313,6 +343,8 @@ export function AppShell() {
           </div>
         ) : null}
       </header>
+
+      {isAdmin ? <ApprovalNotice count={approvals} /> : null}
 
       <main
         ref={mainRef}
