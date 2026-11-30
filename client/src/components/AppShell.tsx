@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { notePage } from "../lib/navHistory";
 import { createPortal } from "react-dom";
 import {
   Link,
@@ -190,6 +191,12 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
   // .babu-main is the scroll container, so the browser won't reset it between
   // routes. Start new pages at the top; keep the position on Back (POP).
   const location = useLocation();
+  const navType = useNavigationType();
+  useEffect(() => {
+    notePage(location.pathname, navType);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname]);
+
   const navigate = useNavigate();
   const navigationType = useNavigationType();
   useEffect(() => {

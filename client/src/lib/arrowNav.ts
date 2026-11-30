@@ -280,9 +280,11 @@ function onEscape(event: KeyboardEvent, active: HTMLElement | null) {
     event.preventDefault();
     return;
   }
-  if (window.history.length > 1) {
+  // Back = the page's own back button (it stays inside this shop).
+  const back = Array.from(document.querySelectorAll<HTMLElement>(".back-pill")).find((el) => isVisible(el));
+  if (back) {
     event.preventDefault();
-    window.history.back();
+    back.click();
   }
 }
 

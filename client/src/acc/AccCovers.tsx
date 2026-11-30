@@ -17,6 +17,7 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import { Boxes, Check, FileDown, Grid3x3, Loader2, Minus, PackageOpen, PencilLine, Plus, Search, Share2, Smartphone, SquarePlus, Trash2, X } from "lucide-react";
 import { BackLink } from "../components/ui";
+import { previousInShop } from "../lib/navHistory";
 import { accApi, type AccBox, type AccProduct } from "./accApi";
 import { COMMON_PHONE_BRANDS, Sheet, errorText, patchCatalogProduct, plural, toast, useAccCatalog } from "./shared";
 
@@ -316,7 +317,7 @@ export function AccSegregatePage() {
         setBoxes(current);
       }
       toast(`Saved · ${sorted} split, ${left} left as ${product.name}`);
-      navigate(-1);
+      navigate(previousInShop(`/acc/stock/${product.id}/segregate`) ? -1 : (`/acc/stock/${product.id}` as never));
     } catch (err) {
       toast(errorText(err), { tone: "error" });
       setBusy(false);

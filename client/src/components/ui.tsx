@@ -1,3 +1,4 @@
+import { previousInShop } from "../lib/navHistory";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import clsx from "clsx";
@@ -29,6 +30,8 @@ export function BackLink({
         if (!historyBack || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
         const historyIndex = Number(window.history.state?.idx);
         if (location.key === "default" || !Number.isFinite(historyIndex) || historyIndex <= 0) return;
+        // Only step back when the last page is in this same shop; otherwise use the link.
+        if (!previousInShop(location.pathname)) return;
         event.preventDefault();
         navigate(-1);
       }}
