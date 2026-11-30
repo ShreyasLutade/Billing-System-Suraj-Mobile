@@ -57,50 +57,49 @@ export function ApprovalNotice({ count }: { count: StockApprovalCount | null }) 
     <AnimatePresence>
       {show ? (
         <motion.div
-          role="alertdialog"
-          aria-label="New stock waiting for approval"
-          initial={{ opacity: 0, y: -24, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -16, scale: 0.97 }}
-          transition={{ type: "spring", stiffness: 420, damping: 30 }}
-          className="fixed inset-x-3 top-[calc(env(safe-area-inset-top)+4rem)] z-[60] mx-auto max-w-md overflow-hidden rounded-[22px] border border-amber-200/80 bg-white shadow-[0_24px_60px_-20px_rgba(16,25,40,0.45)] dark:border-amber-400/25 dark:bg-surface-elevated sm:top-24"
+          key="approval-overlay"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-ink-950/55 p-5 backdrop-blur-[3px]"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={dismiss}
         >
-          <div className="flex items-start gap-3 p-4">
-            <motion.span
-              initial={{ rotate: -14, scale: 0.7 }}
-              animate={{ rotate: 0, scale: 1 }}
-              transition={{ type: "spring", stiffness: 360, damping: 12, delay: 0.1 }}
-              className="relative grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-[#FFD24D] to-[#F5A300] text-[#3B2600] shadow-[0_10px_20px_-10px_rgba(245,163,0,0.9)]"
-            >
-              <PackageCheck className="h-[22px] w-[22px]" strokeWidth={2.2} />
-              <span className="absolute -right-1 -top-1 flex h-3.5 w-3.5">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-75" />
-                <span className="relative inline-flex h-3.5 w-3.5 rounded-full bg-rose-500 ring-2 ring-white dark:ring-surface-elevated" />
-              </span>
-            </motion.span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[15px] font-bold text-ink-900">New stock to approve</p>
-              <p className="mt-0.5 text-[13px] leading-snug text-ink-500">
-                {by} added {units} item{units === 1 ? "" : "s"}. Please approve.
-              </p>
-            </div>
+          <motion.div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="approval-notice-title"
+            initial={{ opacity: 0, y: 24, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.95 }}
+            transition={{ type: "spring", stiffness: 380, damping: 28 }}
+            onClick={(event) => event.stopPropagation()}
+            className="relative w-full max-w-[340px] overflow-hidden rounded-[28px] bg-white px-6 pb-5 pt-7 text-center shadow-[0_30px_80px_-24px_rgba(16,25,40,0.6)] dark:bg-surface-elevated"
+          >
             <button
               type="button"
-              aria-label="Later"
+              aria-label="Close"
               onClick={dismiss}
-              className="-mr-1 -mt-1 grid h-8 w-8 shrink-0 place-items-center rounded-full text-ink-400 transition hover:bg-ink-900/5 hover:text-ink-700"
+              className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full text-ink-400 transition hover:bg-ink-900/5 hover:text-ink-700"
             >
               <X className="h-4 w-4" />
             </button>
-          </div>
-          <div className="grid grid-cols-[minmax(0,0.7fr)_minmax(0,1.3fr)] gap-2 px-4 pb-4">
-            <button
-              type="button"
-              onClick={dismiss}
-              className="h-10 rounded-xl bg-ink-900/[0.05] text-[13.5px] font-bold text-ink-600 transition hover:bg-ink-900/10 dark:bg-white/[0.07] dark:text-ink-700"
+            <motion.span
+              initial={{ rotate: -14, scale: 0.6 }}
+              animate={{ rotate: 0, scale: 1 }}
+              transition={{ type: "spring", stiffness: 340, damping: 12, delay: 0.08 }}
+              className="relative mx-auto grid h-16 w-16 place-items-center rounded-[20px] bg-gradient-to-br from-[#FFD24D] to-[#F5A300] text-[#3B2600] shadow-[0_16px_30px_-14px_rgba(245,163,0,0.95)]"
             >
-              Later
-            </button>
+              <PackageCheck className="h-8 w-8" strokeWidth={2.1} />
+              <span className="absolute -right-1.5 -top-1.5 grid h-6 min-w-[24px] place-items-center rounded-full bg-rose-500 px-1.5 text-[12px] font-bold text-white ring-[3px] ring-white dark:ring-surface-elevated">
+                {units}
+              </span>
+            </motion.span>
+            <p id="approval-notice-title" className="mt-4 font-display text-[19px] font-bold text-ink-900">
+              New stock to approve
+            </p>
+            <p className="mt-1 text-[14px] leading-snug text-ink-500">
+              {by} added {units} item{units === 1 ? "" : "s"}. Please approve.
+            </p>
             <motion.button
               type="button"
               whileTap={{ scale: 0.97 }}
@@ -108,12 +107,19 @@ export function ApprovalNotice({ count }: { count: StockApprovalCount | null }) 
                 dismiss();
                 navigate("/approvals");
               }}
-              className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-ink-900 text-[13.5px] font-bold text-white transition hover:bg-ink-800 dark:bg-tide-400 dark:text-ink-50"
+              className="mt-5 flex h-12 w-full items-center justify-center gap-1.5 rounded-2xl bg-ink-900 text-[15px] font-bold text-white transition hover:bg-ink-800 dark:bg-tide-400 dark:text-ink-50"
             >
               Review now
-              <ArrowRight className="h-4 w-4" strokeWidth={2.6} />
+              <ArrowRight className="h-[18px] w-[18px]" strokeWidth={2.6} />
             </motion.button>
-          </div>
+            <button
+              type="button"
+              onClick={dismiss}
+              className="mt-2 h-10 w-full rounded-xl text-[14px] font-semibold text-ink-500 transition hover:bg-ink-900/5"
+            >
+              Later
+            </button>
+          </motion.div>
         </motion.div>
       ) : null}
     </AnimatePresence>
