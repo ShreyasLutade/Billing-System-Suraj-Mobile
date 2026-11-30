@@ -21,6 +21,7 @@ import { useVisualViewportStyle } from "../hooks/useVisualViewport";
 import { EmptyState, LoadingBlock, BackLink } from "../components/ui";
 import { WhatsAppIcon } from "../components/WhatsAppIcon";
 import { EntryDateIcon, todayIST } from "../components/EntryDateIcon";
+import { CalcAmount, CalcKeypad, evalAmount } from "../components/CalcAmount";
 import { api, formatINR, round2 } from "../lib/api";
 import { formatRupees, initials, URGENCY_TONE, type DueUrgency } from "../lib/dueStatus";
 import { dueReminderLink } from "../lib/dueReminder";
@@ -937,7 +938,7 @@ function GotSheet({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const value = amount.trim() === "" ? null : Number(amount);
+  const value = evalAmount(amount);
   // Any amount: over what's owed is kept as advance (you'll give it back).
   const left = value !== null && value > 0 ? round2(signedBalance(due) - value) : null;
 
@@ -978,7 +979,7 @@ function GotSheet({
         busy={saving}
         onClose={onClose}
       />
-      <AmountField
+      <CalcAmount
         id="due-got-amount"
         value={amount}
         tone="got"
@@ -1005,6 +1006,15 @@ function GotSheet({
                 ? `${formatINR(-left)} extra kept as advance (you'll give)`
                 : "Balance will be clear"}
       </p>
+
+      <CalcKeypad
+        value={amount}
+        tone="got"
+        onChange={(next) => {
+          setAmount(next);
+          setError(null);
+        }}
+      />
 
       <div className="mt-1 grid grid-cols-3 gap-2">
         {METHODS.map((option) => (
@@ -1073,7 +1083,7 @@ function GaveSheet({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const value = amount.trim() === "" ? null : Number(amount);
+  const value = evalAmount(amount);
   const after = value !== null && value > 0 ? round2(signedBalance(due) + value) : null;
 
   async function save() {
@@ -1107,7 +1117,7 @@ function GaveSheet({
         busy={saving}
         onClose={onClose}
       />
-      <AmountField
+      <CalcAmount
         id="due-gave-amount"
         value={amount}
         tone="gave"
@@ -1136,6 +1146,15 @@ function GaveSheet({
           "Added to what he owes"
         )}
       </p>
+
+      <CalcKeypad
+        value={amount}
+        tone="gave"
+        onChange={(next) => {
+          setAmount(next);
+          setError(null);
+        }}
+      />
 
       <div className="mt-1 grid grid-cols-[minmax(0,1fr)_minmax(0,0.8fr)] gap-2">
         <label className="min-w-0">

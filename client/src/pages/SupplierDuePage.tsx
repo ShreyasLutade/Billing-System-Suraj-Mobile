@@ -12,7 +12,8 @@ import { api, round2 } from "../lib/api";
 import { formatRupees } from "../lib/dueStatus";
 import { backLabel, fromState, readFromState } from "../lib/navMemory";
 import type { SupplierLedger } from "../types";
-import { AmountField, ErrorNote, Sheet, formatDate, shortDate } from "./DueDetailPage";
+import { ErrorNote, Sheet, formatDate, shortDate } from "./DueDetailPage";
+import { CalcAmount, CalcKeypad, evalAmount } from "../components/CalcAmount";
 
 type Entry = SupplierLedger["entries"][number];
 type Method = "cash" | "online" | "na";
@@ -415,7 +416,7 @@ function PaySupplierSheet({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const value = amount.trim() === "" ? null : Number(amount);
+  const value = evalAmount(amount);
   const left = value !== null && value > 0 ? round2(ledger.outstanding - value) : null;
 
   async function save() {
@@ -469,7 +470,7 @@ function PaySupplierSheet({
           <X className="h-[18px] w-[18px]" />
         </button>
       </div>
-      <AmountField
+      <CalcAmount
         id="pay-supplier-amount"
         value={amount}
         tone="gave"
@@ -494,6 +495,14 @@ function PaySupplierSheet({
               ? `${formatRupees(-left)} extra kept as advance (used on the next stock)`
               : "Supplier will be fully paid"}
       </p>
+      <CalcKeypad
+        value={amount}
+        tone="gave"
+        onChange={(next) => {
+          setAmount(next);
+          setError(null);
+        }}
+      />
       <div className="mt-1 grid grid-cols-3 gap-2">
         {METHODS.map((option) => (
           <button
