@@ -56,6 +56,8 @@ export type BillExchangeItem = {
   value: number;
   notes?: string | null;
   accessories?: ExchangeAccessory[];
+  /** Photos of the phone (ids of Photo rows), in the order they were added. */
+  photoIds?: string[];
 };
 
 export function parseExchangeItemsJson(
@@ -96,6 +98,9 @@ export function parseExchangeItemsJson(
               ? item.notes.trim()
               : null,
           accessories: normalizeExchangeAccessories(item.accessories),
+          photoIds: Array.isArray(item.photoIds)
+            ? item.photoIds.filter((id): id is string => typeof id === "string").slice(0, 8)
+            : [],
         };
       })
       .filter((item): item is BillExchangeItem => item !== null);

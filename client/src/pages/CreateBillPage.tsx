@@ -66,6 +66,7 @@ import {
   GivenWithPhonePicker,
   ReceivedWithPhoneNote,
 } from "../components/UsedPhoneAccessories";
+import { draftsFromIds, photoIdsOf, photosBusy, photosFailed } from "../lib/photos";
 import { DueHistoryNote } from "../components/DueHistoryNote";
 
 type DraftItem = BillItem & {
@@ -387,6 +388,7 @@ export function CreateBillPage() {
         value: item.value,
         notes: item.notes || "",
         accessories: item.accessories ?? [],
+        photos: draftsFromIds(item.photoIds),
       }));
     }
     if (bill.isExchange && bill.exchangeModel) {
@@ -402,6 +404,7 @@ export function CreateBillPage() {
           value: bill.exchangeValue ?? "",
           notes: bill.exchangeNotes || "",
           accessories: [],
+          photos: [],
         },
       ];
     }
@@ -1755,6 +1758,7 @@ export function CreateBillPage() {
             value: item.value === "" ? 0 : Number(item.value) || 0,
             notes: item.notes.trim() || null,
             accessories: item.accessories,
+            photoIds: photoIdsOf(item.photos),
           }))
         : [],
       exchangeModel: isExchange ? exchangeItems[0]?.model.trim() || null : null,
@@ -1817,6 +1821,15 @@ export function CreateBillPage() {
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setError(null);
+
+    if (isExchange && exchangeItems.some((item) => photosBusy(item.photos ?? []))) {
+      setError("Photos are still uploading. Please wait a moment.");
+      return;
+    }
+    if (isExchange && exchangeItems.some((item) => photosFailed(item.photos ?? []))) {
+      setError("A photo didn't upload. Tap Retry on it, or remove it.");
+      return;
+    }
 
     const phoneIssue = validatePhone(customerPhone);
     if (phoneIssue) {
@@ -2918,6 +2931,15 @@ export function CreateBillPage() {
                             canRemove={exchangeItems.length > 1}
                             onChange={(patch) =>
                               updateExchangeItem(item.key, patch)
+                            }
+                            onPhotosChange={(update) =>
+                              setExchangeItems((current) =>
+                                current.map((row) =>
+                                  row.key === item.key
+                                    ? { ...row, photos: update(row.photos ?? []) }
+                                    : row,
+                                ),
+                              )
                             }
                             onRemove={() =>
                               setExchangeItems((current) =>

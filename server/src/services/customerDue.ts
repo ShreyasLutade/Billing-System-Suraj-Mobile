@@ -3,6 +3,7 @@ import type PDFKit from "pdfkit";
 import { format } from "date-fns";
 import { prisma } from "../lib/prisma";
 import { istDateString } from "../lib/ist";
+import { photosByOwner } from "./photoStore";
 import { COLORS, FONT, drawShopLogo, money, registerFonts, shop } from "./pdf";
 
 /**
@@ -54,6 +55,12 @@ export async function getCustomerDue(billId: string) {
   });
   if (!bill) return null;
 
+  // Photos kept with each "You gave" / "You got" entry.
+  const [chargePhotos, paymentPhotos] = await Promise.all([
+    photosByOwner("DUE_CHARGE", bill.dueCharges.map((c) => c.id)),
+    photosByOwner("DUE_PAYMENT", bill.duePayments.map((p) => p.id)),
+  ]);
+
   const noPurchase = bill.noPurchase;
   /** Signed: above 0 they owe you, below 0 (advance) you owe them. */
   const balanceNow = bill.dueSettled ? 0 : round2(bill.dueAmount);
@@ -90,6 +97,7 @@ export async function getCustomerDue(billId: string) {
     method: string | null;
     methodLabel: string | null;
     delayDays: number | null;
+    photoIds: string[];
   };
   const moves: Entry[] = [
     ...bill.dueCharges.map((c) => ({
@@ -101,6 +109,7 @@ export async function getCustomerDue(billId: string) {
       method: null,
       methodLabel: null,
       delayDays: null,
+      photoIds: chargePhotos.get(c.id) ?? [],
     })),
     ...bill.duePayments.map((p) => ({
       id: p.id,
@@ -112,6 +121,7 @@ export async function getCustomerDue(billId: string) {
       methodLabel: methodLabel(p.method),
       /** Days after the promised due date (0 or less = on time). */
       delayDays: bill.dueDate ? daysBetween(bill.dueDate, p.paidAt) : null,
+      photoIds: paymentPhotos.get(p.id) ?? [],
     })),
   ].sort((a, b) => a.date.getTime() - b.date.getTime());
 
@@ -125,6 +135,7 @@ export async function getCustomerDue(billId: string) {
     method: null,
     methodLabel: null,
     delayDays: null,
+    photoIds: [] as string[],
     balanceAfter: creditAtSale,
   };
   const entries = [

@@ -922,6 +922,7 @@ export const api = {
       paidAt?: string | null;
       /** What it was for, shown on the entry. */
       note?: string | null;
+      photoIds?: string[];
     },
   ) =>
     request<{ data: Bill }>(`/dues/${id}/settle`, {
@@ -953,6 +954,7 @@ export const api = {
       dueDate?: string | null;
       /** Day it was given, YYYY-MM-DD (default today). */
       givenAt?: string | null;
+      photoIds?: string[];
     },
   ) =>
     request<{ data: CustomerDueDetail }>(`/dues/${encodeURIComponent(id)}/charges`, {

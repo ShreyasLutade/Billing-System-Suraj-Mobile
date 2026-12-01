@@ -22,6 +22,8 @@ import { EmptyState, LoadingBlock, BackLink } from "../components/ui";
 import { WhatsAppIcon } from "../components/WhatsAppIcon";
 import { EntryDateIcon, todayIST } from "../components/EntryDateIcon";
 import { CalcAmount, CalcKeypad, evalAmount } from "../components/CalcAmount";
+import { PhotoCountButton, PhotoPicker } from "../components/PhotoPicker";
+import { photoIdsOf, photosBusy, photosFailed, type PhotoDraft } from "../lib/photos";
 import { api, formatINR, round2 } from "../lib/api";
 import { formatRupees, initials, URGENCY_TONE, type DueUrgency } from "../lib/dueStatus";
 import { dueReminderLink } from "../lib/dueReminder";
@@ -634,7 +636,12 @@ function EntryRow({
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-tide-600 dark:text-tide-400" strokeWidth={2.6} />
           ) : null}
         </p>
-        {detail ? <p className="truncate text-[11px] text-ink-500">{detail}</p> : null}
+        {detail || entry.photoIds?.length ? (
+          <p className="flex min-w-0 items-center gap-1.5 text-[11px] text-ink-500">
+            {entry.photoIds?.length ? <PhotoCountButton ids={entry.photoIds} /> : null}
+            {detail ? <span className="truncate">{detail}</span> : null}
+          </p>
+        ) : null}
         <p className="flex flex-wrap items-center gap-x-1.5 text-[10.5px] text-ink-400">
           {isBill ? <span>Bill {formatRupees(due.billTotal)} ·</span> : null}
           {entry.balanceAfter < -0.005 ? (
@@ -934,6 +941,7 @@ function GotSheet({
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<PayMethod | null>(null);
   const [note, setNote] = useState("");
+  const [photos, setPhotos] = useState<PhotoDraft[]>([]);
   const [paidOn, setPaidOn] = useState(todayIST);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -951,6 +959,14 @@ function GotSheet({
       setError("Select Cash, Online or N/A");
       return;
     }
+    if (photosBusy(photos)) {
+      setError("Photos are still uploading. Please wait a moment.");
+      return;
+    }
+    if (photosFailed(photos)) {
+      setError("A photo didn't upload. Tap Retry on it, or remove it.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -961,6 +977,7 @@ function GotSheet({
         amount: paid,
         paidAt: paidOn,
         note: note.trim() || null,
+        photoIds: photoIdsOf(photos),
       });
       await onSaved();
     } catch (err) {
@@ -1052,6 +1069,10 @@ function GotSheet({
         />
       </label>
 
+      <div className="mt-2">
+        <PhotoPicker value={photos} onChange={setPhotos} size="sm" disabled={saving} />
+      </div>
+
       <ErrorNote error={error} />
 
       <button
@@ -1078,6 +1099,7 @@ function GaveSheet({
 }) {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
+  const [photos, setPhotos] = useState<PhotoDraft[]>([]);
   const [dueDate, setDueDate] = useState(inputDate(due.settled ? null : due.dueDate));
   const [givenOn, setGivenOn] = useState(todayIST);
   const [saving, setSaving] = useState(false);
@@ -1091,6 +1113,14 @@ function GaveSheet({
       setError("Enter the amount you gave");
       return;
     }
+    if (photosBusy(photos)) {
+      setError("Photos are still uploading. Please wait a moment.");
+      return;
+    }
+    if (photosFailed(photos)) {
+      setError("A photo didn't upload. Tap Retry on it, or remove it.");
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -1099,6 +1129,7 @@ function GaveSheet({
         note: note.trim() || null,
         dueDate: dueDate || null,
         givenAt: givenOn,
+        photoIds: photoIdsOf(photos),
       });
       onSaved(updated);
     } catch (err) {
@@ -1183,6 +1214,10 @@ function GaveSheet({
             onChange={(event) => setDueDate(event.target.value)}
           />
         </label>
+      </div>
+
+      <div className="mt-2">
+        <PhotoPicker value={photos} onChange={setPhotos} size="sm" disabled={saving} />
       </div>
 
       <ErrorNote error={error} />

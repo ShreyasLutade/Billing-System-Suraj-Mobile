@@ -12,6 +12,7 @@ import {
   toDateFilter,
 } from "../lib/period";
 import { buildInvoicePdf } from "../services/pdf";
+import { attachExchangePhotos } from "../services/photoStore";
 import { chargeBalance, splitDuePayment } from "../lib/dueCharges";
 import { upsertMobileCatalog } from "../services/mobileCatalog";
 import { upsertCustomerProfile } from "../services/customers";
@@ -1063,6 +1064,20 @@ billsRouter.post("/", async (req, res, next) => {
         createdByName: req.user?.name || null,
       });
 
+      // Photos of the exchange phones stay with this bill.
+      if (
+        await attachExchangePhotos(tx, bill.id, exchangePersist.exchangeItems)
+      ) {
+        await tx.bill.update({
+          where: { id: bill.id },
+          data: {
+            exchangeItemsJson: exchangePersist.exchangeItems.length
+              ? serializeExchangeItemsJson(exchangePersist.exchangeItems)
+              : null,
+          },
+        });
+      }
+
       return bill;
     });
 
@@ -1368,6 +1383,20 @@ billsRouter.put("/:id", async (req, res, next) => {
         createdByUserId: req.user?.id || null,
         createdByName: req.user?.name || null,
       });
+
+      // Photos of the exchange phones stay with this bill.
+      if (
+        await attachExchangePhotos(tx, bill.id, exchangePersist.exchangeItems)
+      ) {
+        await tx.bill.update({
+          where: { id: bill.id },
+          data: {
+            exchangeItemsJson: exchangePersist.exchangeItems.length
+              ? serializeExchangeItemsJson(exchangePersist.exchangeItems)
+              : null,
+          },
+        });
+      }
 
       return bill;
     });

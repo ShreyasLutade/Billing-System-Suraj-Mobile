@@ -10,6 +10,8 @@ import { formatINR } from "../lib/api";
 import { formatCapacityLabel } from "../lib/phoneModelSearch";
 import type { ExchangeAccessory, PhoneModel } from "../types";
 import { ExchangeAccessoriesPicker } from "./ExchangeAccessoriesPicker";
+import { PhotoPicker } from "./PhotoPicker";
+import type { PhotoDraft } from "../lib/photos";
 
 export type ExchangeDraft = {
   key: string;
@@ -22,6 +24,8 @@ export type ExchangeDraft = {
   value: number | "";
   notes: string;
   accessories: ExchangeAccessory[];
+  /** Photos of the phone (uploaded as they are added). */
+  photos: PhotoDraft[];
 };
 
 export function blankExchangeItem(): ExchangeDraft {
@@ -36,6 +40,7 @@ export function blankExchangeItem(): ExchangeDraft {
     value: "",
     notes: "",
     accessories: [],
+    photos: [],
   };
 }
 
@@ -51,6 +56,8 @@ type Props = {
   index: number;
   canRemove: boolean;
   onChange: (patch: Partial<ExchangeDraft>) => void;
+  /** Photos update from uploads in progress, so they take an updater. */
+  onPhotosChange: (update: (current: PhotoDraft[]) => PhotoDraft[]) => void;
   onRemove: () => void;
 };
 
@@ -59,6 +66,7 @@ export function ExchangeMobileFields({
   index,
   canRemove,
   onChange,
+  onPhotosChange,
   onRemove,
 }: Props) {
   const idPrefix = `exchange-${item.key}`;
@@ -257,6 +265,8 @@ export function ExchangeMobileFields({
         value={item.accessories}
         onChange={(accessories) => onChange({ accessories })}
       />
+
+      <PhotoPicker label="Photos of the phone" value={item.photos} onChange={onPhotosChange} />
 
       <div>
         <label className="label" htmlFor={`${idPrefix}-notes`}>

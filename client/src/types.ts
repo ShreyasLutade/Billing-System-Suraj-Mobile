@@ -43,6 +43,8 @@ export type BillExchangeItem = {
   soldBillId?: string | null;
   soldInvoiceNumber?: string | null;
   accessories?: ExchangeAccessory[];
+  /** Photos of the phone taken at exchange. */
+  photoIds?: string[];
 };
 
 export type ExchangeAccessoryKey = "BOX" | "CHARGER" | "CABLE" | "BILL";
@@ -754,6 +756,8 @@ export type CustomerDueDetail = {
     methodLabel: string | null;
     delayDays: number | null;
     balanceAfter: number;
+    /** Photos kept with this "You gave" / "You got" entry. */
+    photoIds?: string[];
   }>;
 };
 

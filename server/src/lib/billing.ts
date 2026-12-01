@@ -132,6 +132,8 @@ export const createBillSchema = z
             )
             .optional()
             .default([]),
+          /** Uploaded photos of this phone (ids from POST /api/photos). */
+          photoIds: z.array(z.string()).max(8).optional().default([]),
         }),
       )
       .optional()

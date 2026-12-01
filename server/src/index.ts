@@ -28,6 +28,8 @@ import { exchangesRouter } from "./routes/exchanges";
 import { moneyRouter } from "./routes/money";
 import { salesRouter } from "./routes/sales";
 import { stockApprovalsRouter } from "./routes/stockApprovals";
+import { photosRouter } from "./routes/photos";
+import { startPhotoMaintenance } from "./services/photoStore";
 import { prisma } from "./lib/prisma";
 import { backfillSuppliersFromStock } from "./services/suppliers";
 import { ensurePhoneModelsSeeded } from "./services/phoneModels";
@@ -94,6 +96,7 @@ app.use("/api/analytics", requireAuth, requireAdmin, analyticsRouter);
 app.use("/api/finance-companies", requireAuth, financeCompaniesRouter);
 app.use("/api/mobile-catalog", requireAuth, mobileCatalogRouter);
 app.use("/api/stock-approvals", requireAuth, stockApprovalsRouter);
+app.use("/api/photos", requireAuth, photosRouter);
 app.use("/api/stock", requireAuth, stockRouter);
 app.use("/api/suppliers", requireAuth, suppliersRouter);
 app.use("/api/purchases", requireAuth, purchasesRouter);
@@ -255,6 +258,7 @@ async function start() {
   }
   startDailyReportScheduler();
   startRecycleBinPurge();
+  startPhotoMaintenance();
   const server = app.listen(port, "0.0.0.0", () => {
     console.log(`Suraj Billing API running on http://localhost:${port}`);
     if (serveClient) {

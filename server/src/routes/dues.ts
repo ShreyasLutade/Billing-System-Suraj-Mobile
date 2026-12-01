@@ -3,6 +3,8 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { requireAdmin } from "../middleware/auth";
+import { randomUUID } from "crypto";
+import { attachPhotos, cleanPhotoIds } from "../services/photoStore";
 import {
   financeSlotAmounts,
   pendingFinanceAmount,
@@ -636,6 +638,8 @@ const settleSchema = z
     paidAt: entryDateField,
     /** What it was for, e.g. "Finance cheque", shown on the entry. */
     note: z.string().trim().max(200).optional().nullable(),
+    /** Uploaded photos (ids from POST /api/photos) to keep with this entry. */
+    photoIds: z.array(z.string()).max(8).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.mode === "custom") {
@@ -684,7 +688,10 @@ duesRouter.patch("/:id/settle", requireAdmin, async (req, res, next) => {
         res.status(400).json({ error: "The date can't be in the future" });
         return;
       }
-      await prisma.bill.update({
+      const photoIds = cleanPhotoIds(parsed.data.photoIds);
+      const paymentId = randomUUID();
+      await prisma.$transaction(async (tx) => {
+        await tx.bill.update({
         where: { id: bill.id },
         data: {
           dueAmount: cleared ? 0 : left,
@@ -694,6 +701,7 @@ duesRouter.patch("/:id/settle", requireAdmin, async (req, res, next) => {
           isPartialPaid: false,
           duePayments: {
             create: {
+              id: paymentId,
               amount,
               method: parsed.data.method,
               kind: left <= 0.005 ? "full" : "partial",
@@ -703,6 +711,8 @@ duesRouter.patch("/:id/settle", requireAdmin, async (req, res, next) => {
             },
           },
         },
+        });
+        await attachPhotos(tx, photoIds, { type: "DUE_PAYMENT", id: paymentId });
       });
       res.json({ data: await getCustomerDue(bill.id) });
       return;
@@ -743,7 +753,10 @@ duesRouter.patch("/:id/settle", requireAdmin, async (req, res, next) => {
       res.status(400).json({ error: "The date can't be in the future" });
       return;
     }
-    const updated = await prisma.bill.update({
+    const photoIds = cleanPhotoIds(parsed.data.photoIds);
+    const paymentId = randomUUID();
+    const updated = await prisma.$transaction(async (tx) => {
+    const row = await tx.bill.update({
       where: { id: bill.id },
       data: {
         dueAmount: cleared ? 0 : remaining,
@@ -771,6 +784,7 @@ duesRouter.patch("/:id/settle", requireAdmin, async (req, res, next) => {
             : bill.cardAmount,
         duePayments: {
           create: {
+            id: paymentId,
             amount: paidAmount,
             method,
             kind: isFull ? "full" : "partial",
@@ -786,6 +800,9 @@ duesRouter.patch("/:id/settle", requireAdmin, async (req, res, next) => {
         items: true,
         duePayments: { orderBy: { paidAt: "asc" } },
       },
+    });
+    await attachPhotos(tx, photoIds, { type: "DUE_PAYMENT", id: paymentId });
+    return row;
     });
 
     res.json({
@@ -910,6 +927,8 @@ const giveSchema = z.object({
   dueDate: z.string().optional().nullable(),
   /** Day the money was given (default today). */
   givenAt: entryDateField,
+  /** Uploaded photos (ids from POST /api/photos) to keep with this entry. */
+  photoIds: z.array(z.string()).max(8).optional(),
 });
 
 /**
@@ -947,9 +966,12 @@ duesRouter.post("/:id/charges", requireAdmin, async (req, res, next) => {
     const paidSoFar =
       bill.cashAmount + bill.onlineAmount + bill.cardAmount + bill.financeAmount;
 
-    await prisma.$transaction([
-      prisma.dueCharge.create({
+    const photoIds = cleanPhotoIds(parsed.data.photoIds);
+    const chargeId = randomUUID();
+    await prisma.$transaction(async (tx) => {
+      await tx.dueCharge.create({
         data: {
+          id: chargeId,
           billId: bill.id,
           amount,
           note: parsed.data.note?.trim() || null,
@@ -957,8 +979,8 @@ duesRouter.post("/:id/charges", requireAdmin, async (req, res, next) => {
           dueDateBefore: bill.dueDate,
           createdByName: req.user?.name ?? null,
         },
-      }),
-      prisma.bill.update({
+      });
+      await tx.bill.update({
         where: { id: bill.id },
         data: {
           dueAmount: Math.abs(pendingAfter) < 0.005 ? 0 : pendingAfter,
@@ -966,8 +988,9 @@ duesRouter.post("/:id/charges", requireAdmin, async (req, res, next) => {
           isPartialPaid: pendingAfter > 0.005 && paidSoFar > 0,
           ...(newDate ? { dueDate: newDate } : {}),
         },
-      }),
-    ]);
+      });
+      await attachPhotos(tx, photoIds, { type: "DUE_CHARGE", id: chargeId });
+    });
 
     res.json({ data: await getCustomerDue(bill.id) });
   } catch (error) {

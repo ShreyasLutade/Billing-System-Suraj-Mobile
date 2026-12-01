@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PhotoStorageCard } from "../components/PhotoStorageCard";
 import {
   ArchiveRestore,
   DatabaseBackup,
@@ -252,6 +253,8 @@ export function BackupPage() {
               </p>
             ) : null}
           </section>
+
+          <PhotoStorageCard />
 
           <section className="glass-panel p-5 sm:p-6">
             <div className="flex items-start gap-3">

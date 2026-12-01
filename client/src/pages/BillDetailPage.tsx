@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import clsx from "clsx";
+import { PhotoStrip } from "../components/PhotoPicker";
 import { SettleDueModal } from "../components/SettleDueModal";
 import { FinanceReceivedConfirmModal } from "../components/FinanceReceivedConfirmModal";
 import {
@@ -637,6 +638,14 @@ export function BillDetailPage() {
                           setAccessoryStatus(index, key, status)
                         }
                       />
+                    ) : null}
+                    {"photoIds" in item && item.photoIds?.length ? (
+                      <div className="mt-3">
+                        <p className="mb-1.5 text-[10.5px] font-bold uppercase tracking-[0.12em] text-ink-400">
+                          Photos · {item.photoIds.length}
+                        </p>
+                        <PhotoStrip ids={item.photoIds} />
+                      </div>
                     ) : null}
                   </div>
                 ))}
