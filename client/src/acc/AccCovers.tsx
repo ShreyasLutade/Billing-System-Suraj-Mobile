@@ -1245,7 +1245,8 @@ export function CoverFinder({
   /** The counter's own search text (one search bar). */
   query: string;
   onQuery: (q: string) => void;
-  onSell: (p: AccProduct) => void;
+  /** model: the phone model that was searched and tapped (its count goes down on sale). */
+  onSell: (p: AccProduct, model?: string) => void;
 }) {
   const boxes = useBoxes();
   const q = query;
@@ -1291,7 +1292,7 @@ export function CoverFinder({
         <ul className="acc-finder-list">
           {hits.map((h) => (
             <li key={`${h.product.id}|${h.model}|${h.lot}`}>
-              <button type="button" onClick={() => onSell(h.product)}>
+              <button type="button" onClick={() => onSell(h.product, h.model)}>
                 <span>
                   <strong>{h.product.name}</strong>
                   <small>

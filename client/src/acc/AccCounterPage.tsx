@@ -96,6 +96,8 @@ export function AccCounterPage() {
   const drillKey = drillState?.accDrill ?? null;
   const [query, setQuery] = useState("");
   const [selling, setSelling] = useState<AccProduct | null>(null);
+  /** Phone model picked from the cover search (pre-selected in the sell popup). */
+  const [sellModel, setSellModel] = useState("");
   const [cart, setCart] = useState<CartLine[]>(() => readLocal(CART_KEY, [], sessionStorage));
   const [checkout, setCheckout] = useState(false);
   const [today, setToday] = useState<AccSalesSummary | null>(null);
@@ -200,6 +202,7 @@ export function AccCounterPage() {
     const code = query.trim();
     const hit = products.find((p) => p.barcode && p.barcode === code) || (searchResults.length === 1 ? searchResults[0] : null);
     if (hit) {
+      setSellModel("");
       setSelling(hit);
       setQuery("");
     }
@@ -281,7 +284,10 @@ export function AccCounterPage() {
       </header>
 
       {catalog && inCovers ? (
-        <CoverFinder products={products} query={query} onQuery={setQuery} onSell={(p) => setSelling(p)} />
+        <CoverFinder products={products} query={query} onQuery={setQuery} onSell={(p, m) => {
+            setSellModel(m || "");
+            setSelling(p);
+          }} />
       ) : null}
 
       {!catalog ? (
@@ -296,7 +302,7 @@ export function AccCounterPage() {
         searchResults.length ? (
           <div className="acc-tiles is-products">
             {searchResults.map((p) => (
-              <ProductTile key={p.id} product={p} onTap={() => setSelling(p)} />
+              <ProductTile key={p.id} product={p} onTap={() => { setSellModel(""); setSelling(p); }} />
             ))}
           </div>
         ) : coverPhoneHit ? null : (
@@ -353,7 +359,7 @@ export function AccCounterPage() {
       ) : (
         <div className="acc-tiles is-products">
           {productList.map((p) => (
-            <ProductTile key={p.id} product={p} onTap={() => setSelling(p)} />
+            <ProductTile key={p.id} product={p} onTap={() => { setSellModel(""); setSelling(p); }} />
           ))}
         </div>
       )}
@@ -376,6 +382,7 @@ export function AccCounterPage() {
 
       <SellSheet
         product={selling}
+        presetModel={sellModel}
         icon={categories.find((c) => c.id === selling?.categoryId)?.icon}
         payMode={payMode}
         onPayMode={setPayMode}
@@ -438,8 +445,10 @@ function SellSheet({
   onPayMode,
   onClose,
   onSold,
+  presetModel = "",
 }: {
   product: AccProduct | null;
+  presetModel?: string;
   icon?: string;
   payMode: PayMode;
   onPayMode: (mode: PayMode) => void;
@@ -456,8 +465,9 @@ function SellSheet({
     if (!product) return;
     setPrice(product.sellingPrice ? String(product.sellingPrice) : "");
     setQty(1);
-    setModel("");
+    setModel(presetModel && product.models.some((m) => m.model === presetModel) ? presetModel : "");
     refId.current = newRef();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [product]);
 
   if (!product) return null;
