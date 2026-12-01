@@ -36,7 +36,8 @@ export function PhotoPicker({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
   const left = MAX_PHOTOS - value.length;
-  const tile = size === "sm" ? "h-16 w-16" : "h-[76px] w-[76px]";
+  // Four boxes in a row (photos + "Add photo"), square, filling the width.
+  const tile = "aspect-square w-full";
 
   // Free local previews when the picker goes away.
   const previews = useRef(new Set<string>());
@@ -98,7 +99,7 @@ export function PhotoPicker({
           </span>
         ) : null}
       </div>
-      <div className="flex flex-wrap gap-2">
+      <div className={clsx("grid max-w-md grid-cols-4", size === "sm" ? "gap-1.5" : "gap-2")}>
         <AnimatePresence initial={false}>
           {value.map((draft) => (
             <motion.div
@@ -107,7 +108,7 @@ export function PhotoPicker({
               initial={{ opacity: 0, scale: 0.8 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.8 }}
-              className={clsx("relative shrink-0", tile)}
+              className={clsx("relative", tile)}
             >
               <button
                 type="button"
@@ -164,7 +165,7 @@ export function PhotoPicker({
             whileTap={{ scale: 0.94 }}
             onClick={() => inputRef.current?.click()}
             className={clsx(
-              "flex shrink-0 flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed border-ink-200 bg-white/60 text-ink-500 transition hover:border-tide-400 hover:text-tide-600 dark:border-[rgb(var(--color-line))] dark:bg-transparent",
+              "flex flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed border-ink-200 bg-white/60 text-ink-500 transition hover:border-tide-400 hover:text-tide-600 dark:border-[rgb(var(--color-line))] dark:bg-transparent",
               tile,
             )}
           >
