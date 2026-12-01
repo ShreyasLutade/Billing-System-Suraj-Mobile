@@ -10,6 +10,7 @@ import {
   type ActivityPeriod,
 } from "../lib/period";
 import { requireAdmin } from "../middleware/auth";
+import { wordsWhere } from "../lib/textSearch";
 import { binRepairJob } from "../services/recycleBin";
 import { buildRepairSlipPdf } from "../services/repairSlip";
 import {
@@ -253,17 +254,14 @@ repairsRouter.get("/", async (req, res, next) => {
       where: {
         ...shopScope(req),
         ...(status ? { status } : {}),
-        ...(q
-          ? {
-              OR: [
-                { customerName: { contains: q } },
-                { deviceName: { contains: q } },
-                { problemDescription: { contains: q } },
-                { jobNumber: { contains: q.toUpperCase() } },
-                ...(digits ? [{ customerPhone: { contains: digits } }] : []),
-              ],
-            }
-          : {}),
+        // Every word must match; extra spaces never break the search.
+        ...wordsWhere(q, (w) => [
+          { customerName: { contains: w } },
+          { deviceName: { contains: w } },
+          { problemDescription: { contains: w } },
+          { jobNumber: { contains: w.toUpperCase() } },
+          ...(w.replace(/\D/g, "") ? [{ customerPhone: { contains: w.replace(/\D/g, "") } }] : []),
+        ]),
       },
       select: repairSelect,
       orderBy: { createdAt: "desc" },

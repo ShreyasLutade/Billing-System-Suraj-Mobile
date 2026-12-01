@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { textMatch } from "../lib/textMatch";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import clsx from "clsx";
@@ -175,7 +176,7 @@ export function AccSegregatePage() {
     // A model already picked: show it first, then the rest, so it's easy to switch.
     const exact = free.find((n) => n.toLowerCase() === q);
     if (exact) return [exact, ...free.filter((n) => n !== exact)].slice(0, 8);
-    return free.filter((n) => !q || n.toLowerCase().includes(q)).slice(0, 8);
+    return free.filter((n) => !q || textMatch(n, q)).slice(0, 8);
   }, [catalog, names, rows, draft]);
 
   function add(name = draft) {
@@ -720,7 +721,7 @@ export function AccCoverBoxesPage() {
     // Covers already in a box leave this list (find them with "Where is it?").
     return piles
       .filter((p) => p.qty > 0 && !where.get(p.key))
-      .filter((p) => t.every((x) => `${p.model} ${p.product.name}`.toLowerCase().includes(x)))
+      .filter((p) => textMatch(`${p.model} ${p.product.name}`, t.join(" ")))
       .sort((a, b) => collator.compare(a.model || "~", b.model || "~") || collator.compare(a.product.name, b.product.name));
   }, [piles, q, where]);
 
@@ -728,7 +729,7 @@ export function AccCoverBoxesPage() {
     const t = findQ.trim().toLowerCase().split(/\s+/).filter(Boolean);
     if (!t.length) return [];
     return piles
-      .filter((p) => where.get(p.key) && t.every((x) => `${p.model} ${p.product.name}`.toLowerCase().includes(x)))
+      .filter((p) => where.get(p.key) && textMatch(`${p.model} ${p.product.name}`, t.join(" ")))
       .map((p) => ({ pile: p, codes: where.get(p.key)! }));
   }, [piles, findQ, where]);
   const foundBoxes = useMemo(() => new Set(found.flatMap((f) => f.codes)), [found]);
@@ -1009,7 +1010,7 @@ function FillBoxSheet({
   const t = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const choices = piles
     .filter((p) => p.qty > 0 && !inBox.has(p.key))
-    .filter((p) => t.every((x) => `${p.model} ${p.product.name}`.toLowerCase().includes(x)))
+    .filter((p) => textMatch(`${p.model} ${p.product.name}`, t.join(" ")))
     .sort((a, b) => Number(Boolean(where.get(a.key))) - Number(Boolean(where.get(b.key))) || collator.compare(a.model || "~", b.model || "~"));
 
   async function run(work: () => Promise<{ data: AccBox[] }>, done?: string) {
@@ -1267,14 +1268,14 @@ export function CoverFinder({
       for (const m of p.modelLots ?? p.models) {
         const lot = seen.get(m.model) ?? 0;
         seen.set(m.model, lot + 1);
-        if (m.qty > 0 && m.model.toLowerCase().includes(term)) {
+        if (m.qty > 0 && textMatch(m.model, term)) {
           out.push({ product: p, model: m.model, lot, qty: m.qty, codes: where.get(`${p.id}|${m.model}|${lot}`) ?? [] });
         }
       }
     }
     return out.sort((a, b) => collator.compare(a.model, b.model) || collator.compare(a.product.name, b.product.name));
   }, [products, term, where]);
-  const quick = models.filter((m) => !term || m.toLowerCase().includes(term)).slice(0, 10);
+  const quick = models.filter((m) => !term || textMatch(m, term)).slice(0, 10);
 
   return (
     <section className="acc-finder">

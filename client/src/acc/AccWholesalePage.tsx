@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { textMatch } from "../lib/textMatch";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
 import { CalendarDays, Check, ClipboardCheck, Clock3, Eye, FileDown, Info, Loader2, Minus, Plus, ReceiptText, Search, Share2, Trash2, WalletCards, X } from "lucide-react";
@@ -253,7 +254,7 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
       .filter((p) => p.stockQty + held(p.id) > 0)
       .filter((p) => {
         const hay = `${p.name} ${p.type} ${p.brand} ${p.model} ${p.categoryName} ${p.barcode || ""}`.toLowerCase();
-        return tokens.every((t) => hay.includes(t));
+        return textMatch(hay, tokens.join(" "));
       })
       .slice(0, 12);
     // eslint-disable-next-line react-hooks/exhaustive-deps

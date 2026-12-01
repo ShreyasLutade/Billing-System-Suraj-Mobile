@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { textMatch } from "../lib/textMatch";
 import { createPortal } from "react-dom";
 import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
@@ -416,7 +417,7 @@ export function PaySupplierSheet({
   );
   const matches = useMemo(() => {
     const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    return payable.filter((item) => tokens.every((token) => `${item.name} ${item.phone}`.toLowerCase().includes(token)));
+    return payable.filter((item) => textMatch(`${item.name} ${item.phone}`, tokens.join(" ")));
   }, [payable, query]);
   const supplier = fixedSupplier || payable.find((item) => item.id === selectedId) || null;
   const outstanding = Math.max(supplier?.balance || 0, 0);

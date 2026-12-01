@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { round2 } from "../lib/accShop";
 import { startOfDayIST } from "../lib/ist";
+import { wordsWhere } from "../lib/textSearch";
 
 /**
  * Wholesale credit works like a khata: a customer owes the sum of what each
@@ -184,16 +185,12 @@ export async function duesList(filter: DueFilter) {
     where: {
       AND: [
         groupWhere,
-        q
-          ? {
-            OR: [
-              { name: { contains: q } },
-              { phone: { contains: q } },
-              { shopName: { contains: q } },
-              { city: { contains: q } },
-            ],
-          }
-          : {},
+        wordsWhere(q, (w) => [
+          { name: { contains: w } },
+          { phone: { contains: w } },
+          { shopName: { contains: w } },
+          { city: { contains: w } },
+        ]),
       ],
     },
     include: { group: true },

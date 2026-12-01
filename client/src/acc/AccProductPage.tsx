@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { textMatch } from "../lib/textMatch";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
 import {
@@ -357,7 +358,7 @@ export function SortSheet({ open, product, onClose }: { open: boolean; product: 
     () => modelSuggestions(catalog?.products ?? [], rows.map((r) => r.model)),
     [catalog, rows],
   );
-  const quick = suggestions.filter((m) => !newModel || m.toLowerCase().includes(newModel.toLowerCase())).slice(0, 12);
+  const quick = suggestions.filter((m) => !newModel || textMatch(m, newModel)).slice(0, 12);
 
   function add(model: string) {
     const name = model.replace(/\s+/g, " ").trim();

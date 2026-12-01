@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { textMatch } from "../lib/textMatch";
 import { Link } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
 import clsx from "clsx";
@@ -95,8 +96,8 @@ function GroupRows({
 }) {
   const shown = tree
     .map((m) => {
-      const mainHit = m.name.toLowerCase().includes(needle);
-      const subs = needle ? m.subs.filter((s) => mainHit || s.name.toLowerCase().includes(needle)) : m.subs;
+      const mainHit = textMatch(m.name, needle);
+      const subs = needle ? m.subs.filter((s) => mainHit || textMatch(s.name, needle)) : m.subs;
       return mainHit || subs.length ? { ...m, subs } : null;
     })
     .filter(Boolean) as GroupNode[];

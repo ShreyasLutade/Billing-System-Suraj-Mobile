@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { textMatch } from "../lib/textMatch";
 import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { Check, ChevronDown, ClipboardCheck, Loader2, Search } from "lucide-react";
@@ -60,7 +61,7 @@ export function AccStockCheckPage() {
   const sections = useMemo(() => {
     const visible = products
       .filter((p) => !onlyDue || needsCheck(p.countedAt) || entries[p.id])
-      .filter((p) => !tokens.length || tokens.every((t) => `${p.name} ${p.categoryName}`.toLowerCase().includes(t)))
+      .filter((p) => !tokens.length || textMatch(`${p.name} ${p.categoryName}`, tokens.join(" ")))
       .sort((a, b) => collator.compare(a.name, b.name));
     return categories
       .map((c) => ({ category: c, items: visible.filter((p) => p.categoryId === c.id) }))

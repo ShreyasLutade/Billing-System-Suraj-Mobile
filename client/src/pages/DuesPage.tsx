@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { textMatch } from "../lib/textMatch";
 import { useLocation, useNavigate } from "react-router-dom";
 import { format } from "date-fns";
 import { AnimatePresence } from "framer-motion";
@@ -955,7 +956,7 @@ function SupplierDues({
   const rows = data.suppliers.filter(
     (row) =>
       !q ||
-      row.name.toLowerCase().includes(q) ||
+      textMatch(row.name, q) ||
       Boolean(digits && row.phone?.replace(/\D/g, "").includes(digits)),
   );
   const owing = data.suppliers.filter((row) => row.outstanding > 0).length;

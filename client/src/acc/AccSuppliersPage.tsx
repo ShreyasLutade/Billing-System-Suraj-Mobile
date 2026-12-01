@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { textMatch } from "../lib/textMatch";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { Archive, Check, ChevronDown, FileDown, Info, Loader2, Plus, Search, Share2, Trash2, Wallet } from "lucide-react";
@@ -180,7 +181,7 @@ export function AccSuppliersPage() {
   );
   const tokens = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const rows = all
-    .filter((s) => tokens.every((t) => `${s.name} ${s.phone} ${s.city}`.toLowerCase().includes(t)))
+    .filter((s) => textMatch(`${s.name} ${s.phone} ${s.city}`, tokens.join(" ")))
     .sort((a, b) => {
       const x = sortValue(a, sort.key);
       const y = sortValue(b, sort.key);
@@ -467,7 +468,7 @@ function SupplierChooser({
   // Nothing is listed until something is typed; then the best few drop down.
   const shown = tokens.length
     ? suppliers
-        .filter((x) => tokens.every((t) => `${x.name} ${x.phone} ${x.city}`.toLowerCase().includes(t)))
+        .filter((x) => textMatch(`${x.name} ${x.phone} ${x.city}`, tokens.join(" ")))
         .sort((a, b) => a.name.localeCompare(b.name))
         .slice(0, 8)
     : [];
@@ -1160,11 +1161,11 @@ function BulkStockSheet({
           {lines.map((line, rowIndex) => {
             const draft = draftFor(line);
             const brandQuery = draft.brand.trim().toLowerCase();
-            const brandMatches = brands.filter((brand) => brand.toLowerCase().includes(brandQuery) && brand.toLowerCase() !== brandQuery).slice(0, 6);
+            const brandMatches = brands.filter((brand) => textMatch(brand, brandQuery) && brand.toLowerCase() !== brandQuery).slice(0, 6);
             const productQuery = (line.product?.name || draft.name).trim().toLowerCase();
             const productMatches = productQuery
               ? products
-                  .filter((product) => `${product.brand} ${product.name} ${product.model}`.toLowerCase().includes(productQuery))
+                  .filter((product) => textMatch(`${product.brand} ${product.name} ${product.model}`, productQuery))
                   .sort((a, b) => Number(b.brand.toLowerCase() === brandQuery) - Number(a.brand.toLowerCase() === brandQuery))
                   .slice(0, 7)
               : [];

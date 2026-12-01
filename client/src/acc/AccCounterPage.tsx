@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { textMatch } from "../lib/textMatch";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { ChevronRight, Loader2, Minus, Plus, Search, ShoppingCart, Star, Trash2, X } from "lucide-react";
@@ -67,7 +68,7 @@ function matches(product: AccProduct, tokens: string[]) {
   const hay = `${product.name} ${product.type} ${product.brand} ${product.model} ${product.color} ${product.categoryName} ${
     product.barcode || ""
   }`.toLowerCase();
-  return tokens.every((t) => hay.includes(t));
+  return textMatch(hay, tokens.join(" "));
 }
 
 const collator = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
@@ -213,7 +214,7 @@ export function AccCounterPage() {
   // In Cover, the one search also finds covers by phone model (CoverFinder).
   const coverPhoneHit =
     inCovers && showingSearch
-      ? products.some((p) => /cover|glass/i.test(p.categoryName) && p.models.some((m) => m.qty > 0 && m.model.toLowerCase().includes(query.trim().toLowerCase())))
+      ? products.some((p) => /cover|glass/i.test(p.categoryName) && p.models.some((m) => m.qty > 0 && textMatch(m.model, query)))
       : false;
   const level: "home" | "drill" | "products" = !category ? "home" : drillKey === null ? "drill" : "products";
   const drillCrumb = drillKey === null ? null : drillLabel(drillKey, drillBy);

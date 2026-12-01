@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { textMatch } from "../lib/textMatch";
 import { AnimatePresence, motion } from "framer-motion";
 import clsx from "clsx";
 import {
@@ -103,7 +104,7 @@ export function ManageUsersPage() {
     const matches = term
       ? visible.filter(
           (user) =>
-            user.name.toLowerCase().includes(term) || user.phone.includes(term),
+            textMatch(user.name, term) || user.phone.includes(term),
         )
       : visible;
 

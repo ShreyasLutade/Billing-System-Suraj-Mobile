@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { accRange, clampGodown, giveModelQty, nextAccNumber, round2, takeModelQty } from "../../lib/accShop";
 import { istDateString, startOfDayIST } from "../../lib/ist";
+import { wordsWhere } from "../../lib/textSearch";
 import { renderAccPdf, rs, sendPdf, pdfDay, PDF_TONE, type PdfRow } from "../../services/accPdf";
 import { money } from "../../services/pdf";
 import { renderAccBillPdf } from "../../services/accBillPdf";
@@ -297,21 +298,23 @@ function salesWhere(query: Record<string, unknown>) {
   const q = typeof query.q === "string" ? query.q.trim() : "";
   const scope = query.scope === "customer" || query.scope === "product" || query.scope === "bill" ? query.scope : "all";
   const showVoid = query.void === "1";
-  const customerSearch: Prisma.AccSaleWhereInput[] = [
-    { customerName: { contains: q } },
-    { customerPhone: { contains: q } },
-    { customer: { name: { contains: q } } },
-    { customer: { shopName: { contains: q } } },
-    { customer: { phone: { contains: q } } },
+  const customerSearch = (w: string): Prisma.AccSaleWhereInput[] => [
+    { customerName: { contains: w } },
+    { customerPhone: { contains: w } },
+    { customer: { name: { contains: w } } },
+    { customer: { shopName: { contains: w } } },
+    { customer: { phone: { contains: w } } },
   ];
-  const search =
+  // Every word must match (extra spaces never break the search).
+  const searchFor = (w: string): Prisma.AccSaleWhereInput[] =>
     scope === "customer"
-      ? customerSearch
+      ? customerSearch(w)
       : scope === "product"
-        ? [{ items: { some: { name: { contains: q } } } }]
+        ? [{ items: { some: { name: { contains: w } } } }]
         : scope === "bill"
-          ? [{ number: { contains: q.toUpperCase() } }]
-          : [{ number: { contains: q.toUpperCase() } }, ...customerSearch, { items: { some: { name: { contains: q } } } }];
+          ? [{ number: { contains: w.toUpperCase() } }]
+          : [{ number: { contains: w.toUpperCase() } }, ...customerSearch(w), { items: { some: { name: { contains: w } } } }];
+  const search = wordsWhere(q, searchFor);
   const where: Prisma.AccSaleWhereInput = {
     ...(range.filter ? { saleDate: range.filter } : {}),
     ...(kind ? { kind } : {}),
@@ -319,11 +322,7 @@ function salesWhere(query: Record<string, unknown>) {
     // Old dues from Tally live in Dues only, not in the bills list.
     isOpening: false,
     ...(typeof query.customerId === "string" ? { customerId: query.customerId } : {}),
-    ...(q
-      ? {
-          OR: search,
-        }
-      : {}),
+    ...search,
   };
   return { where, range, kind };
 }

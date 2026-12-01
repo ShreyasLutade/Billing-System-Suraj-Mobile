@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { textMatch } from "../lib/textMatch";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
@@ -87,7 +88,7 @@ export function AccStockPage() {
         const hay = `${p.name} ${p.type} ${p.brand} ${p.model} ${p.color} ${p.barcode || ""} ${p.models
           .map((m) => m.model)
           .join(" ")}`.toLowerCase();
-        return tokens.every((t) => hay.includes(t));
+        return textMatch(hay, tokens.join(" "));
       })
       .sort((a, b) => collator.compare(a.name, b.name));
     // eslint-disable-next-line react-hooks/exhaustive-deps

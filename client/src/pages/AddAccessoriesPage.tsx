@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { textMatch } from "../lib/textMatch";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Cable, Minus, Plus, Search, Store, Trash2 } from "lucide-react";
 import clsx from "clsx";
@@ -121,7 +122,7 @@ function AccessoryNameSearch({
     const q = value.trim().toLowerCase();
     if (!q) return suggestions.slice(0, 8);
     return suggestions
-      .filter((name) => name.toLowerCase().includes(q))
+      .filter((name) => textMatch(name, q))
       .slice(0, 8);
   }, [suggestions, value]);
 
