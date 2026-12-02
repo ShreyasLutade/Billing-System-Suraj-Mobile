@@ -11,6 +11,30 @@ import { ImeiScanFieldButton, ScanFieldShell, scanFieldInputClass } from "./Barc
 import { PhotoPicker } from "./PhotoPicker";
 import type { StockItem } from "../types";
 
+/**
+ * Phones don't scroll a field into view above the keyboard inside our page.
+ * Once the keyboard is up: the mobile search goes right under the header (so
+ * its results show above the keyboard); other fields just above the keyboard.
+ */
+function keepAboveKeyboard(event: React.FocusEvent<HTMLElement>) {
+  const field = event.target as HTMLElement;
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
+  if (field instanceof HTMLInputElement && ["date", "file", "checkbox", "radio"].includes(field.type)) return;
+  const toTop = field.dataset.focusTop === "true";
+  window.setTimeout(() => {
+    const main = field.closest("main");
+    if (!main) return;
+    const box = field.getBoundingClientRect();
+    const header = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+    const visible = window.visualViewport?.height ?? window.innerHeight;
+    let shift = 0;
+    if (toTop) shift = box.top - (header + 12);
+    else if (box.bottom > visible - 24) shift = box.bottom - (visible - 24);
+    else if (box.top < header + 8) shift = box.top - (header + 8);
+    if (Math.abs(shift) > 2) main.scrollBy({ top: shift, behavior: "smooth" });
+  }, 320);
+}
+
 function unitLabel(unit: StockItem) {
   return [unit.mobileName, unit.color, formatCapacityLabel(unit.storage)].filter(Boolean).join(" · ");
 }
@@ -116,7 +140,7 @@ export function LeaseForm() {
   }
 
   return (
-    <motion.div className="space-y-4">
+    <motion.div className="space-y-4" onFocus={keepAboveKeyboard}>
       <Card icon={UserRound} title="Person taking the mobile">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">
@@ -143,6 +167,7 @@ export function LeaseForm() {
           <input
             className={scanFieldInputClass}
             placeholder={stock ? "Search model or IMEI…" : "Loading stock…"}
+            data-focus-top="true"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
