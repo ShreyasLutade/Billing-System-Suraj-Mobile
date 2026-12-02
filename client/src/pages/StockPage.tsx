@@ -26,6 +26,7 @@ import { AddStockFab } from "../components/AddStockFab";
 import { DangerConfirmModal, RECYCLE_BIN_DAYS } from "../components/RemoveConfirmModals";
 import { StockExportModal } from "../components/StockExportModal";
 import { PendingApprovalStrip } from "../components/PendingApprovalStrip";
+import { PhotoCountButton } from "../components/PhotoPicker";
 import { LoadMoreSentinel } from "../components/LoadMoreSentinel";
 import { useInfiniteReveal } from "../hooks/useInfiniteReveal";
 import { usePersistedTab } from "../hooks/usePersistedTab";
@@ -937,6 +938,12 @@ function StockProductDetail({
           >
             {isAccessory ? "Accessory" : isUsed ? "Second hand" : "New"}
           </span>
+          {group.units.some((unit) => unit.photoIds?.length) ? (
+            <PhotoCountButton
+              ids={group.units.flatMap((unit) => unit.photoIds ?? [])}
+              className="!px-2.5 !py-1 !text-[12px]"
+            />
+          ) : null}
         </div>
         <p className="mt-1 text-sm text-ink-500">
           {group.quantity} unit{group.quantity === 1 ? "" : "s"}
@@ -1021,7 +1028,10 @@ function StockProductDetail({
                     </td>
                   ) : null}
                   <td className="font-mono text-ink-800">
-                    {formatStockUnitId(unit)}
+                    <span className="inline-flex items-center gap-1.5">
+                      {formatStockUnitId(unit)}
+                      {unit.photoIds?.length ? <PhotoCountButton ids={unit.photoIds} /> : null}
+                    </span>
                   </td>
                   {isAdmin ? (
                   <td className="w-[1%] whitespace-nowrap text-right">

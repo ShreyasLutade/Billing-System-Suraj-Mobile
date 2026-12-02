@@ -447,6 +447,8 @@ export type StockItem = {
   serialNumber?: string | null;
   purchasePrice: number;
   /** Second hand: what came with it from the seller, "BOX,CHARGER". */
+  /** Second hand from an exchange: the photos taken then. */
+  photoIds?: string[];
   receivedAccessories?: string | null;
   suppliers: string[];
   supplierId?: string | null;

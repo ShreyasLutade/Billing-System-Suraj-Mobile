@@ -201,7 +201,28 @@ stockRouter.get("/", async (req, res, next) => {
           })
         : items;
 
-    res.json({ data: sorted.map(mapStockItem) });
+    // Second-hand phones taken in exchange: the photos from that exchange.
+    const usedImeis = sorted
+      .filter((item) => item.condition === "USED" && item.imei)
+      .map((item) => item.imei!);
+    const photoRows = usedImeis.length
+      ? await prisma.photo.findMany({
+          where: { status: "ATTACHED", ownerType: "EXCHANGE", ownerKey: { in: usedImeis } },
+          select: { id: true, ownerKey: true },
+          orderBy: { createdAt: "asc" },
+        })
+      : [];
+    const photosByImei = new Map<string, string[]>();
+    for (const row of photoRows) {
+      if (row.ownerKey) photosByImei.set(row.ownerKey, [...(photosByImei.get(row.ownerKey) ?? []), row.id]);
+    }
+
+    res.json({
+      data: sorted.map((item) => ({
+        ...mapStockItem(item),
+        photoIds: item.condition === "USED" && item.imei ? photosByImei.get(item.imei) ?? [] : [],
+      })),
+    });
   } catch (error) {
     next(error);
   }
