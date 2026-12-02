@@ -275,7 +275,7 @@ export function PhotoCountButton({ ids, className }: { ids: string[]; className?
         }}
         aria-label={`View ${ids.length} photo${ids.length === 1 ? "" : "s"}`}
         className={clsx(
-          "relative z-[1] inline-flex items-center gap-1 rounded-full bg-tide-500/10 px-1.5 py-0.5 text-[10.5px] font-bold text-tide-700 transition hover:bg-tide-500/20 dark:text-tide-300",
+          "relative z-[1] inline-flex items-center gap-1 rounded-full bg-[#2563EB] px-2 py-0.5 text-[10.5px] font-bold text-white shadow-[0_4px_10px_-4px_rgba(37,99,235,0.8)] ring-1 ring-white/60 transition hover:bg-[#1D4ED8] dark:bg-[#3B82F6] dark:ring-0",
           className,
         )}
       >
