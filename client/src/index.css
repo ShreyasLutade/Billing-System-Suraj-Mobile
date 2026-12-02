@@ -2923,7 +2923,17 @@ body.lease-mode {
     radial-gradient(900px 500px at 110% 20%, rgba(245, 158, 11, 0.3), transparent 60%),
     linear-gradient(180deg, #fff4e6 0%, #ffe8cc 100%);
   background-size: 140% 140%, 140% 140%, 100% 100%;
-  animation: lease-drift 9s ease-in-out infinite alternate;
+  animation: lease-drift 16s ease-in-out infinite alternate;
+}
+/* The Lease switch when on: a slow warm glow instead of a hard shine. */
+.lease-pill {
+  background-image: linear-gradient(120deg, #f97316, #f59e0b, #fb923c);
+  background-size: 200% 100%;
+  animation: lease-glow 6s ease-in-out infinite alternate;
+  box-shadow: 0 10px 24px -12px rgba(249, 115, 22, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+@keyframes lease-glow {
+  to { background-position: 100% 0; }
 }
 html.dark body.lease-mode {
   background-image:
@@ -2939,7 +2949,7 @@ html.dark body.lease-mode {
 .lease-cta {
   background-image: linear-gradient(110deg, #f97316, #f59e0b, #fb923c, #f97316);
   background-size: 300% 100%;
-  animation: lease-shine 4s linear infinite;
+  animation: lease-shine 8s linear infinite;
   box-shadow: 0 14px 30px -14px rgba(249, 115, 22, 0.95);
 }
 @keyframes lease-shine {
@@ -2948,7 +2958,8 @@ html.dark body.lease-mode {
 @media (prefers-reduced-motion: reduce) {
   body.lease-mode,
   .lease-banner,
-  .lease-cta {
+  .lease-cta,
+  .lease-pill {
     animation: none;
   }
 }
