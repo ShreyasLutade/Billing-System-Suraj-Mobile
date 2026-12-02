@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import clsx from "clsx";
-import { CalendarDays, Check, KeyRound, Search, Smartphone, UserRound, X } from "lucide-react";
+import { CalendarDays, Check, KeyRound, Search, Smartphone, UserRound } from "lucide-react";
 import { api } from "../lib/api";
 import { formatCapacityLabel } from "../lib/phoneModelSearch";
 import { photoIdsOf, photosBusy, photosFailed, type PhotoDraft } from "../lib/photos";
@@ -23,8 +23,11 @@ export function LeaseForm() {
   const [query, setQuery] = useState("");
   const [stock, setStock] = useState<StockItem[] | null>(null);
   const [unit, setUnit] = useState<StockItem | null>(null);
+  const [platform, setPlatform] = useState<"IOS" | "ANDROID">("IOS");
+  const [storage, setStorage] = useState("");
+  const [ram, setRam] = useState("");
+  const [imei, setImei] = useState("");
   const [leaseDate, setLeaseDate] = useState(todayIST());
-  const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [photos, setPhotos] = useState<PhotoDraft[]>([]);
   const [saving, setSaving] = useState(false);
@@ -62,22 +65,31 @@ export function LeaseForm() {
       .slice(0, 8);
   }, [query, stock]);
 
-  function pickByImei(imei: string) {
-    const found = stock?.find((s) => s.imei === imei.trim() || s.serialNumber === imei.trim());
-    if (found) {
-      setUnit(found);
-      setQuery("");
-      setError(null);
-    } else {
-      setQuery(imei);
-      setError("No mobile in stock with that IMEI");
+  function pick(found: StockItem) {
+    setUnit(found);
+    setQuery(found.mobileName);
+    setPlatform(found.platform === "ANDROID" ? "ANDROID" : "IOS");
+    setStorage(found.storage || "");
+    setRam(found.ram || "");
+    setImei(found.imei || found.serialNumber || "");
+    setError(null);
+  }
+
+  function pickByImei(scanned: string) {
+    const code = scanned.trim();
+    const found = stock?.find((s) => s.imei === code || s.serialNumber === code);
+    if (found) pick(found);
+    else {
+      setUnit(null);
+      setImei(code);
     }
   }
 
   async function save() {
     if (!/^\d{10}$/.test(phone)) return setError("Enter a 10-digit mobile number");
     if (!name.trim()) return setError("Enter the name");
-    if (!unit) return setError("Choose the mobile to lease");
+    if (!query.trim()) return setError("Enter or pick the mobile model");
+    if (!storage.trim()) return setError("Enter the storage");
     if (photosBusy(photos)) return setError("Photos are still uploading. Please wait a moment.");
     if (photosFailed(photos)) return setError("A photo didn't upload. Tap Retry on it, or remove it.");
     setSaving(true);
@@ -86,9 +98,13 @@ export function LeaseForm() {
       const { data } = await api.createLease({
         customerName: name.trim(),
         customerPhone: phone,
-        stockItemId: unit.id,
+        stockItemId: unit?.id ?? null,
+        mobileName: query.trim(),
+        platform,
+        storage: storage.trim(),
+        ram: platform === "ANDROID" ? ram.trim() || null : null,
+        imei: imei.trim() || null,
         leaseDate,
-        amount: amount.trim() ? Number(amount) : null,
         notes: notes.trim() || null,
         photoIds: photoIdsOf(photos),
       });
@@ -127,105 +143,91 @@ export function LeaseForm() {
       </Card>
 
       <Card icon={Smartphone} title="Mobile on lease">
-        <AnimatePresence mode="wait" initial={false}>
-          {unit ? (
-            <motion.div
-              key="picked"
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.97 }}
-              className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-gradient-to-r from-amber-50 to-orange-50 p-3 dark:border-amber-400/30 dark:from-amber-400/10 dark:to-orange-400/10"
+        <ScanFieldShell>
+          <Search className="ml-3 h-4 w-4 shrink-0 text-ink-400" />
+          <input
+            className={scanFieldInputClass}
+            placeholder={stock ? "Search model or IMEI…" : "Loading stock…"}
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setUnit(null);
+              setError(null);
+            }}
+          />
+          <ImeiScanFieldButton onScan={pickByImei} />
+        </ScanFieldShell>
+        {!unit && matches.length ? (
+          <ul className="mt-2 overflow-hidden rounded-2xl border border-ink-100 bg-white dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated">
+            {matches.map((s) => (
+              <li key={s.id} className="border-b border-ink-100/70 last:border-b-0 dark:border-[rgb(var(--color-line))]">
+                <button
+                  type="button"
+                  onClick={() => pick(s)}
+                  className="flex w-full items-center gap-3 px-3 py-2 text-left transition hover:bg-amber-50 dark:hover:bg-amber-400/10"
+                >
+                  <Smartphone className="h-4 w-4 shrink-0 text-ink-400" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13.5px] font-semibold text-ink-900">{unitLabel(s)}</span>
+                    <span className="block truncate font-mono text-[11.5px] text-ink-400">
+                      {s.imei ? `IMEI ${s.imei}` : s.serialNumber ? `SN ${s.serialNumber}` : ""}
+                    </span>
+                  </span>
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10.5px] font-bold text-emerald-700 dark:text-emerald-300">
+                    In stock
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {unit ? (
+          <p className="mt-1.5 flex items-center gap-1 text-[12px] font-semibold text-amber-700 dark:text-amber-300">
+            <Check className="h-3.5 w-3.5" strokeWidth={3} />
+            From stock · will show as Leased
+          </p>
+        ) : null}
+
+        <div className="mt-3 grid grid-cols-2 gap-1 rounded-xl bg-ink-900/[0.05] p-1 dark:bg-white/[0.06]">
+          {(["ANDROID", "IOS"] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => setPlatform(option)}
+              className={clsx(
+                "h-9 rounded-lg text-[13.5px] font-bold transition",
+                platform === option
+                  ? "bg-gradient-to-r from-[#F97316] to-[#F59E0B] text-white shadow"
+                  : "text-ink-500",
+              )}
             >
-              <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#FFB020] to-[#F97316] text-white shadow-[0_8px_16px_-8px_rgba(249,115,22,0.9)]">
-                <Smartphone className="h-5 w-5" />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-[14.5px] font-bold text-ink-900">{unitLabel(unit)}</p>
-                <p className="truncate font-mono text-[12px] text-ink-500">
-                  {unit.imei ? `IMEI ${unit.imei}` : unit.serialNumber ? `SN ${unit.serialNumber}` : ""}
-                  {unit.condition === "USED" ? " · Second hand" : ""}
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label="Change mobile"
-                onClick={() => setUnit(null)}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/80 text-ink-500 transition hover:text-ink-900 dark:bg-white/10"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </motion.div>
-          ) : (
-            <motion.div key="search" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-              <ScanFieldShell>
-                <Search className="ml-3 h-4 w-4 shrink-0 text-ink-400" />
-                <input
-                  className={scanFieldInputClass}
-                  placeholder={stock ? "Search model or IMEI…" : "Loading stock…"}
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setError(null);
-                  }}
-                />
-                <ImeiScanFieldButton onScan={pickByImei} />
-              </ScanFieldShell>
-              {matches.length ? (
-                <ul className="mt-2 overflow-hidden rounded-2xl border border-ink-100 bg-white dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated">
-                  {matches.map((s) => (
-                    <li key={s.id} className="border-b border-ink-100/70 last:border-b-0 dark:border-[rgb(var(--color-line))]">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setUnit(s);
-                          setQuery("");
-                        }}
-                        className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-amber-50 dark:hover:bg-amber-400/10"
-                      >
-                        <Smartphone className="h-4 w-4 shrink-0 text-ink-400" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13.5px] font-semibold text-ink-900">{unitLabel(s)}</span>
-                          <span className="block truncate font-mono text-[11.5px] text-ink-400">
-                            {s.imei ? `IMEI ${s.imei}` : s.serialNumber ? `SN ${s.serialNumber}` : ""}
-                          </span>
-                        </span>
-                        {s.condition === "USED" ? (
-                          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10.5px] font-bold text-amber-700 dark:text-amber-300">
-                            Old
-                          </span>
-                        ) : null}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              ) : query.trim() && stock ? (
-                <p className="mt-2 text-[12.5px] text-ink-500">No mobile in stock matches “{query.trim()}”.</p>
-              ) : null}
-            </motion.div>
-          )}
-        </AnimatePresence>
+              {option === "ANDROID" ? "Android" : "iOS"}
+            </button>
+          ))}
+        </div>
+        <div className={clsx("mt-2 grid gap-2", platform === "ANDROID" ? "grid-cols-2" : "grid-cols-1")}>
+          <input
+            className="field"
+            placeholder="Storage (e.g. 128 GB)"
+            value={storage}
+            onChange={(e) => setStorage(e.target.value)}
+          />
+          {platform === "ANDROID" ? (
+            <input className="field" placeholder="RAM (e.g. 8 GB)" value={ram} onChange={(e) => setRam(e.target.value)} />
+          ) : null}
+        </div>
       </Card>
 
       <Card icon={CalendarDays} title="Lease details">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3">
           <label className="block">
             <span className="label required">Lease date</span>
             <input
-              className="field"
+              className="field sheet-date min-h-[48px]"
               type="date"
               max={todayIST()}
               value={leaseDate}
               onChange={(e) => setLeaseDate(e.target.value || todayIST())}
-            />
-          </label>
-          <label className="block">
-            <span className="label">Amount taken (optional)</span>
-            <input
-              className="field"
-              inputMode="decimal"
-              placeholder="₹ deposit / lease amount"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))}
             />
           </label>
         </div>

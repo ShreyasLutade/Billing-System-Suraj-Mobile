@@ -9,13 +9,17 @@ import { PhotoImg, PhotoStrip } from "../components/PhotoPicker";
 import { DangerConfirmModal } from "../components/RemoveConfirmModals";
 import { useAuth } from "../auth/AuthContext";
 import { api } from "../lib/api";
-import { formatRupees } from "../lib/dueStatus";
 import { formatCapacityLabel } from "../lib/phoneModelSearch";
 import type { Lease } from "../types";
 
 function unitText(lease: Lease) {
   const u = lease.unit;
-  return u ? [u.mobileName, u.color, formatCapacityLabel(u.storage)].filter(Boolean).join(" · ") : "Mobile";
+  const name = lease.mobileName || u?.mobileName || "Mobile";
+  const storage = lease.storage || u?.storage || "";
+  const ram = lease.ram || (u?.platform === "ANDROID" ? u.ram : "");
+  return [name, storage ? formatCapacityLabel(storage) : "", ram ? `${formatCapacityLabel(ram)} RAM` : ""]
+    .filter(Boolean)
+    .join(" · ");
 }
 
 function day(iso: string) {
@@ -183,11 +187,12 @@ export function LeaseDetailPage() {
             <a href={`tel:${lease.customerPhone}`} className="text-tide-600 dark:text-tide-400">{lease.customerPhone}</a>
           </Info>
           <Info icon={CalendarDays} label="Lease date">{day(lease.leaseDate)}</Info>
-          <Info icon={Smartphone} label={u?.imei ? "IMEI" : "Serial"}>
-            <span className="font-mono text-[13px]">{u?.imei || u?.serialNumber || "—"}</span>
+          <Info icon={Smartphone} label="IMEI">
+            <span className="font-mono text-[13px]">{lease.imei || u?.imei || u?.serialNumber || "—"}</span>
           </Info>
-          <Info icon={UserRound} label="Amount taken">
-            {lease.amount != null ? formatRupees(lease.amount) : "—"}
+          <Info icon={UserRound} label="Type">
+            {(lease.platform || u?.platform) === "ANDROID" ? "Android" : "iOS"}
+            {lease.stockItemId ? " · from stock" : ""}
           </Info>
         </dl>
         {lease.notes ? (

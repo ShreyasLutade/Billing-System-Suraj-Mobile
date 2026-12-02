@@ -993,7 +993,12 @@ export type Lease = {
   id: string;
   customerName: string;
   customerPhone: string;
-  stockItemId: string;
+  stockItemId: string | null;
+  mobileName: string;
+  platform: string;
+  storage: string;
+  ram: string;
+  imei: string | null;
   leaseDate: string;
   amount: number | null;
   notes: string | null;

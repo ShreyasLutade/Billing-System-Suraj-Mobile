@@ -579,9 +579,13 @@ export const api = {
   createLease: (payload: {
     customerName: string;
     customerPhone: string;
-    stockItemId: string;
+    stockItemId?: string | null;
+    mobileName: string;
+    platform: "IOS" | "ANDROID";
+    storage: string;
+    ram?: string | null;
+    imei?: string | null;
     leaseDate: string;
-    amount?: number | null;
     notes?: string | null;
     photoIds?: string[];
   }) =>

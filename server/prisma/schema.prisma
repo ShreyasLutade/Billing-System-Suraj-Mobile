@@ -494,7 +494,14 @@ model Lease {
   id              String    @id @default(cuid())
   customerName    String
   customerPhone   String
-  stockItemId     String
+  /// Stock unit when the phone came from stock (then it is LEASED)
+  stockItemId     String?
+  /// The phone as entered (kept even without a stock unit)
+  mobileName      String    @default("")
+  platform        String    @default("")
+  storage         String    @default("")
+  ram             String    @default("")
+  imei            String?
   leaseDate       DateTime
   /// Lease amount / deposit taken (optional)
   amount          Float?

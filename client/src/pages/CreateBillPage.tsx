@@ -2274,17 +2274,18 @@ export function CreateBillPage() {
     <div>
       <PageHeader
         icon={isEdit ? SquarePen : FilePlus2}
-        title={isEdit ? `Edit ${originalBill?.invoiceNumber || "bill"}` : "New bill"}
+        title={isEdit ? `Edit ${originalBill?.invoiceNumber || "bill"}` : leaseMode ? "Lease mobile" : "New bill"}
         action={
           isEdit && editId ? (
             <BackLink to={`/bills/${editId}`} state={location.state}>
               Cancel
             </BackLink>
-          ) : undefined
+          ) : (
+            <LeaseToggle on={leaseMode} onChange={setLeaseMode} />
+          )
         }
       />
 
-      {!isEdit ? <LeaseToggle on={leaseMode} onChange={setLeaseMode} /> : null}
       {leaseMode ? (
         <LeaseForm />
       ) : (

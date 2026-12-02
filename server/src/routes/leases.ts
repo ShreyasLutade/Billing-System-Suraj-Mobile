@@ -21,17 +21,17 @@ const unitSelect = {
   purchasePrice: true,
 } as const;
 
-async function withDetails<T extends { id: string; stockItemId: string }>(leases: T[], isAdmin: boolean) {
+async function withDetails<T extends { id: string; stockItemId: string | null }>(leases: T[], isAdmin: boolean) {
   const [units, photos] = await Promise.all([
     prisma.stockItem.findMany({
-      where: { id: { in: leases.map((l) => l.stockItemId) } },
+      where: { id: { in: leases.map((l) => l.stockItemId).filter((v): v is string => Boolean(v)) } },
       select: unitSelect,
     }),
     photosByOwner("LEASE", leases.map((l) => l.id)),
   ]);
   const byId = new Map(units.map((u) => [u.id, u]));
   return leases.map((lease) => {
-    const unit = byId.get(lease.stockItemId) ?? null;
+    const unit = lease.stockItemId ? byId.get(lease.stockItemId) ?? null : null;
     return {
       ...lease,
       unit: unit ? { ...unit, purchasePrice: isAdmin ? unit.purchasePrice : null } : null,
@@ -77,7 +77,13 @@ leasesRouter.get("/:id", async (req, res, next) => {
 const createSchema = z.object({
   customerName: z.string().trim().min(1, "Enter the name").max(100),
   customerPhone: z.string().trim().regex(/^\d{10}$/, "Enter a 10-digit mobile number"),
-  stockItemId: z.string().trim().min(1, "Choose the mobile"),
+  /** A phone from stock (marked LEASED), or none when typed in. */
+  stockItemId: z.string().trim().optional().nullable(),
+  mobileName: z.string().trim().min(1, "Enter the mobile model").max(100),
+  platform: z.enum(["IOS", "ANDROID"]),
+  storage: z.string().trim().min(1, "Enter the storage").max(20),
+  ram: z.string().trim().max(20).optional().nullable(),
+  imei: z.string().trim().max(40).optional().nullable(),
   leaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose the lease date"),
   amount: z.number().nonnegative().max(10_000_000).optional().nullable(),
   notes: z.string().trim().max(500).optional().nullable(),
@@ -98,17 +104,24 @@ leasesRouter.post("/", async (req, res, next) => {
     }
     const photoIds = cleanPhotoIds(data.photoIds);
     const lease = await prisma.$transaction(async (tx) => {
-      // Only a phone that is in stock right now can go on lease.
-      const taken = await tx.stockItem.updateMany({
-        where: { id: data.stockItemId, status: "AVAILABLE", kind: "MOBILE" },
-        data: { status: "LEASED" },
-      });
-      if (taken.count !== 1) return null;
+      // A phone from stock must still be in stock; it becomes LEASED.
+      if (data.stockItemId) {
+        const taken = await tx.stockItem.updateMany({
+          where: { id: data.stockItemId, status: "AVAILABLE", kind: "MOBILE" },
+          data: { status: "LEASED" },
+        });
+        if (taken.count !== 1) return null;
+      }
       const created = await tx.lease.create({
         data: {
           customerName: data.customerName,
           customerPhone: data.customerPhone,
-          stockItemId: data.stockItemId,
+          stockItemId: data.stockItemId || null,
+          mobileName: data.mobileName,
+          platform: data.platform,
+          storage: data.storage,
+          ram: data.platform === "ANDROID" ? data.ram || "" : "",
+          imei: data.imei || null,
           leaseDate: new Date(`${data.leaseDate}T12:00:00.000+05:30`),
           amount: data.amount ?? null,
           notes: data.notes || null,
@@ -143,7 +156,7 @@ leasesRouter.post("/:id/return", requireAdmin, async (req, res, next) => {
         data: { status: "RETURNED", returnedAt: new Date() },
       }),
       prisma.stockItem.updateMany({
-        where: { id: lease.stockItemId, status: "LEASED" },
+        where: { id: lease.stockItemId ?? "-", status: "LEASED" },
         data: { status: "AVAILABLE" },
       }),
     ]);

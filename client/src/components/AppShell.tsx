@@ -349,7 +349,7 @@ export function AppShell() {
       <main
         ref={mainRef}
         className={clsx(
-          "relative mx-auto min-h-0 flex-1 w-full max-w-6xl overflow-y-auto overscroll-y-contain scroll-pt-28 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 sm:scroll-pt-32 sm:pb-8",
+          "relative mx-auto min-h-0 flex-1 w-full max-w-6xl overflow-y-auto overflow-x-hidden overscroll-y-contain scroll-pt-28 px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-6 sm:scroll-pt-32 sm:pb-8",
           // Header is ~53px tall on phones (~69px from sm): small gap under it (+2rem for the Offline strip).
           isOnline
             ? "pt-[calc(4.25rem+env(safe-area-inset-top))] sm:pt-[calc(5.75rem+env(safe-area-inset-top))]"
