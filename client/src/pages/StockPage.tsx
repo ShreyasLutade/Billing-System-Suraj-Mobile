@@ -938,12 +938,6 @@ function StockProductDetail({
           >
             {isAccessory ? "Accessory" : isUsed ? "Second hand" : "New"}
           </span>
-          {group.units.some((unit) => unit.photoIds?.length) ? (
-            <PhotoCountButton
-              ids={group.units.flatMap((unit) => unit.photoIds ?? [])}
-              className="!px-2.5 !py-1 !text-[12px]"
-            />
-          ) : null}
         </div>
         <p className="mt-1 text-sm text-ink-500">
           {group.quantity} unit{group.quantity === 1 ? "" : "s"}
@@ -966,6 +960,12 @@ function StockProductDetail({
                 ) : null}
               </span>
             </>
+          ) : null}
+          {group.units.some((unit) => unit.photoIds?.length) ? (
+            <PhotoCountButton
+              ids={group.units.flatMap((unit) => unit.photoIds ?? [])}
+              className="ml-1.5 align-middle !px-2 !py-0.5 !text-[11.5px]"
+            />
           ) : null}
         </p>
       </div>
