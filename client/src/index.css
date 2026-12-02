@@ -2963,3 +2963,19 @@ html.dark body.lease-mode {
     animation: none;
   }
 }
+
+/* A required field left empty: red outline and a short shake. */
+.field-invalid {
+  border-color: rgb(244 63 94) !important;
+  box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.16) !important;
+  animation: field-shake 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+@keyframes field-shake {
+  10%, 90% { transform: translateX(-1px); }
+  20%, 80% { transform: translateX(3px); }
+  30%, 50%, 70% { transform: translateX(-5px); }
+  40%, 60% { transform: translateX(5px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .field-invalid { animation: none; }
+}

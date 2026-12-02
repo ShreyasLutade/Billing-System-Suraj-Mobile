@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import clsx from "clsx";
@@ -35,6 +35,8 @@ function keepAboveKeyboard(event: React.FocusEvent<HTMLElement>) {
   }, 320);
 }
 
+type Field = "phone" | "name" | "model" | "storage";
+
 function unitLabel(unit: StockItem) {
   return [unit.mobileName, unit.color, formatCapacityLabel(unit.storage)].filter(Boolean).join(" · ");
 }
@@ -56,6 +58,31 @@ export function LeaseForm() {
   const [photos, setPhotos] = useState<PhotoDraft[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** The required field that is missing (red, scrolled to, focused). */
+  const [invalid, setInvalid] = useState<Field | null>(null);
+  const refs = useRef<Partial<Record<Field, HTMLInputElement | null>>>({});
+
+  function fail(field: Field, message: string) {
+    setError(message);
+    setInvalid(field);
+    const el = refs.current[field];
+    // Focusing scrolls it into view above the keyboard (keepAboveKeyboard).
+    el?.focus({ preventScroll: true });
+    window.setTimeout(() => {
+      const main = el?.closest("main");
+      if (!el || !main) return;
+      const box = el.getBoundingClientRect();
+      const header = document.querySelector("header")?.getBoundingClientRect().bottom ?? 0;
+      const visible = window.visualViewport?.height ?? window.innerHeight;
+      if (box.top < header + 8 || box.bottom > visible - 24) {
+        main.scrollBy({ top: box.top - (header + 90), behavior: "smooth" });
+      }
+    }, 60);
+  }
+
+  function errorClass(field: Field) {
+    return invalid === field ? "field-invalid" : "";
+  }
 
   useEffect(() => {
     api
@@ -97,6 +124,7 @@ export function LeaseForm() {
     setRam(found.ram || "");
     setImei(found.imei || found.serialNumber || "");
     setError(null);
+    setInvalid(null);
   }
 
   function pickByImei(scanned: string) {
@@ -110,10 +138,11 @@ export function LeaseForm() {
   }
 
   async function save() {
-    if (!/^\d{10}$/.test(phone)) return setError("Enter a 10-digit mobile number");
-    if (!name.trim()) return setError("Enter the name");
-    if (!query.trim()) return setError("Enter or pick the mobile model");
-    if (!storage.trim()) return setError("Enter the storage");
+    if (!/^\d{10}$/.test(phone)) return fail("phone", "Enter a 10-digit mobile number");
+    if (!name.trim()) return fail("name", "Enter the name");
+    if (!query.trim()) return fail("model", "Enter or pick the mobile model");
+    if (!storage.trim()) return fail("storage", "Enter the storage");
+    setInvalid(null);
     if (photosBusy(photos)) return setError("Photos are still uploading. Please wait a moment.");
     if (photosFailed(photos)) return setError("A photo didn't upload. Tap Retry on it, or remove it.");
     setSaving(true);
@@ -146,25 +175,39 @@ export function LeaseForm() {
           <label className="block">
             <span className="label required">Mobile number</span>
             <input
-              className="field"
+              ref={(el) => { refs.current.phone = el; }}
+              className={clsx("field", errorClass("phone"))}
               inputMode="numeric"
               maxLength={10}
               placeholder="10-digit mobile"
               value={phone}
-              onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+              onChange={(e) => {
+                setPhone(e.target.value.replace(/\D/g, "").slice(0, 10));
+                if (invalid === "phone") setInvalid(null);
+              }}
             />
           </label>
           <label className="block">
             <span className="label required">Name</span>
-            <input className="field" placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} />
+            <input
+              ref={(el) => { refs.current.name = el; }}
+              className={clsx("field", errorClass("name"))}
+              placeholder="Full name"
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                if (invalid === "name") setInvalid(null);
+              }}
+            />
           </label>
         </div>
       </Card>
 
       <Card icon={Smartphone} title="Mobile on lease">
-        <ScanFieldShell>
+        <ScanFieldShell className={errorClass("model")}>
           <Search className="ml-3 h-4 w-4 shrink-0 text-ink-400" />
           <input
+            ref={(el) => { refs.current.model = el; }}
             className={scanFieldInputClass}
             placeholder={stock ? "Search model or IMEI…" : "Loading stock…"}
             data-focus-top="true"
@@ -173,6 +216,7 @@ export function LeaseForm() {
               setQuery(e.target.value);
               setUnit(null);
               setError(null);
+              if (invalid === "model") setInvalid(null);
             }}
           />
           <ImeiScanFieldButton onScan={pickByImei} />
@@ -227,10 +271,14 @@ export function LeaseForm() {
         </div>
         <div className={clsx("mt-2 grid gap-2", platform === "ANDROID" ? "grid-cols-2" : "grid-cols-1")}>
           <input
-            className="field"
+            ref={(el) => { refs.current.storage = el; }}
+            className={clsx("field", errorClass("storage"))}
             placeholder="Storage (e.g. 128 GB)"
             value={storage}
-            onChange={(e) => setStorage(e.target.value)}
+            onChange={(e) => {
+              setStorage(e.target.value);
+              if (invalid === "storage") setInvalid(null);
+            }}
           />
           {platform === "ANDROID" ? (
             <input className="field" placeholder="RAM (e.g. 8 GB)" value={ram} onChange={(e) => setRam(e.target.value)} />
