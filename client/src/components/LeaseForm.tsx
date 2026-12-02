@@ -116,12 +116,7 @@ export function LeaseForm() {
   }
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ type: "spring", stiffness: 320, damping: 30 }}
-      className="space-y-4"
-    >
+    <motion.div className="space-y-4">
       <Card icon={UserRound} title="Person taking the mobile">
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="block">

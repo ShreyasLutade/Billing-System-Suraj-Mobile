@@ -1,31 +1,17 @@
-import { useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { useRef } from "react";
+import { motion } from "framer-motion";
 import clsx from "clsx";
 import { KeyRound } from "lucide-react";
 
-type Wave = { key: number; x: number; y: number; r: number; on: boolean };
-
 /**
- * Beside the New bill title: a small Lease switch. Switching it sends a
- * soft colour wave out from the switch across the screen, which then melts
- * into the page's new (orange / normal) background.
+ * Beside the New bill title: a small Lease switch. The page flips like a
+ * card to the orange lease side (see CreateBillPage).
  */
 export function LeaseToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
   const ref = useRef<HTMLButtonElement | null>(null);
-  const [wave, setWave] = useState<Wave | null>(null);
 
   function toggle() {
-    const next = !on;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const box = ref.current?.getBoundingClientRect();
-    if (box && !reduced) {
-      const x = box.left + box.width - 22;
-      const y = box.top + box.height / 2;
-      const r = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
-      setWave({ key: Date.now(), x, y, r, on: next });
-    }
-    onChange(next);
+    onChange(!on);
   }
 
   return (
@@ -68,35 +54,6 @@ export function LeaseToggle({ on, onChange }: { on: boolean; onChange: (on: bool
           />
         </span>
       </button>
-      {createPortal(
-        <AnimatePresence>
-          {wave ? (
-            <motion.div
-              key={wave.key}
-              aria-hidden
-              className="pointer-events-none fixed inset-0 z-[5]"
-              style={{
-                background: wave.on
-                  ? "radial-gradient(circle at var(--wx) var(--wy), rgba(251,146,60,0.55), rgba(245,158,11,0.35) 45%, rgba(255,237,213,0.25) 75%)"
-                  : "radial-gradient(circle at var(--wx) var(--wy), rgba(255,255,255,0.7), rgba(255,250,240,0.45) 60%)",
-                ["--wx" as string]: `${wave.x}px`,
-                ["--wy" as string]: `${wave.y}px`,
-              }}
-              initial={{ clipPath: `circle(0px at ${wave.x}px ${wave.y}px)`, opacity: 1 }}
-              animate={{
-                clipPath: `circle(${wave.r}px at ${wave.x}px ${wave.y}px)`,
-                opacity: [1, 1, 0],
-              }}
-              transition={{
-                clipPath: { duration: 0.9, ease: [0.22, 1, 0.36, 1] },
-                opacity: { duration: 1.3, times: [0, 0.5, 1], ease: "easeOut" },
-              }}
-              onAnimationComplete={() => setWave((current) => (current?.key === wave.key ? null : current))}
-            />
-          ) : null}
-        </AnimatePresence>,
-        document.body,
-      )}
     </>
   );
 }

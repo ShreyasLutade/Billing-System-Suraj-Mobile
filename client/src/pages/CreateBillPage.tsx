@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useAnimationControls } from "framer-motion";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import {
@@ -362,6 +362,23 @@ export function CreateBillPage() {
   const [isExchange, setIsExchange] = useState(false);
   /** New Bill → "Lease mobile": the page turns into the lease form. */
   const [leaseMode, setLeaseMode] = useState(false);
+  // Lease switch: the page flips like a card; the colour and the form change
+  // at the halfway point (edge-on), so the orange is "on the back".
+  const flip = useAnimationControls();
+  const flipping = useRef(false);
+  async function switchLease(next: boolean) {
+    if (flipping.current) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setLeaseMode(next);
+      return;
+    }
+    flipping.current = true;
+    await flip.start({ rotateY: next ? 90 : -90, transition: { duration: 0.24, ease: [0.6, 0, 0.9, 0.4] } });
+    setLeaseMode(next);
+    flip.set({ rotateY: next ? -90 : 90 });
+    await flip.start({ rotateY: 0, transition: { duration: 0.42, ease: [0.16, 1, 0.3, 1] } });
+    flipping.current = false;
+  }
   useEffect(() => {
     document.body.classList.toggle("lease-mode", leaseMode);
     return () => document.body.classList.remove("lease-mode");
@@ -2281,11 +2298,16 @@ export function CreateBillPage() {
               Cancel
             </BackLink>
           ) : (
-            <LeaseToggle on={leaseMode} onChange={setLeaseMode} />
+            <LeaseToggle on={leaseMode} onChange={(next) => void switchLease(next)} />
           )
         }
       />
 
+      <div style={{ perspective: 1600 }}>
+      <motion.div
+        animate={flip}
+        style={{ transformOrigin: "50% 30%", backfaceVisibility: "hidden" }}
+      >
       {leaseMode ? (
         <LeaseForm />
       ) : (
@@ -3665,6 +3687,8 @@ export function CreateBillPage() {
         </div>
       </form>
       )}
+      </motion.div>
+      </div>
 
       {fieldHint ? (
         <FieldInfoTip
