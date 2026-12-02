@@ -276,7 +276,7 @@ model StockItem {
   /// Legacy JSON string array of supplier names (kept for old rows)
   suppliers           String         @default("[]")
   supplierId          String?
-  /// AVAILABLE | SOLD | PENDING (added by staff, waiting for admin approval)
+  /// AVAILABLE | SOLD | PENDING (added by staff, waiting for admin approval) | LEASED (out on lease)
   status              String         @default("AVAILABLE")
   createdByUserId     String?
   createdByName       String?
@@ -486,4 +486,28 @@ model Photo {
 
   @@index([status])
   @@index([ownerType, ownerId])
+}
+
+/// A stock phone given on lease. While ACTIVE the unit is LEASED (not in
+/// stock, can't be sold); returning it puts the unit back in stock.
+model Lease {
+  id              String    @id @default(cuid())
+  customerName    String
+  customerPhone   String
+  stockItemId     String
+  leaseDate       DateTime
+  /// Lease amount / deposit taken (optional)
+  amount          Float?
+  notes           String?
+  /// ACTIVE | RETURNED
+  status          String    @default("ACTIVE")
+  returnedAt      DateTime?
+  createdByUserId String?
+  createdByName   String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([status])
+  @@index([stockItemId])
+  @@index([customerPhone])
 }

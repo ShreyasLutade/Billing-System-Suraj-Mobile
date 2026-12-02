@@ -797,6 +797,10 @@ function MobileMatchesTable({
                             {m.returned ? "Returned / Replaced" : "Sold"}
                           </span>
                         )
+                      ) : m.status === "LEASED" ? (
+                        <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-[12px] font-bold text-amber-700 dark:text-amber-300">
+                          Leased
+                        </span>
                       ) : (
                         <span className="text-[12.5px] font-semibold text-tide-600">
                           In stock

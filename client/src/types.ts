@@ -987,3 +987,31 @@ export type StockApprovalEntry = {
   total: number;
   units: StockApprovalUnit[];
 };
+
+/* ---- Lease: a stock phone given on lease ---- */
+export type Lease = {
+  id: string;
+  customerName: string;
+  customerPhone: string;
+  stockItemId: string;
+  leaseDate: string;
+  amount: number | null;
+  notes: string | null;
+  status: "ACTIVE" | "RETURNED";
+  returnedAt: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  photoIds: string[];
+  unit: {
+    id: string;
+    mobileName: string;
+    platform: string;
+    color: string;
+    storage: string;
+    ram: string;
+    imei: string | null;
+    serialNumber: string | null;
+    condition: string;
+    purchasePrice: number | null;
+  } | null;
+};

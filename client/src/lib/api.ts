@@ -1,4 +1,5 @@
 import type {
+  Lease,
   StockApprovalCount,
   StockApprovalEntry,
   StaffSalesSummary,
@@ -570,6 +571,23 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ purchaseIds }),
     }),
+  listLeases: (status: "ACTIVE" | "RETURNED" | "ALL" = "ACTIVE") =>
+    request<{ data: { leases: Lease[]; active: number; returned: number } }>(
+      `/leases?status=${status}`,
+    ),
+  getLease: (id: string) => request<{ data: Lease }>(`/leases/${encodeURIComponent(id)}`),
+  createLease: (payload: {
+    customerName: string;
+    customerPhone: string;
+    stockItemId: string;
+    leaseDate: string;
+    amount?: number | null;
+    notes?: string | null;
+    photoIds?: string[];
+  }) =>
+    request<{ data: { id: string } }>("/leases", { method: "POST", body: JSON.stringify(payload) }),
+  returnLease: (id: string) =>
+    request<{ data: { ok: boolean } }>(`/leases/${encodeURIComponent(id)}/return`, { method: "POST" }),
   deleteStockItem: (id: string) =>
     request<{
       data: { id: string; purchaseId?: string | null; purchaseDeleted?: boolean };

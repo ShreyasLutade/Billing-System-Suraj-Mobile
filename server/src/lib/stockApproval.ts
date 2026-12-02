@@ -8,5 +8,5 @@ export function needsApproval(user?: { role?: string } | null) {
 
 /** IMEI / serial is taken while the unit is in stock or waiting for approval. */
 export function holdsId(status: string) {
-  return status === "AVAILABLE" || status === PENDING_STATUS;
+  return status === "AVAILABLE" || status === PENDING_STATUS || status === "LEASED";
 }

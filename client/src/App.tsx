@@ -16,6 +16,7 @@ import { AnalyticsPendingItemsPage } from "./pages/AnalyticsPendingItemsPage";
 import { BackupPage } from "./pages/BackupPage";
 import { RecycleBinPage } from "./pages/RecycleBinPage";
 import { StockApprovalsPage } from "./pages/StockApprovalsPage";
+import { LeaseDetailPage, LeasesPage } from "./pages/LeasesPage";
 import { ManageUsersPage } from "./pages/ManageUsersPage";
 import { ReplaceProductPage } from "./pages/ReplaceProductPage";
 import { AddAccessoriesPage } from "./pages/AddAccessoriesPage";
@@ -60,6 +61,7 @@ export default function App() {
                 <Route path="dues/:id" element={<DueDetailPage />} />
                 <Route path="stock" element={<StockPage />} />
                 <Route path="stock/add" element={<AddStockPage />} />
+                <Route path="leases/:id" element={<LeaseDetailPage />} />
                 <Route
                   path="stock/accessories/add"
                   element={<AddAccessoriesPage />}
@@ -96,6 +98,7 @@ export default function App() {
                     <Route path="cash" element={<MoneyBookPage book="cash" />} />
                     <Route path="online" element={<MoneyBookPage book="online" />} />
                     <Route path="expenses" element={<ExpensesPage />} />
+                    <Route path="leases" element={<LeasesPage />} />
                   </Route>
                   <Route path="backup" element={<BackupPage />} />
                   <Route path="recycle-bin" element={<RecycleBinPage />} />

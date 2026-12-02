@@ -427,6 +427,10 @@ export function PurchaseDetailPage() {
                             </p>
                           ) : null}
                         </div>
+                      ) : item.status === "LEASED" ? (
+                        <span className="inline-flex whitespace-nowrap rounded border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-bold text-amber-700 dark:border-amber-400/35 dark:bg-amber-400/15 dark:text-amber-300">
+                          Leased
+                        </span>
                       ) : (
                         <span className="inline-flex whitespace-nowrap rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-400">
                           In stock

@@ -66,6 +66,8 @@ import {
   GivenWithPhonePicker,
   ReceivedWithPhoneNote,
 } from "../components/UsedPhoneAccessories";
+import { LeaseForm } from "../components/LeaseForm";
+import { LeaseToggle } from "../components/LeaseToggle";
 import { draftsFromIds, photoIdsOf, photosBusy, photosFailed } from "../lib/photos";
 import { DueHistoryNote } from "../components/DueHistoryNote";
 
@@ -358,6 +360,12 @@ export function CreateBillPage() {
   const [customBillDate, setCustomBillDate] = useState(todayDateInput());
   const [items, setItems] = useState<DraftItem[]>([blankItem()]);
   const [isExchange, setIsExchange] = useState(false);
+  /** New Bill → "Lease mobile": the page turns into the lease form. */
+  const [leaseMode, setLeaseMode] = useState(false);
+  useEffect(() => {
+    document.body.classList.toggle("lease-mode", leaseMode);
+    return () => document.body.classList.remove("lease-mode");
+  }, [leaseMode]);
   const [exchangeItems, setExchangeItems] = useState<ExchangeDraft[]>([]);
   /** IMEI → what came in with that second-hand phone (null = not an exchange intake). */
   const [intakeByImei, setIntakeByImei] = useState<
@@ -2276,6 +2284,10 @@ export function CreateBillPage() {
         }
       />
 
+      {!isEdit ? <LeaseToggle on={leaseMode} onChange={setLeaseMode} /> : null}
+      {leaseMode ? (
+        <LeaseForm />
+      ) : (
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="flex items-center justify-between gap-4 rounded-[16px] border border-ink-100/80 bg-white/90 p-5 shadow-soft">
           <div className="min-w-0">
@@ -3651,6 +3663,7 @@ export function CreateBillPage() {
           </div>
         </div>
       </form>
+      )}
 
       {fieldHint ? (
         <FieldInfoTip

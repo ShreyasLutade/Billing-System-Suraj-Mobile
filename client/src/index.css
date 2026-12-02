@@ -2912,3 +2912,43 @@ html.dark .money-tile::after {
     animation: none;
   }
 }
+
+/* New Bill → Lease mobile: the whole page turns warm orange (animated). */
+body {
+  transition: background-color 0.6s ease;
+}
+body.lease-mode {
+  background-image:
+    radial-gradient(1200px 600px at 10% -10%, rgba(251, 146, 60, 0.35), transparent 60%),
+    radial-gradient(900px 500px at 110% 20%, rgba(245, 158, 11, 0.3), transparent 60%),
+    linear-gradient(180deg, #fff4e6 0%, #ffe8cc 100%);
+  background-size: 140% 140%, 140% 140%, 100% 100%;
+  animation: lease-drift 9s ease-in-out infinite alternate;
+}
+html.dark body.lease-mode {
+  background-image:
+    radial-gradient(1200px 600px at 10% -10%, rgba(249, 115, 22, 0.28), transparent 60%),
+    radial-gradient(900px 500px at 110% 20%, rgba(245, 158, 11, 0.2), transparent 60%),
+    linear-gradient(180deg, #1c130b 0%, #120c07 100%);
+}
+@keyframes lease-drift {
+  from { background-position: 0% 0%, 100% 0%, 0 0; }
+  to { background-position: 30% 20%, 70% 30%, 0 0; }
+}
+.lease-banner,
+.lease-cta {
+  background-image: linear-gradient(110deg, #f97316, #f59e0b, #fb923c, #f97316);
+  background-size: 300% 100%;
+  animation: lease-shine 4s linear infinite;
+  box-shadow: 0 14px 30px -14px rgba(249, 115, 22, 0.95);
+}
+@keyframes lease-shine {
+  to { background-position: 300% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.lease-mode,
+  .lease-banner,
+  .lease-cta {
+    animation: none;
+  }
+}
