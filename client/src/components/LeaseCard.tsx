@@ -4,8 +4,11 @@ import { motion } from "framer-motion";
 import { ChevronRight, CircleSlash, KeyRound } from "lucide-react";
 import { api } from "../lib/api";
 
-/** Analytics: due money taken as N/A (count + total); opens the list. */
-export function NaCard() {
+/**
+ * Analytics → "Where the money came from": last row, due money taken as N/A
+ * (not cash or online). Count + total since the start day; opens the list.
+ */
+export function NaRow() {
   const [info, setInfo] = useState<{ count: number; total: number } | null>(null);
   useEffect(() => {
     api
@@ -14,27 +17,30 @@ export function NaCard() {
       .catch(() => setInfo({ count: 0, total: 0 }));
   }, []);
   return (
-    <motion.div whileTap={{ scale: 0.98 }} className="mb-4">
-      <Link
-        to="/analytics/na-payments"
-        className="flex items-center gap-3 rounded-[20px] bg-gradient-to-br from-[#334155] to-[#0F172A] px-4 py-3.5 text-white shadow-lift"
-      >
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/15">
-          <CircleSlash className="h-5 w-5" strokeWidth={2.3} />
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-display text-[16px] font-bold">N/A received</span>
-          <span className="block text-[12.5px] text-white/75">
-            {info === null
-              ? "Loading…"
-              : info.count
-                ? `${info.count} payment${info.count === 1 ? "" : "s"} · ₹${info.total.toLocaleString("en-IN")}`
-                : "Due money marked N/A shows here"}
+    <Link
+      to="/analytics/na-payments"
+      className="interactive-card-row flex min-h-[56px] items-center gap-3 border-t border-[#EEF1F5] px-4 py-2.5 dark:border-[rgb(var(--color-line))]"
+    >
+      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] bg-slate-500/10 text-slate-600 dark:text-slate-300">
+        <CircleSlash className="h-4 w-4" strokeWidth={2.2} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className="truncate text-sm font-semibold text-ink-900">N/A received</span>
+          <span className="shrink-0 text-sm font-bold tabular-nums text-ink-900">
+            {info ? `₹${info.total.toLocaleString("en-IN")}` : "…"}
           </span>
         </span>
-        <ChevronRight className="h-5 w-5 shrink-0 text-white/80" />
-      </Link>
-    </motion.div>
+        <span className="mt-0.5 block text-[11px] font-semibold text-ink-500">
+          {info === null
+            ? "Loading…"
+            : info.count
+              ? `${info.count} due payment${info.count === 1 ? "" : "s"} marked N/A`
+              : "Due money marked N/A shows here"}
+        </span>
+      </span>
+      <ChevronRight className="h-4 w-4 shrink-0 text-ink-300" aria-hidden />
+    </Link>
   );
 }
 

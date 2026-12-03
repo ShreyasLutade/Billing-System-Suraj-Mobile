@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
@@ -26,7 +25,6 @@ type Entry = MoneyBookData["entries"][number];
  * bottom. The Cash book asks for the cash in hand the first time.
  */
 export function MoneyBookPage({ book }: { book: Book }) {
-  const navigate = useNavigate();
   const meta = BOOK_META[book];
   const [data, setData] = useState<MoneyBookData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -192,13 +190,7 @@ export function MoneyBookPage({ book }: { book: Book }) {
                   key={entry.id}
                   entry={entry}
                   fresh={entry.id === freshId}
-                  onOpen={() =>
-                    entry.dueId
-                      ? navigate(`/dues/${entry.dueId}`)
-                      : entry.kind === "OPENING"
-                        ? setSheet("opening")
-                        : setRemoving(entry)
-                  }
+                  onOpen={() => (entry.kind === "OPENING" ? setSheet("opening") : setRemoving(entry))}
                 />
               ))}
             </div>
@@ -299,11 +291,7 @@ export function MoneyBookPage({ book }: { book: Book }) {
 function EntryRow({ entry, fresh, onOpen }: { entry: Entry; fresh: boolean; onOpen: () => void }) {
   const got = entry.kind !== "OUT";
   const title =
-    entry.kind === "OPENING"
-      ? "Opening balance"
-      : entry.dueId
-        ? "Due received"
-        : entry.category || (got ? "Money in" : "Money out");
+    entry.kind === "OPENING" ? "Opening balance" : entry.category || (got ? "Money in" : "Money out");
   const time = new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata",
     hour: "numeric",
@@ -338,14 +326,7 @@ function EntryRow({ entry, fresh, onOpen }: { entry: Entry; fresh: boolean; onOp
         )}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-1.5 truncate text-[13.5px] font-bold text-ink-900">
-          {title}
-          {entry.dueId ? (
-            <span className="rounded-full bg-[#2563EB] px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wide text-white">
-              Dues
-            </span>
-          ) : null}
-        </span>
+        <span className="block truncate text-[13.5px] font-bold text-ink-900">{title}</span>
         <span className="block truncate text-[11.5px] text-ink-400">
           {[entry.note, entry.kind === "OPENING" ? null : time].filter(Boolean).join(" · ")}
         </span>

@@ -943,8 +943,6 @@ export type MoneyEntry = {
   date: string;
   createdAt: string;
   createdByName: string | null;
-  /** Set on money received on a due ("You got"): opens that due. */
-  dueId?: string | null;
 };
 
 export type MoneySummary = {

@@ -86,11 +86,7 @@ function serialize(entry: {
   };
 }
 
-/**
- * Dues "You got" money joins the Cash / Online book automatically, from this
- * day on (older payments were already counted by hand). Read straight from
- * the payments, so an Undo on the Dues page takes it out of the book too.
- */
+/** Day the "N/A received" list starts from (older N/A payments aren't listed). */
 export function duesInBooksFrom() {
   const day = (process.env.DUES_IN_BOOKS_FROM || "2026-12-03").trim();
   return new Date(`${day}T00:00:00.000+05:30`);
@@ -142,39 +138,15 @@ async function duePayments(method: "cash" | "online" | "na") {
   return merged;
 }
 
-/** Due payments as read-only book entries ("Due received · Name"). */
-async function dueEntries(book: Book) {
-  const rows = await duePayments(book === "CASH" ? "cash" : "online");
-  return rows.map((p) => ({
-    id: `due-${p.id}`,
-    kind: "IN",
-    amount: p.amount,
-    category: "due",
-    method: p.method,
-    note: [p.bill.customerName, p.note].filter(Boolean).join(" · "),
-    entryDate: p.paidAt,
-    createdAt: p.paidAt,
-    createdByName: null,
-    /** Comes from Dues: open the due, can't be deleted here. */
-    dueId: p.bill.id,
-  }));
-}
-
-/** Balance of a book: opening + in − out (+ due money received). */
+/** Balance of a book: opening + in − out. */
 async function bookBalance(book: Book) {
-  const [groups, dues] = await Promise.all([
-    prisma.moneyEntry.groupBy({
-      by: ["kind"],
-      where: { book },
-      _sum: { amount: true },
-    }),
-    prisma.duePayment.aggregate({
-      where: { method: book === "CASH" ? "cash" : "online", paidAt: { gte: duesInBooksFrom() } },
-      _sum: { amount: true },
-    }),
-  ]);
+  const groups = await prisma.moneyEntry.groupBy({
+    by: ["kind"],
+    where: { book },
+    _sum: { amount: true },
+  });
   const sum = (kind: string) => groups.find((g) => g.kind === kind)?._sum.amount ?? 0;
-  return round2(sum("OPENING") + sum("IN") - sum("OUT") + (dues._sum.amount ?? 0));
+  return round2(sum("OPENING") + sum("IN") - sum("OUT"));
 }
 
 /** The three buttons on Analytics: balances and this month's expense. */
@@ -211,16 +183,10 @@ moneyRouter.get("/book/:book", async (req, res, next) => {
       res.status(404).json({ error: "Book not found" });
       return;
     }
-    const [manual, fromDues] = await Promise.all([
-      prisma.moneyEntry.findMany({
-        where: { book },
-        orderBy: [{ entryDate: "asc" }, { createdAt: "asc" }],
-      }),
-      dueEntries(book),
-    ]);
-    const rows = [...manual.map((r) => ({ ...r, dueId: null as string | null })), ...fromDues].sort(
-      (a, b) => a.entryDate.getTime() - b.entryDate.getTime() || a.createdAt.getTime() - b.createdAt.getTime(),
-    );
+    const rows = await prisma.moneyEntry.findMany({
+      where: { book },
+      orderBy: [{ entryDate: "asc" }, { createdAt: "asc" }],
+    });
     // Opening first, then by date: the running balance after each entry.
     const opening = rows.find((r) => r.kind === "OPENING") ?? null;
     let balance = 0;
@@ -228,7 +194,7 @@ moneyRouter.get("/book/:book", async (req, res, next) => {
     const entries = ordered
       .map((row) => {
         balance = round2(balance + (row.kind === "OUT" ? -row.amount : row.amount));
-        return { ...serialize(row), dueId: row.dueId, balanceAfter: balance };
+        return { ...serialize(row), balanceAfter: balance };
       })
       // A skipped opening (₹0) isn't an entry worth showing.
       .filter((row) => !(row.kind === "OPENING" && row.amount === 0));
