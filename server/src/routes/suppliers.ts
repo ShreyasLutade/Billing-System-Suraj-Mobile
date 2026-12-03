@@ -36,7 +36,7 @@ async function supplierLedgerStats(supplierId: string) {
   const [purchases, stockAvailable, stockSold, stockPurchased, returns, advanceSum] =
     await Promise.all([
       prisma.purchase.findMany({
-        where: { supplierId, pendingApproval: false },
+        where: { supplierId },
         select: {
           totalAmount: true,
           paidAt: true,
@@ -51,7 +51,7 @@ async function supplierLedgerStats(supplierId: string) {
         where: { supplierId, status: "SOLD" },
       }),
       prisma.stockItem.count({
-        where: { supplierId, NOT: { status: "PENDING" } },
+        where: { supplierId },
       }),
       prisma.productReturn.findMany({
         where: { supplierId },
@@ -148,7 +148,7 @@ suppliersRouter.get("/mobiles", async (req, res, next) => {
   try {
     const isAdmin = req.user?.role === "ADMIN";
     const items = await prisma.stockItem.findMany({
-      where: { NOT: [{ kind: "ACCESSORY" }, { status: "PENDING" }] },
+      where: { NOT: { kind: "ACCESSORY" } },
       include: {
         supplier: { select: { id: true, name: true } },
         purchaseItem: {
@@ -386,7 +386,7 @@ suppliersRouter.get("/dues", requireAdmin, async (_req, res, next) => {
         const [stats, last] = await Promise.all([
           supplierLedgerStats(supplier.id),
           prisma.purchase.findFirst({
-            where: { supplierId: supplier.id, pendingApproval: false },
+            where: { supplierId: supplier.id },
             orderBy: { purchaseDate: "desc" },
             select: { purchaseDate: true },
           }),
@@ -438,7 +438,6 @@ suppliersRouter.get("/:id", async (req, res, next) => {
       where: { id: req.params.id },
       include: {
         purchases: {
-          where: { pendingApproval: false },
           orderBy: { purchaseDate: "desc" },
           include: {
             items: {
@@ -683,7 +682,7 @@ suppliersRouter.post("/:id/pay", requireAdmin, async (req, res, next) => {
       await applyPendingReturnCredits(tx, supplier.id);
 
       const unpaid = await tx.purchase.findMany({
-        where: { supplierId: supplier.id, paidAt: null, pendingApproval: false },
+        where: { supplierId: supplier.id, paidAt: null },
         select: { totalAmount: true, paidAmount: true, purchaseDate: true },
         orderBy: [{ purchaseDate: "asc" }, { createdAt: "asc" }],
       });

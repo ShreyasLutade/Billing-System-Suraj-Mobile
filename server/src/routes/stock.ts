@@ -6,7 +6,7 @@ import { requireAdmin } from "../middleware/auth";
 import { upsertSupplierByName } from "../services/suppliers";
 import { intakeKindFromNote, retireStockImei } from "../services/stockSync";
 import { parseIncludedAccessories, serializeIncludedAccessories } from "../lib/exchangeItems";
-import { PENDING_STATUS, holdsId, needsApproval } from "../lib/stockApproval";
+import { holdsId } from "../lib/stockStatus";
 import { binStockItem } from "../services/recycleBin";
 import { buildStockExportPdf } from "../services/stockExportPdf";
 import { applyPendingReturnCredits } from "../services/productReturns";
@@ -389,7 +389,6 @@ stockRouter.post("/accessories", async (req, res, next) => {
       return;
     }
 
-    const pending = needsApproval(req.user);
     const created = await prisma.$transaction(async (tx) => {
       for (const owner of soldSerialOwners) {
         await tx.stockItem.update({
@@ -405,7 +404,6 @@ stockRouter.post("/accessories", async (req, res, next) => {
           note: "ACCESSORIES",
           condition: "NEW",
           totalAmount,
-          pendingApproval: pending,
           createdByUserId: req.user?.id || null,
           createdByName: req.user?.name || null,
         },
@@ -428,7 +426,7 @@ stockRouter.post("/accessories", async (req, res, next) => {
             purchasePrice,
             suppliers: serializeSuppliers([supplier!.name]),
             supplierId: supplier!.id,
-            status: pending ? PENDING_STATUS : "AVAILABLE",
+            status: "AVAILABLE",
             createdAt: purchaseDate,
             createdByUserId: req.user?.id || null,
             createdByName: req.user?.name || null,
@@ -448,11 +446,9 @@ stockRouter.post("/accessories", async (req, res, next) => {
         });
         items.push(item);
       }
-      if (!pending) {
-        await recordPaymentAtPurchase(tx, purchase, payment);
-        // Supplier credit from returned products clears what's left unpaid.
-        await applyPendingReturnCredits(tx, purchase.supplierId);
-      }
+      await recordPaymentAtPurchase(tx, purchase, payment);
+      // Supplier credit from returned products clears what's left unpaid.
+      await applyPendingReturnCredits(tx, purchase.supplierId);
       return items;
     });
 
@@ -733,7 +729,6 @@ stockRouter.post("/", async (req, res, next) => {
       return;
     }
 
-    const pending = needsApproval(req.user);
     const result = await prisma.$transaction(async (tx) => {
       if (soldImeiOwner && imei) {
         await tx.stockItem.update({
@@ -756,7 +751,6 @@ stockRouter.post("/", async (req, res, next) => {
           condition: data.condition,
           totalAmount: data.purchasePrice,
           purchaseDate: new Date(),
-          pendingApproval: pending,
           createdByUserId: req.user?.id || null,
           createdByName: req.user?.name || null,
         },
@@ -779,7 +773,7 @@ stockRouter.post("/", async (req, res, next) => {
             purchasePrice: data.purchasePrice,
           suppliers: serializeSuppliers([supplier!.name]),
           supplierId: supplier!.id,
-          status: pending ? PENDING_STATUS : "AVAILABLE",
+          status: "AVAILABLE",
           createdByUserId: req.user?.id || null,
           createdByName: req.user?.name || null,
         },

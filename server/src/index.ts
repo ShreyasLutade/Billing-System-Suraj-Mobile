@@ -27,7 +27,6 @@ import { productReturnsRouter } from "./routes/productReturns";
 import { exchangesRouter } from "./routes/exchanges";
 import { moneyRouter } from "./routes/money";
 import { salesRouter } from "./routes/sales";
-import { stockApprovalsRouter } from "./routes/stockApprovals";
 import { photosRouter } from "./routes/photos";
 import { leasesRouter } from "./routes/leases";
 import { startPhotoMaintenance } from "./services/photoStore";
@@ -40,6 +39,7 @@ import { fixGurunanakSep10PurchaseToUsed } from "./services/fixPurchaseCondition
 import { repairOverwrittenReexchangeHistory } from "./services/repairOverwrittenReexchange";
 import { repairSoldStockMarkedAvailable } from "./services/repairSoldStockMarkedAvailable";
 import { repairPaidAfterCostEdit } from "./services/repairPaidAfterCostEdit";
+import { releasePendingStock } from "./services/releasePendingStock";
 
 const app = express();
 const port = Number(process.env.PORT || 4000);
@@ -96,7 +96,6 @@ app.use("/api/bills", requireAuth, billsRouter);
 app.use("/api/analytics", requireAuth, requireAdmin, analyticsRouter);
 app.use("/api/finance-companies", requireAuth, financeCompaniesRouter);
 app.use("/api/mobile-catalog", requireAuth, mobileCatalogRouter);
-app.use("/api/stock-approvals", requireAuth, stockApprovalsRouter);
 app.use("/api/photos", requireAuth, photosRouter);
 app.use("/api/leases", requireAuth, leasesRouter);
 app.use("/api/stock", requireAuth, stockRouter);
@@ -257,6 +256,14 @@ async function start() {
     }
   } catch (error) {
     console.warn("[suppliers] Paid-after-cost-edit repair skipped:", error);
+  }
+  try {
+    const released = await releasePendingStock(prisma);
+    if (released.units || released.purchases) {
+      console.log(`[stock] Approvals removed: ${released.units} waiting unit(s) moved into stock.`);
+    }
+  } catch (error) {
+    console.warn("[stock] Release of waiting stock skipped:", error);
   }
   startDailyReportScheduler();
   startRecycleBinPurge();

@@ -66,7 +66,7 @@ export async function buildSupplierMobilesWorkbook(
   const items = await prisma.stockItem.findMany({
     where: {
       condition,
-      NOT: [{ kind: "ACCESSORY" }, { status: "PENDING" }],
+      NOT: { kind: "ACCESSORY" },
       OR: [
         { supplierId: supplier.id },
         {

@@ -8,7 +8,7 @@ import { requireAdmin } from "../middleware/auth";
 import { setPurchaseCondition } from "../services/fixPurchaseCondition";
 import { retireStockImei } from "../services/stockSync";
 import { format } from "date-fns";
-import { PENDING_STATUS, holdsId, needsApproval } from "../lib/stockApproval";
+import { holdsId } from "../lib/stockStatus";
 import { parseIncludedAccessories, serializeIncludedAccessories } from "../lib/exchangeItems";
 import { applyPendingReturnCredits } from "../services/productReturns";
 import {
@@ -95,7 +95,7 @@ purchasesRouter.get("/", async (req, res, next) => {
       typeof req.query.supplierId === "string" ? req.query.supplierId : undefined;
 
     const purchases = await prisma.purchase.findMany({
-      where: { pendingApproval: false, ...(supplierId ? { supplierId } : {}) },
+      where: supplierId ? { supplierId } : undefined,
       orderBy: { purchaseDate: "desc" },
       include: {
         supplier: { select: { id: true, name: true } },
@@ -343,7 +343,6 @@ purchasesRouter.post("/", async (req, res, next) => {
       return;
     }
 
-    const pending = needsApproval(req.user);
     const purchase = await prisma.$transaction(async (tx) => {
       for (const owner of soldImeiOwners) {
         await tx.stockItem.update({
@@ -365,7 +364,6 @@ purchasesRouter.post("/", async (req, res, next) => {
           note: data.note || null,
           condition: data.condition,
           totalAmount,
-          pendingApproval: pending,
           createdByUserId: req.user?.id || null,
           createdByName: req.user?.name || null,
         },
@@ -396,7 +394,7 @@ purchasesRouter.post("/", async (req, res, next) => {
                 : null,
             suppliers: serializeSuppliers([supplier!.name]),
             supplierId: supplier!.id,
-            status: pending ? PENDING_STATUS : "AVAILABLE",
+            status: "AVAILABLE",
             createdAt: purchaseDate,
             createdByUserId: req.user?.id || null,
             createdByName: req.user?.name || null,
@@ -411,11 +409,9 @@ purchasesRouter.post("/", async (req, res, next) => {
         stockItems.push(stock);
       }
 
-      if (!pending) {
-        await recordPaymentAtPurchase(tx, created, data.payment);
-        // Supplier credit from returned products clears what's left unpaid.
-        await applyPendingReturnCredits(tx, created.supplierId);
-      }
+      await recordPaymentAtPurchase(tx, created, data.payment);
+      // Supplier credit from returned products clears what's left unpaid.
+      await applyPendingReturnCredits(tx, created.supplierId);
 
       return tx.purchase.findUniqueOrThrow({
         where: { id: created.id },

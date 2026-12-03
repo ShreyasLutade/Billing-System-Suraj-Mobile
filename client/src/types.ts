@@ -955,43 +955,6 @@ export type ExpenseMonth = {
   entries: MoneyEntry[];
 };
 
-/* ---- Stock added by staff, waiting for admin approval ---- */
-export type StockApprovalCount = {
-  /** Stock entries (one per add) waiting. */
-  batches: number;
-  /** Units (phones / accessories) in them. */
-  units: number;
-  latestAt: string | null;
-  latestBy: string | null;
-};
-
-export type StockApprovalUnit = {
-  id: string;
-  kind: string;
-  condition: string;
-  platform: string;
-  mobileName: string;
-  storage: string;
-  ram: string;
-  color: string;
-  imei: string | null;
-  serialNumber: string | null;
-  purchasePrice: number;
-  receivedAccessories: string | null;
-};
-
-export type StockApprovalEntry = {
-  id: string;
-  kind: "MOBILE" | "ACCESSORY";
-  condition: "NEW" | "USED";
-  supplierId: string;
-  supplierName: string;
-  createdAt: string;
-  createdByName: string | null;
-  total: number;
-  units: StockApprovalUnit[];
-};
-
 /* ---- Lease: a stock phone given on lease ---- */
 export type Lease = {
   id: string;

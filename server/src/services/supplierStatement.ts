@@ -117,7 +117,6 @@ export async function loadSupplierLedger(supplierId: string) {
     where: { id: supplierId },
     include: {
       purchases: {
-        where: { pendingApproval: false },
         include: {
           items: {
             select: {

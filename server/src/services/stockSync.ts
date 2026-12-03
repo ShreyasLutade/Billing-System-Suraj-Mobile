@@ -368,7 +368,7 @@ export async function syncExchangeStock(tx: Tx, input: ExchangeStockInput) {
 
     // Only block IMEIs that are still AVAILABLE in shop stock.
     // Sold units may come back as exchange (same IMEI) — keep history, add a new row.
-    if (imeiOwner && !ownedByThisExchange && (imeiOwner.status === "AVAILABLE" || imeiOwner.status === "PENDING")) {
+    if (imeiOwner && !ownedByThisExchange && imeiOwner.status === "AVAILABLE") {
       throw new Error("EXCHANGE_IMEI_TAKEN");
     }
 
