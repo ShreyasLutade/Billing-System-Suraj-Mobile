@@ -592,6 +592,24 @@ export const api = {
     request<{ data: { id: string } }>("/leases", { method: "POST", body: JSON.stringify(payload) }),
   returnLease: (id: string) =>
     request<{ data: { ok: boolean } }>(`/leases/${encodeURIComponent(id)}/return`, { method: "POST" }),
+  /** Due money marked N/A (no cash / online), from the day it started counting. */
+  naPayments: () =>
+    request<{
+      data: {
+        from: string;
+        total: number;
+        payments: Array<{
+          id: string;
+          amount: number;
+          date: string;
+          note: string | null;
+          dueId: string;
+          customerName: string;
+          customerPhone: string;
+          invoiceNumber: string | null;
+        }>;
+      };
+    }>("/money/na-payments"),
   deleteStockItem: (id: string) =>
     request<{
       data: { id: string; purchaseId?: string | null; purchaseDeleted?: boolean };

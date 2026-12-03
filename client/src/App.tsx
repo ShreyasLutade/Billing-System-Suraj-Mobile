@@ -17,6 +17,7 @@ import { BackupPage } from "./pages/BackupPage";
 import { RecycleBinPage } from "./pages/RecycleBinPage";
 import { StockApprovalsPage } from "./pages/StockApprovalsPage";
 import { LeaseDetailPage, LeasesPage } from "./pages/LeasesPage";
+import { NaPaymentsPage } from "./pages/NaPaymentsPage";
 import { ManageUsersPage } from "./pages/ManageUsersPage";
 import { ReplaceProductPage } from "./pages/ReplaceProductPage";
 import { AddAccessoriesPage } from "./pages/AddAccessoriesPage";
@@ -99,6 +100,7 @@ export default function App() {
                     <Route path="online" element={<MoneyBookPage book="online" />} />
                     <Route path="expenses" element={<ExpensesPage />} />
                     <Route path="leases" element={<LeasesPage />} />
+                    <Route path="na-payments" element={<NaPaymentsPage />} />
                   </Route>
                   <Route path="backup" element={<BackupPage />} />
                   <Route path="recycle-bin" element={<RecycleBinPage />} />

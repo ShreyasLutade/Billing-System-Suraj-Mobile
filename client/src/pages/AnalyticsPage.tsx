@@ -57,7 +57,7 @@ import {
 import { MIX, mixSurface } from "../lib/analyticsMix";
 import { motion } from "framer-motion";
 import { MoneyButtons } from "../components/money/MoneyButtons";
-import { LeaseCard } from "../components/LeaseCard";
+import { LeaseCard, NaCard } from "../components/LeaseCard";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { TrendCard } from "../components/TrendCard";
 import { HeroSparkles } from "../components/AnalyticsBackdrop";
@@ -683,6 +683,7 @@ export function AnalyticsPage() {
 
               {/* Mobiles out on lease */}
               <LeaseCard />
+              <NaCard />
 
               {/* 2. Where the money came from */}
               <SectionTitle title="Where the money came from" hint="Tap for the bills" />
