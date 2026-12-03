@@ -106,14 +106,21 @@ export function DueDetailPage() {
 
   async function load() {
     if (!id) return;
+    let moved = false;
     try {
       const { data: detail } = await api.getCustomerDue(id);
+      // Only one due on this number: its own page is the ledger.
+      if (detail.person && detail.person.bills.length === 1) {
+        moved = true;
+        navigate(`/dues/${detail.person.bills[0].id}`, { replace: true, state: location.state });
+        return;
+      }
       setData(detail);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load due");
     } finally {
-      setLoading(false);
+      if (!moved) setLoading(false);
     }
   }
 
@@ -178,6 +185,7 @@ export function DueDetailPage() {
         productLabels: products,
       });
   const gotCount = data.entries.filter((e) => e.kind === "got").length;
+  const billCount = data.entries.filter((e) => e.kind === "bill").length;
   const gaveCount = data.entries.filter((e) => e.kind === "gave").length;
 
   const dateLine = advance > 0
@@ -278,14 +286,18 @@ export function DueDetailPage() {
                 Private
               </span>
             ) : null}
-            {data.noPurchase ? (
+            {data.person ? (
+              <span className="rounded-full bg-tide-500/10 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-tide-600 dark:text-tide-400">
+                All dues
+              </span>
+            ) : data.noPurchase ? (
               <span className="rounded-full bg-indigo-500/10 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-indigo-600 dark:text-indigo-300">
                 No bill
               </span>
             ) : null}
           </p>
         </div>
-        {isAdmin && data.noPurchase ? (
+        {isAdmin && data.noPurchase && !data.person ? (
           <button
             type="button"
             className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[#E7EAF0] bg-white text-rose-600 shadow-sm transition hover:border-rose-300 dark:border-[rgb(var(--color-line))] dark:bg-surface dark:text-rose-400"
@@ -416,7 +428,7 @@ export function DueDetailPage() {
         <h2 className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-ink-400">Entries</h2>
         <p className="text-[10.5px] font-bold uppercase tracking-[0.1em] text-ink-400">
           {[
-            data.noPurchase ? null : "1 bill",
+            billCount ? `${billCount} bill${billCount === 1 ? "" : "s"}` : null,
             gaveCount ? `${gaveCount} given` : null,
             `${gotCount} payment${gotCount === 1 ? "" : "s"}`,
           ]
@@ -440,10 +452,10 @@ export function DueDetailPage() {
               productSummary={productSummary}
               billLink={
                 <Link
-                  to={`/bills/${data.id}`}
+                  to={`/bills/${entry.billId ?? data.id}`}
                   state={fromState(location)}
                   className="absolute inset-0 z-[1]"
-                  aria-label={`Open bill ${data.invoiceNumber}`}
+                  aria-label={`Open bill ${entry.invoiceNumber ?? data.invoiceNumber}`}
                 />
               }
               onUndo={isAdmin && entry.id === undoableId ? () => setUndoing(entry) : undefined}
@@ -605,13 +617,13 @@ function EntryRow({
   const gave = entry.kind !== "got";
   const late = entry.kind === "got" ? lateText(entry.delayDays) : null;
   const title = isBill
-    ? due.invoiceNumber
+    ? entry.invoiceNumber ?? due.invoiceNumber
     : entry.kind === "gave"
       ? "Given"
       : entry.method === "na" || !entry.methodLabel
         ? "Payment"
         : entry.methodLabel;
-  const detail = isBill ? productSummary : entry.note;
+  const detail = isBill ? entry.productLabel ?? productSummary : entry.note;
 
   return (
     <li
@@ -643,7 +655,7 @@ function EntryRow({
           </p>
         ) : null}
         <p className="flex flex-wrap items-center gap-x-1.5 text-[10.5px] text-ink-400">
-          {isBill ? <span>Bill {formatRupees(due.billTotal)} ·</span> : null}
+          {isBill ? <span>Bill {formatRupees(entry.billTotal ?? due.billTotal)} ·</span> : null}
           {entry.balanceAfter < -0.005 ? (
             <span>
               You'll give{" "}

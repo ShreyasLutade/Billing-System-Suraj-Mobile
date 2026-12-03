@@ -17,7 +17,7 @@ function round2(value: number) {
 }
 
 /** Whole IST calendar days from `from` to `to` (negative = before). */
-function daysBetween(from: Date, to: Date) {
+export function daysBetween(from: Date, to: Date) {
   const a = Date.parse(`${istDateString(from)}T00:00:00Z`);
   const b = Date.parse(`${istDateString(to)}T00:00:00Z`);
   return Math.round((b - a) / 86_400_000);
@@ -248,16 +248,23 @@ export function delayText(days: number | null) {
 
 export async function buildDueStatement(billId: string) {
   const due = await getCustomerDue(billId);
-  if (!due) return null;
+  return due ? buildDueStatementFrom(due) : null;
+}
 
+/** Entry fields a customer's combined ledger adds (which bill a row is from). */
+type BillTag = { invoiceNumber?: string; productLabel?: string; billTotal?: number };
+
+/** Statement PDF for one due, or a customer's combined ledger. */
+export async function buildDueStatementFrom(due: CustomerDue) {
   const rows: Row[] = due.entries.map((entry) => {
+    const tag = entry as BillTag;
     if (entry.kind === "bill") {
       return {
         date: new Date(entry.date),
-        particulars: `Purchase · Bill ${due.invoiceNumber}`,
+        particulars: `Purchase · Bill ${tag.invoiceNumber ?? due.invoiceNumber}`,
         detail: [
-          due.products.map((p) => p.label).join(", "),
-          `Bill total ${rupees(due.billTotal)}`,
+          tag.productLabel ?? due.products.map((p) => p.label).join(", "),
+          `Bill total ${rupees(tag.billTotal ?? due.billTotal)}`,
         ]
           .filter(Boolean)
           .join("\n"),

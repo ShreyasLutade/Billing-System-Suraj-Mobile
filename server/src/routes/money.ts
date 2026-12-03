@@ -96,8 +96,12 @@ export function duesInBooksFrom() {
   return new Date(`${day}T00:00:00.000+05:30`);
 }
 
+/**
+ * Due payments of one method since the start day. A payment split over a
+ * customer's bills (same groupId) is one row, linked to their combined ledger.
+ */
 async function duePayments(method: "cash" | "online" | "na") {
-  return prisma.duePayment.findMany({
+  const rows = await prisma.duePayment.findMany({
     where: { method, paidAt: { gte: duesInBooksFrom() } },
     orderBy: { paidAt: "asc" },
     select: {
@@ -106,6 +110,7 @@ async function duePayments(method: "cash" | "online" | "na") {
       paidAt: true,
       note: true,
       method: true,
+      groupId: true,
       bill: {
         select: {
           id: true,
@@ -117,6 +122,24 @@ async function duePayments(method: "cash" | "online" | "na") {
       },
     },
   });
+  const merged: typeof rows = [];
+  const byGroup = new Map<string, (typeof rows)[number]>();
+  for (const row of rows) {
+    const first = row.groupId ? byGroup.get(row.groupId) : undefined;
+    if (first) {
+      first.amount = round2(first.amount + row.amount);
+      first.bill = {
+        ...first.bill,
+        id: `p-${row.bill.customerPhone.replace(/\D/g, "").slice(-10)}`,
+        invoiceNumber: "Several bills",
+      };
+      continue;
+    }
+    const copy = { ...row, bill: { ...row.bill } };
+    if (row.groupId) byGroup.set(row.groupId, copy);
+    merged.push(copy);
+  }
+  return merged;
 }
 
 /** Due payments as read-only book entries ("Due received · Name"). */

@@ -16,7 +16,13 @@ import {
   toDateFilter,
 } from "../lib/period";
 import { buildDueStatement, getCustomerDue } from "../services/customerDue";
-import { chargeBalance, splitDuePayment } from "../lib/dueCharges";
+import {
+  DueMoveError,
+  addBillCharge,
+  payBill,
+  undoBillCharge,
+  undoBillPayment,
+} from "../services/dueMoves";
 import { upsertCustomerProfile } from "../services/customers";
 import { istDateString } from "../lib/ist";
 
@@ -669,85 +675,18 @@ duesRouter.patch("/:id/settle", requireAdmin, async (req, res, next) => {
       res.status(404).json({ error: "Bill not found" });
       return;
     }
-
-    // Khata entry (no purchase): any amount; above what's owed becomes an
-    // advance (balance below 0). No bill totals to touch.
-    if (bill.noPurchase) {
-      const balance = bill.dueSettled ? 0 : bill.dueAmount;
-      const amount = Number(
-        (parsed.data.mode === "full" ? Math.max(balance, 0) : parsed.data.amount || 0).toFixed(2),
-      );
-      if (amount <= 0) {
-        res.status(400).json({ error: "Enter the amount you got" });
-        return;
-      }
-      const left = Number((balance - amount).toFixed(2));
-      const cleared = Math.abs(left) < 0.005;
-      const paidAt = entryDate(parsed.data.paidAt);
-      if (!paidAt) {
-        res.status(400).json({ error: "The date can't be in the future" });
-        return;
-      }
-      const photoIds = cleanPhotoIds(parsed.data.photoIds);
-      const paymentId = randomUUID();
-      await prisma.$transaction(async (tx) => {
-        await tx.bill.update({
-        where: { id: bill.id },
-        data: {
-          dueAmount: cleared ? 0 : left,
-          dueSettled: cleared,
-          dueSettledMethod: parsed.data.method,
-          dueSettledAt: paidAt,
-          isPartialPaid: false,
-          duePayments: {
-            create: {
-              id: paymentId,
-              amount,
-              method: parsed.data.method,
-              kind: left <= 0.005 ? "full" : "partial",
-              paidAt,
-              chargePart: amount,
-              note: parsed.data.note?.trim() || null,
-            },
-          },
-        },
-        });
-        await attachPhotos(tx, photoIds, { type: "DUE_PAYMENT", id: paymentId });
-      });
-      res.json({ data: await getCustomerDue(bill.id) });
-      return;
-    }
-
-    if (bill.withGst) {
+    if (bill.withGst && !bill.noPurchase) {
       res.status(400).json({ error: "GST invoices don't have dues" });
       return;
     }
-
-    const { mode, method } = parsed.data;
-    // Signed: below 0 = extra money already kept as advance.
     const currentDue = bill.dueSettled ? 0 : bill.dueAmount;
-    const paidAmount = Number(
-      (mode === "full" ? Math.max(currentDue, 0) : parsed.data.amount || 0).toFixed(2),
+    const amount = Number(
+      (parsed.data.mode === "full" ? Math.max(currentDue, 0) : parsed.data.amount || 0).toFixed(2),
     );
-
-    if (paidAmount <= 0) {
-      res.status(400).json({ error: "Paid amount must be greater than 0" });
+    if (amount <= 0) {
+      res.status(400).json({ error: "Enter the amount you got" });
       return;
     }
-
-    // More than what's pending is fine: the extra is kept as an advance
-    // (balance below 0, "You will give").
-    const remaining = Number((currentDue - paidAmount).toFixed(2));
-    const cleared = Math.abs(remaining) < 0.005;
-    const isFull = remaining <= 0.005;
-    // Bill's own due first; anything over that clears "You gave" amounts or
-    // becomes advance (kept off the bill's cash / online / card).
-    const { billPart, chargePart } = splitDuePayment(
-      paidAmount,
-      currentDue,
-      await chargeBalance(prisma, bill.id),
-    );
-
     const paidAt = entryDate(parsed.data.paidAt);
     if (!paidAt) {
       res.status(400).json({ error: "The date can't be in the future" });
@@ -755,75 +694,23 @@ duesRouter.patch("/:id/settle", requireAdmin, async (req, res, next) => {
     }
     const photoIds = cleanPhotoIds(parsed.data.photoIds);
     const paymentId = randomUUID();
-    const updated = await prisma.$transaction(async (tx) => {
-    const row = await tx.bill.update({
-      where: { id: bill.id },
-      data: {
-        dueAmount: cleared ? 0 : remaining,
-        dueSettled: cleared,
-        dueSettledMethod: method,
-        dueSettledAt: paidAt,
-        isPartialPaid: !isFull,
-        // A part payment keeps the promised date unless a new one is given,
-        // so the delay is still counted from what the customer promised.
-        dueDate:
-          !isFull && parsed.data.nextDueDate
-            ? parseDateInput(parsed.data.nextDueDate)
-            : bill.dueDate,
-        cashAmount:
-          method === "cash"
-            ? Number((bill.cashAmount + billPart).toFixed(2))
-            : bill.cashAmount,
-        onlineAmount:
-          method === "online"
-            ? Number((bill.onlineAmount + billPart).toFixed(2))
-            : bill.onlineAmount,
-        cardAmount:
-          method === "card"
-            ? Number((bill.cardAmount + billPart).toFixed(2))
-            : bill.cardAmount,
-        duePayments: {
-          create: {
-            id: paymentId,
-            amount: paidAmount,
-            method,
-            kind: isFull ? "full" : "partial",
-            paidAt,
-            chargePart,
-            note: parsed.data.note?.trim() || null,
-            dueDateBefore:
-              !isFull && parsed.data.nextDueDate ? bill.dueDate : null,
-          },
-        },
-      },
-      include: {
-        items: true,
-        duePayments: { orderBy: { paidAt: "asc" } },
-      },
+    await prisma.$transaction(async (tx) => {
+      await payBill(tx, bill, {
+        id: paymentId,
+        amount,
+        method: parsed.data.method,
+        paidAt,
+        note: parsed.data.note?.trim() || null,
+        nextDueDate: parsed.data.nextDueDate ? parseDateInput(parsed.data.nextDueDate) : null,
+      });
+      await attachPhotos(tx, photoIds, { type: "DUE_PAYMENT", id: paymentId });
     });
-    await attachPhotos(tx, photoIds, { type: "DUE_PAYMENT", id: paymentId });
-    return row;
-    });
-
-    res.json({
-      data: {
-        ...updated,
-        billDate: updated.billDate.toISOString(),
-        dueDate: updated.dueDate ? updated.dueDate.toISOString() : null,
-        dueSettledAt: updated.dueSettledAt
-          ? updated.dueSettledAt.toISOString()
-          : null,
-        financeReceivedAt: updated.financeReceivedAt?.toISOString() ?? null,
-        financeReceivedAt2: updated.financeReceivedAt2?.toISOString() ?? null,
-        createdAt: updated.createdAt.toISOString(),
-        updatedAt: updated.updatedAt.toISOString(),
-        duePayments: updated.duePayments.map((payment) => ({
-          ...payment,
-          paidAt: payment.paidAt.toISOString(),
-        })),
-      },
-    });
+    res.json({ data: await getCustomerDue(bill.id) });
   } catch (error) {
+    if (error instanceof DueMoveError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
     next(error);
   }
 });
@@ -838,83 +725,15 @@ duesRouter.delete(
   requireAdmin,
   async (req, res, next) => {
     try {
-      const bill = await prisma.bill.findUnique({
-        where: { id: req.params.id },
-        include: { duePayments: { orderBy: { paidAt: "asc" } } },
-      });
-      if (!bill) {
-        res.status(404).json({ error: "Bill not found" });
-        return;
-      }
-      const payment = bill.duePayments.find((p) => p.id === req.params.paymentId);
-      if (!payment) {
-        res.status(404).json({ error: "Payment not found" });
-        return;
-      }
-      const laterCharge = await prisma.dueCharge.findFirst({
-        where: { billId: bill.id, givenAt: { gt: payment.paidAt } },
-        select: { id: true },
-      });
-      if (bill.duePayments.at(-1)?.id !== payment.id || laterCharge) {
-        res.status(400).json({ error: "Only the latest entry can be undone" });
-        return;
-      }
-
-      const round = (value: number) => Number(value.toFixed(2));
-      const takeBack = (total: number, method: string) =>
-        payment.method === method
-          ? round(Math.max(total - (payment.amount - payment.chargePart), 0))
-          : total;
-      const cashAmount = takeBack(bill.cashAmount, "cash");
-      const onlineAmount = takeBack(bill.onlineAmount, "online");
-      const cardAmount = takeBack(bill.cardAmount, "card");
-      const previous = bill.duePayments.at(-2) ?? null;
-
-      if (bill.noPurchase) {
-        const balance = round((bill.dueSettled ? 0 : bill.dueAmount) + payment.amount);
-        const cleared = Math.abs(balance) < 0.005;
-        await prisma.$transaction([
-          prisma.duePayment.delete({ where: { id: payment.id } }),
-          prisma.bill.update({
-            where: { id: bill.id },
-            data: {
-              dueAmount: cleared ? 0 : balance,
-              dueSettled: cleared,
-              dueSettledMethod: previous?.method ?? null,
-              dueSettledAt: previous?.paidAt ?? null,
-            },
-          }),
-        ]);
-        res.json({ data: await getCustomerDue(bill.id) });
-        return;
-      }
-
-      // Signed: undoing a payment that left an advance just shrinks it.
-      const balanceAfter = round((bill.dueSettled ? 0 : bill.dueAmount) + payment.amount);
-      const clearedAfter = Math.abs(balanceAfter) < 0.005;
-      await prisma.$transaction([
-        prisma.duePayment.delete({ where: { id: payment.id } }),
-        prisma.bill.update({
-          where: { id: bill.id },
-          data: {
-            dueAmount: clearedAfter ? 0 : balanceAfter,
-            dueSettled: clearedAfter,
-            dueSettledMethod: previous?.method ?? null,
-            dueSettledAt: previous?.paidAt ?? null,
-            dueDate: payment.dueDateBefore ?? bill.dueDate,
-            cashAmount,
-            onlineAmount,
-            cardAmount,
-            // Same rule as a bill edit: due left and something already paid.
-            isPartialPaid:
-              balanceAfter > 0.005 &&
-              cashAmount + onlineAmount + cardAmount + bill.financeAmount + bill.financeAmount2 > 0,
-          },
-        }),
-      ]);
-
-      res.json({ data: await getCustomerDue(bill.id) });
+      await prisma.$transaction((tx) =>
+        undoBillPayment(tx, req.params.id, req.params.paymentId),
+      );
+      res.json({ data: await getCustomerDue(req.params.id) });
     } catch (error) {
+      if (error instanceof DueMoveError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
       next(error);
     }
   },
@@ -958,40 +777,19 @@ duesRouter.post("/:id/charges", requireAdmin, async (req, res, next) => {
       res.status(400).json({ error: "The date can't be in the future" });
       return;
     }
-    const amount = Number(parsed.data.amount.toFixed(2));
-    // Signed (below 0 = advance: they paid extra / first).
-    const pendingBefore = bill.dueSettled ? 0 : bill.dueAmount;
-    const pendingAfter = Number((pendingBefore + amount).toFixed(2));
-    const newDate = parsed.data.dueDate ? parseDateInput(parsed.data.dueDate) : null;
-    const paidSoFar =
-      bill.cashAmount + bill.onlineAmount + bill.cardAmount + bill.financeAmount;
-
     const photoIds = cleanPhotoIds(parsed.data.photoIds);
     const chargeId = randomUUID();
     await prisma.$transaction(async (tx) => {
-      await tx.dueCharge.create({
-        data: {
-          id: chargeId,
-          billId: bill.id,
-          amount,
-          note: parsed.data.note?.trim() || null,
-          givenAt,
-          dueDateBefore: bill.dueDate,
-          createdByName: req.user?.name ?? null,
-        },
-      });
-      await tx.bill.update({
-        where: { id: bill.id },
-        data: {
-          dueAmount: Math.abs(pendingAfter) < 0.005 ? 0 : pendingAfter,
-          dueSettled: Math.abs(pendingAfter) < 0.005,
-          isPartialPaid: pendingAfter > 0.005 && paidSoFar > 0,
-          ...(newDate ? { dueDate: newDate } : {}),
-        },
+      await addBillCharge(tx, bill, {
+        id: chargeId,
+        amount: parsed.data.amount,
+        note: parsed.data.note?.trim() || null,
+        givenAt,
+        dueDate: parsed.data.dueDate ? parseDateInput(parsed.data.dueDate) : null,
+        createdByName: req.user?.name ?? null,
       });
       await attachPhotos(tx, photoIds, { type: "DUE_CHARGE", id: chargeId });
     });
-
     res.json({ data: await getCustomerDue(bill.id) });
   } catch (error) {
     next(error);
@@ -1001,55 +799,13 @@ duesRouter.post("/:id/charges", requireAdmin, async (req, res, next) => {
 /** Undo the latest "You gave" (only while nothing came after it). */
 duesRouter.delete("/:id/charges/:chargeId", requireAdmin, async (req, res, next) => {
   try {
-    const bill = await prisma.bill.findUnique({
-      where: { id: req.params.id },
-      include: {
-        dueCharges: { orderBy: { givenAt: "asc" } },
-        duePayments: { orderBy: { paidAt: "asc" } },
-      },
-    });
-    if (!bill) {
-      res.status(404).json({ error: "Bill not found" });
-      return;
-    }
-    const charge = bill.dueCharges.find((c) => c.id === req.params.chargeId);
-    if (!charge) {
-      res.status(404).json({ error: "Entry not found" });
-      return;
-    }
-    const lastPayment = bill.duePayments.at(-1);
-    if (
-      bill.dueCharges.at(-1)?.id !== charge.id ||
-      (lastPayment && lastPayment.paidAt > charge.givenAt)
-    ) {
-      res.status(400).json({ error: "Only the latest entry can be undone" });
-      return;
-    }
-
-    const pending = bill.dueSettled ? 0 : bill.dueAmount;
-    const left = Number((pending - charge.amount).toFixed(2));
-    const cleared = Math.abs(left) < 0.005;
-
-    await prisma.$transaction([
-      prisma.dueCharge.delete({ where: { id: charge.id } }),
-      prisma.bill.update({
-        where: { id: bill.id },
-        data: {
-          dueAmount: cleared ? 0 : left,
-          dueSettled: cleared && (bill.noPurchase || bill.duePayments.length > 0),
-          isPartialPaid: left <= 0.005
-            ? false
-            : bill.cashAmount + bill.onlineAmount + bill.cardAmount + bill.financeAmount > 0,
-          dueDate: charge.dueDateBefore,
-          ...(cleared && lastPayment
-            ? { dueSettledMethod: lastPayment.method, dueSettledAt: lastPayment.paidAt }
-            : {}),
-        },
-      }),
-    ]);
-
-    res.json({ data: await getCustomerDue(bill.id) });
+    await prisma.$transaction((tx) => undoBillCharge(tx, req.params.id, req.params.chargeId));
+    res.json({ data: await getCustomerDue(req.params.id) });
   } catch (error) {
+    if (error instanceof DueMoveError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
     next(error);
   }
 });

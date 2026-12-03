@@ -10,6 +10,7 @@ import {
   seedFinanceCompanies,
 } from "./routes/financeCompanies";
 import { duesRouter } from "./routes/dues";
+import { duePersonRouter } from "./routes/duePerson";
 import { authRouter, seedUsers } from "./routes/auth";
 import { tenantMiddleware } from "./middleware/tenant";
 import { prepareDemoDatabase } from "./services/demoDatabase";
@@ -102,6 +103,7 @@ app.use("/api/stock", requireAuth, stockRouter);
 app.use("/api/suppliers", requireAuth, suppliersRouter);
 app.use("/api/purchases", requireAuth, purchasesRouter);
 app.use("/api/phone-models", requireAuth, phoneModelsRouter);
+app.use("/api/dues", requireAuth, duePersonRouter);
 app.use("/api/dues", requireAuth, duesRouter);
 app.use("/api/reports", requireAuth, requireAdmin, reportsRouter);
 app.use("/api/recycle-bin", requireAuth, requireAdmin, recycleBinRouter);

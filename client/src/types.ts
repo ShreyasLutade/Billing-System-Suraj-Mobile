@@ -760,7 +760,23 @@ export type CustomerDueDetail = {
     balanceAfter: number;
     /** Photos kept with this "You gave" / "You got" entry. */
     photoIds?: string[];
+    /** Combined ledger only: which bill the row is from. */
+    billId?: string;
+    invoiceNumber?: string;
+    billTotal?: number;
+    productLabel?: string;
   }>;
+  /** Set on a customer's combined ledger (all dues of one mobile number). */
+  person?: {
+    phone: string;
+    bills: Array<{
+      id: string;
+      invoiceNumber: string;
+      noPurchase: boolean;
+      billDate: string;
+      balance: number;
+    }>;
+  };
 };
 
 export type DuesSummary = {

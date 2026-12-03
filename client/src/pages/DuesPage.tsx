@@ -986,8 +986,9 @@ export function DuesPage() {
                 index === 0 ||
                 prev.advance !== advance ||
                 prev.status.urgency !== status.urgency;
-              const to =
-                billCount > 1 ? `/dues/person/${phoneKey(due.customerPhone)}` : `/dues/${due.id}`;
+              // A customer opens one ledger of all their dues (by mobile number).
+              const key = advance ? "" : phoneKey(due.customerPhone);
+              const to = key ? `/dues/p-${key}` : `/dues/${due.id}`;
               const reminder = advance ? null : dueReminderLink(due);
               return (
                 <Fragment key={billCount > 1 ? `p-${due.id}` : due.id}>

@@ -139,10 +139,14 @@ model DuePayment {
   /// Part of this payment that cleared "You gave" amounts (kept off the bill's
   /// cash / online / card, which only ever hold money paid against the bill).
   chargePart    Float     @default(0)
+  /// One "You got" on a customer's combined ledger, split over their bills:
+  /// every part has the same groupId (shown and undone as one entry).
+  groupId       String?
   bill          Bill      @relation(fields: [billId], references: [id], onDelete: Cascade)
 
   @@index([billId])
   @@index([paidAt])
+  @@index([groupId])
 }
 
 /// "You gave" on a due: money given to (or an amount added for) the customer
