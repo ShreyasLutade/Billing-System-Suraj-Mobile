@@ -27,6 +27,7 @@ import { BillsPage } from "./pages/BillsPage";
 import { CreateBillPage } from "./pages/CreateBillPage";
 import { DuesPage } from "./pages/DuesPage";
 import { DueDetailPage } from "./pages/DueDetailPage";
+import { DuePersonPage } from "./pages/DuePersonPage";
 import { AddDuePersonPage } from "./pages/AddDuePersonPage";
 import { SupplierDuePage } from "./pages/SupplierDuePage";
 import { MoneyBookPage } from "./pages/MoneyBookPage";
@@ -59,6 +60,7 @@ export default function App() {
                 <Route path="dues" element={<DuesPage />} />
                 <Route path="dues/new" element={<AddDuePersonPage />} />
                 <Route path="dues/suppliers/:id" element={<SupplierDuePage />} />
+                <Route path="dues/person/:phone" element={<DuePersonPage />} />
                 <Route path="dues/:id" element={<DueDetailPage />} />
                 <Route path="stock" element={<StockPage />} />
                 <Route path="stock/add" element={<AddStockPage />} />

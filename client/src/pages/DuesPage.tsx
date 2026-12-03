@@ -53,12 +53,14 @@ import {
   type DueUrgency,
 } from "../lib/dueStatus";
 import { dueReminderLink } from "../lib/dueReminder";
+import { groupDuesByPhone, phoneKey } from "../lib/duePerson";
 import {
   matchesDueSearch,
   type BillSearchScope,
 } from "../lib/billSearch";
 import type {
   ClearedDueItem,
+  DueItem,
   SupplierDueRow,
   DuesSummary,
   FinanceDueItem,
@@ -538,18 +540,35 @@ export function DuesPage() {
     );
   }, [financeCompanyFilter, financeCompanyTotals, filteredFinanceDues]);
 
-  const statusRows = owedDues.map((due) => ({
-    due,
-    status: dueStatus(due.dueDate),
-    advance: false,
-  }));
+  // Same mobile number = one card (one person, many bills). The card takes
+  // the most urgent bill's place and shows their total.
+  const statusRows = groupDuesByPhone(owedDues).map((bills) => {
+    const ranked = bills
+      .map((due) => ({ due, status: dueStatus(due.dueDate) }))
+      .sort(
+        (a, b) =>
+          URGENCY_ORDER.indexOf(a.status.urgency) - URGENCY_ORDER.indexOf(b.status.urgency),
+      );
+    const lead = ranked[0];
+    const due: DueItem =
+      bills.length === 1
+        ? lead.due
+        : {
+            ...lead.due,
+            dueAmount: round2(bills.reduce((sum, b) => sum + b.dueAmount, 0)),
+            paidTotal: round2(bills.reduce((sum, b) => sum + (b.paidTotal ?? 0), 0)),
+            duePrivate: bills.some((b) => b.duePrivate),
+            productLabels: bills.flatMap((b) => b.productLabels ?? []),
+          };
+    return { due, status: lead.status, advance: false, billCount: bills.length };
+  });
   // Overdue first, then today, coming up, no date (server order kept inside),
   // then the people you owe.
   const groupedDues = [
     ...URGENCY_ORDER.flatMap((urgency) =>
       statusRows.filter((row) => row.status.urgency === urgency),
     ),
-    ...advanceDues.map((due) => ({ due, status: dueStatus(null), advance: true })),
+    ...advanceDues.map((due) => ({ due, status: dueStatus(null), advance: true, billCount: 1 })),
   ];
   const groupTotals = Object.fromEntries(
     URGENCY_ORDER.map((urgency) => [urgency, 0]),
@@ -957,7 +976,7 @@ export function DuesPage() {
           />
         ) : (
           <div>
-            {customerReveal.visibleItems.map(({ due, status, advance }, index) => {
+            {customerReveal.visibleItems.map(({ due, status, advance, billCount }, index) => {
               const tone = advance ? URGENCY_TONE.upcoming : URGENCY_TONE[status.urgency];
               const overdue = !advance && status.urgency === "overdue";
               // Khata entries: paid share means nothing when you owe them.
@@ -967,10 +986,11 @@ export function DuesPage() {
                 index === 0 ||
                 prev.advance !== advance ||
                 prev.status.urgency !== status.urgency;
-              const to = `/dues/${due.id}`;
+              const to =
+                billCount > 1 ? `/dues/person/${phoneKey(due.customerPhone)}` : `/dues/${due.id}`;
               const reminder = advance ? null : dueReminderLink(due);
               return (
-                <Fragment key={due.id}>
+                <Fragment key={billCount > 1 ? `p-${due.id}` : due.id}>
                   {startsGroup ? (
                     <div
                       className={clsx(
@@ -1052,7 +1072,11 @@ export function DuesPage() {
                         <p className="truncate text-xs text-ink-400">
                           <span className="tabular-nums">{due.customerPhone}</span>
                           <span className="text-ink-300"> · </span>
-                          {due.noPurchase ? (
+                          {billCount > 1 ? (
+                            <span className="font-semibold text-tide-600">
+                              {billCount} bills
+                            </span>
+                          ) : due.noPurchase ? (
                             <span className="font-semibold text-indigo-600 dark:text-indigo-300">
                               No bill
                             </span>
