@@ -13172,3 +13172,80 @@ html.dark .acc {
     left: 8px;
   }
 }
+
+/* Pending cost: compact cards */
+.acc .acc-pc-list {
+  gap: 8px;
+}
+
+.acc .acc-pc-card {
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+}
+
+.acc .acc-pc-name {
+  font-size: 14.5px;
+}
+
+.acc .acc-pc-info small {
+  font-size: 12px;
+}
+
+.acc .acc-pc-qtybadge {
+  min-width: 52px;
+  padding: 4px 8px;
+  border-radius: 10px;
+}
+
+.acc .acc-pc-qtybadge b {
+  font-size: 16px;
+}
+
+.acc .acc-pc-qtybadge small {
+  font-size: 9.5px;
+}
+
+.acc .acc-pc-fields {
+  gap: 6px;
+}
+
+.acc .acc-pc-field {
+  gap: 2px;
+}
+
+.acc .acc-pc-field > span:first-child {
+  font-size: 11px;
+}
+
+.acc .acc-pc-money input {
+  height: 36px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+
+.acc .acc-pc-foot {
+  padding-top: 8px;
+}
+
+.acc .acc-pc-sum {
+  font-size: 12.5px;
+}
+
+.acc .acc-pc-sum b {
+  font-size: 14px;
+}
+
+.acc .acc-pc-save {
+  min-width: 84px;
+  min-height: 34px;
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.acc .acc-pc-money input.acc-pc-input,
+.babu-main .acc .acc-pc-money input {
+  height: 36px !important;
+  min-height: 36px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
