@@ -48,6 +48,7 @@ import { AccSalesPage } from "./acc/AccSalesPage";
 import { AccDuesPage, AccCustomerPage } from "./acc/AccDuesPage";
 import { AccAnalyticsPage } from "./acc/AccAnalyticsPage";
 import { AccOldDuePage } from "./acc/AccOldDuePage";
+import { AccPendingCostPage } from "./acc/AccPendingCostPage";
 import { AccCategoriesPage, AccGroupsSettingsPage, AccSettingsPage } from "./acc/AccSettingsPage";
 
 export default function App() {
@@ -91,6 +92,7 @@ export default function App() {
                       <Route path="stock/:id/segregate" element={<AccSegregatePage />} />
                       <Route path="covers" element={<AccCoverBoxesPage />} />
                       <Route path="suppliers" element={<AccSuppliersPage />} />
+                      <Route path="pending-cost" element={<AccPendingCostPage />} />
                       <Route path="suppliers/:id" element={<AccSupplierPage />} />
                       <Route path="dues" element={<AccDuesPage />} />
                       <Route path="dues/old" element={<AccOldDuePage />} />

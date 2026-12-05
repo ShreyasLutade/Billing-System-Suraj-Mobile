@@ -765,10 +765,6 @@ export function AccStockInPage() {
         focusInvalid(`[data-stock-cell="${rowIndex}-3"]`, `Enter the quantity in row ${rowIndex + 1}`);
         return;
       }
-      if (!(Number(line.cost) > 0)) {
-        focusInvalid(`[data-stock-cell="${rowIndex}-4"]`, `Enter the cost price in row ${rowIndex + 1}`);
-        return;
-      }
     }
     const existingIds = linesForSave.flatMap(({ line }) => (line.product ? [line.product.id] : []));
     if (new Set(existingIds).size !== existingIds.length) {
@@ -1153,7 +1149,7 @@ function BulkStockSheet({
             <span>Product name *</span>
             <span>Category *</span>
             <span>Qty *</span>
-            <span>Cost / pc ₹ *</span>
+            <span>Cost / pc ₹</span>
             <span>Selling ₹</span>
             <span>Wholesale ₹</span>
             <span />

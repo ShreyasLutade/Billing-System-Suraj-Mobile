@@ -51,6 +51,8 @@ type Draft = {
   /** "Custom date" on: the bill is dated billDate instead of today. */
   billDateOn?: boolean;
   billDate?: string;
+  /** Sold from the shop or the godown (nothing picked by default). */
+  soldFrom?: "SHOP" | "GODOWN" | null;
 };
 
 const DRAFT_KEY = "acc.wholesale.draft";
@@ -200,6 +202,7 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
           // Editing: the bill's own date, shown and changeable.
           billDateOn: true,
           billDate: istDay(sale.saleDate),
+          soldFrom: sale.soldFrom ?? null,
         });
       } catch (error) {
         if (alive) setEditError(errorText(error));
@@ -439,6 +442,7 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
         note: draft.note,
         allowOutOfStock,
         ...(draft.billDateOn && draft.billDate ? { billDate: draft.billDate } : {}),
+        soldFrom: draft.soldFrom ?? null,
       };
       if (editId) {
         await accApi.updateSale(editId, body);
@@ -875,6 +879,28 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
             ) : null}
           </>
         ) : null}
+        <div className="acc-field">
+          <span>Sold from</span>
+          <div className="acc-soldfrom">
+            {(
+              [
+                ["SHOP", "Shop"],
+                ["GODOWN", "Godown"],
+              ] as const
+            ).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                className={clsx(draft.soldFrom === k && "is-on", `is-${k.toLowerCase()}`)}
+                onClick={() => set({ soldFrom: draft.soldFrom === k ? null : k })}
+                aria-pressed={draft.soldFrom === k}
+              >
+                {draft.soldFrom === k ? <Check /> : null}
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="acc-field">
           <span>Note</span>
           <input value={draft.note} onChange={(e) => set({ note: e.target.value })} placeholder="Bundle number or any other note" />
@@ -1436,8 +1462,6 @@ function QuickStockSheet({
     if (form.name.trim().length < 2) return void toast("Enter the product name", { tone: "error" });
     if (!form.categoryId) return void toast("Choose a category", { tone: "error" });
     if (!(qty >= 1)) return void toast("Enter the quantity", { tone: "error" });
-    if (!(cost > 0)) return void toast("Enter the cost price", { tone: "error" });
-    if (!(sell > 0)) return void toast("Enter the selling price", { tone: "error" });
     setBusy(true);
     try {
       const { data } = await accApi.createPurchase({
@@ -1446,8 +1470,8 @@ function QuickStockSheet({
           {
             newProduct: { categoryId: form.categoryId, name: form.name.trim(), brand: form.brand.trim() || "Local", wholesalePrice: wholesale },
             qty,
-            unitCost: cost,
-            sellingPrice: sell,
+            unitCost: cost > 0 ? cost : 0,
+            sellingPrice: sell > 0 ? sell : undefined,
           },
         ],
       });
@@ -1457,7 +1481,7 @@ function QuickStockSheet({
       if (!fresh) throw new Error("Saved to stock, but couldn't add it to the bill. Search it again.");
       toast(`${fresh.name} added to stock · ${qty} pcs`);
       // On a wholesale bill the wholesale rate is used when given, else the selling price.
-      onAdded(fresh, qty, wholesale || sell);
+      onAdded(fresh, qty, wholesale || sell || 0);
     } catch (err) {
       toast(errorText(err), { tone: "error" });
       setBusy(false);
@@ -1502,11 +1526,11 @@ function QuickStockSheet({
             <input type="number" inputMode="numeric" min={1} value={form.qty} onChange={(e) => set({ qty: e.target.value })} />
           </label>
           <label className="acc-field">
-            <span>Cost price / pc ₹ *</span>
+            <span>Cost price / pc ₹</span>
             <input type="number" inputMode="decimal" min={0} value={form.cost} onChange={(e) => set({ cost: e.target.value })} />
           </label>
           <label className="acc-field">
-            <span>Selling price ₹ *</span>
+            <span>Selling price ₹</span>
             <input type="number" inputMode="decimal" min={0} value={form.sell} onChange={(e) => set({ sell: e.target.value })} />
           </label>
           <label className="acc-field">

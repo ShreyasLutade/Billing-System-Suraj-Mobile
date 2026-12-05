@@ -12792,3 +12792,158 @@ html.dark .acc {
 .acc .acc-od-found > span {
   font-size: 12.5px;
 }
+
+/* Wholesale bill: Sold from Shop / Godown (optional) */
+.acc-soldfrom {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.acc .acc-soldfrom button {
+  display: flex;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid var(--a-line);
+  border-radius: 12px;
+  background: var(--a-card);
+  color: var(--a-muted);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.acc .acc-soldfrom button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.acc .acc-soldfrom button.is-shop.is-on {
+  border-color: var(--a-shop, #2563eb);
+  background: color-mix(in srgb, var(--a-shop, #2563eb) 12%, var(--a-card));
+  color: var(--a-shop, #2563eb);
+}
+
+.acc .acc-soldfrom button.is-godown.is-on {
+  border-color: var(--a-godown, #c2410c);
+  background: color-mix(in srgb, var(--a-godown, #c2410c) 12%, var(--a-card));
+  color: var(--a-godown, #c2410c);
+}
+
+/* Pending cost price page */
+.acc .acc-pc-count {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, #d97706 14%, var(--a-card));
+  color: #b45309;
+  font-size: 14px;
+}
+
+.acc-pc-list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--a-line);
+  border-radius: 16px;
+  background: var(--a-card);
+  list-style: none;
+}
+
+.acc-pc-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 11px 14px;
+}
+
+.acc-pc-row + .acc-pc-row {
+  border-top: 1px solid var(--a-line);
+}
+
+.acc-pc-info {
+  display: grid;
+  flex: 1 1 260px;
+  min-width: 0;
+  gap: 2px;
+}
+
+.acc .acc-pc-name {
+  overflow: hidden;
+  color: var(--a-ink);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acc-pc-info small {
+  overflow: hidden;
+  color: var(--a-muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.acc-pc-info small a {
+  color: var(--a-accent);
+}
+
+.acc-pc-entry {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.acc-pc-qty {
+  font-size: 16px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.acc-pc-input {
+  position: relative;
+  display: block;
+  width: 120px;
+}
+
+.acc-pc-input > b {
+  position: absolute;
+  top: 50%;
+  left: 10px;
+  translate: 0 -50%;
+  color: var(--a-muted);
+}
+
+.acc .acc-pc-input input {
+  width: 100%;
+  height: 40px;
+  padding: 0 8px 0 24px;
+  border: 1px solid var(--a-line);
+  border-radius: 11px;
+  background: var(--a-card);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.acc-pc-total {
+  min-width: 70px;
+  color: var(--a-muted);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.acc-pc-empty {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  padding: 20px;
+  color: var(--a-muted);
+}

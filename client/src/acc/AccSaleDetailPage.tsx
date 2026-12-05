@@ -355,6 +355,11 @@ export function AccSaleDetailPage() {
           </span>
         </section>
       ) : null}
+      {sale.soldFrom ? (
+        <p className="acc-hint">
+          Sold from <b>{sale.soldFrom === "GODOWN" ? "Godown" : "Shop"}</b>
+        </p>
+      ) : null}
       {cancelling ? (
         <CancelBillSheet sale={sale} onClose={() => setCancelling(false)} onDeleted={() =>
             // Back to where it was opened from (e.g. the customer's dues), else Bills.

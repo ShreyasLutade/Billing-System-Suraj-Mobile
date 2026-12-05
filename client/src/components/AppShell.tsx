@@ -28,6 +28,7 @@ import {
   Settings,
   Sun,
   Trash2,
+  Tag,
   Truck,
   Users,
   ShoppingBag,
@@ -225,6 +226,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
         { to: "/acc/sales", label: "Bills", icon: ReceiptText },
         { to: "/acc/stock", label: "Stock", icon: Package },
         { to: "/acc/suppliers", label: "Suppliers", icon: Truck },
+        { to: "/acc/pending-cost", label: "Pending cost", icon: Tag, desktopOnly: true },
         { to: "/acc/dues", label: "Dues", icon: Wallet },
         ...(isAdmin ? [{ to: "/acc/analytics", label: "Analytics", icon: BarChart3 }] : []),
       ]

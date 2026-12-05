@@ -24,6 +24,7 @@ export function serializeSale(sale: SaleWithItems) {
     id: sale.id,
     number: sale.number,
     kind: sale.kind,
+    soldFrom: sale.soldFrom,
     saleDate: sale.saleDate,
     customerId: sale.customerId,
     customerName: sale.customer?.name || sale.customerName,
@@ -96,6 +97,8 @@ const saleSchema = z.object({
     .optional(),
   note: z.string().trim().max(500).default(""),
   allowOutOfStock: z.boolean().default(false),
+  /** Sold from the shop or the godown (optional). */
+  soldFrom: z.enum(["SHOP", "GODOWN"]).nullable().optional(),
   /** yyyy-mm-dd: bill dated on an earlier day ("Custom date"); today when empty. */
   billDate: z
     .string()
@@ -211,6 +214,13 @@ accSalesRouter.post("/sales", async (req, res, next) => {
           short.push({ name: p.name, inStock: fresh?.stockQty ?? 0, qty });
         }
       }
+      // "Sold from godown": those pieces leave the godown count.
+      if (input.soldFrom === "GODOWN") {
+        for (const [productId, qty] of need) {
+          const p = await tx.accProduct.findUnique({ where: { id: productId }, select: { godownQty: true } });
+          if (p && p.godownQty > 0) await tx.accProduct.update({ where: { id: productId }, data: { godownQty: Math.max(0, p.godownQty - qty) } });
+        }
+      }
       // Sold pieces come from the shop first; trim the godown only if needed.
       await clampGodown(tx);
       if (short.length) {
@@ -229,6 +239,7 @@ accSalesRouter.post("/sales", async (req, res, next) => {
       const created = await tx.accSale.create({
         data: {
           number,
+          soldFrom: input.soldFrom ?? null,
           ...(billDate ? { saleDate: billDate } : {}),
           kind: input.kind,
           customerId,
@@ -688,6 +699,7 @@ accSalesRouter.put("/sales/:id", async (req, res, next) => {
           dueAmount: due,
           dueDate: due > 0 && input.dueDate ? new Date(`${input.dueDate}T18:00:00+05:30`) : null,
           note: input.note,
+          ...(input.soldFrom !== undefined ? { soldFrom: input.soldFrom } : {}),
           // Bill date changed on the edit page: noon (IST) of that day; same day keeps its time.
           ...(input.billDate && input.billDate <= istDateString() && input.billDate !== istDateString(sale.saleDate)
             ? { saleDate: new Date(`${input.billDate}T12:00:00+05:30`) }

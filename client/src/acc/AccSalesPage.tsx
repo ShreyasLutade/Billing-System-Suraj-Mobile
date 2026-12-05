@@ -195,6 +195,7 @@ export function AccSalesPage() {
                               {sale.number} · {new Date(sale.saleDate).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" })} ·{" "}
                               {sale.items.reduce((a, i) => a + i.qty, 0)} pcs
                               {sale.transportCharge ? ` · transport ${inr(sale.transportCharge)}` : ""}
+                              {sale.soldFrom ? ` · from ${sale.soldFrom === "GODOWN" ? "Godown" : "Shop"}` : ""}
                               {sale.voidedAt ? " · CANCELLED" : ""}
                             </small>
                           </span>

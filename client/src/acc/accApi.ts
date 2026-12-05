@@ -66,10 +66,28 @@ export type AccSaleItem = {
 export type AccBoxItem = { id: string; productId: string; model: string; lot?: number };
 export type AccBox = { id: string; code: string; grid: string; row: number; col: number; items: AccBoxItem[] };
 
+/** A stock line bought without a cost price. */
+export type AccPendingCost = {
+  id: string;
+  qty: number;
+  productId: string;
+  name: string;
+  brand: string;
+  categoryName: string;
+  stockQty: number;
+  sellingPrice: number;
+  wholesalePrice: number;
+  purchaseId: string;
+  purchaseDate: string;
+  billNo: string;
+  supplier: { id: string; name: string } | null;
+};
+
 export type AccSale = {
   id: string;
   number: string;
   kind: AccSaleKind;
+  soldFrom?: "SHOP" | "GODOWN" | null;
   saleDate: string;
   customerId: string | null;
   customerName: string;
@@ -346,6 +364,7 @@ export type SaleInput = {
   allowOutOfStock?: boolean;
   /** yyyy-mm-dd: bill dated on an earlier day. */
   billDate?: string;
+  soldFrom?: "SHOP" | "GODOWN" | null;
 };
 
 function qs(params: Record<string, string | number | boolean | undefined | null>) {
@@ -495,6 +514,8 @@ export const accApi = {
   }) => post<{ id: string; productIds?: string[] }>("/acc/purchases", body),
 
   analytics: (q: PeriodQuery) => apiRequest<{ data: AccAnalytics }>(`/acc/analytics${qs(q)}`),
+  pendingCosts: () => apiRequest<{ data: AccPendingCost[] }>("/acc/pending-costs"),
+  setPendingCost: (itemId: string, unitCost: number) => put<{ ok: boolean }>(`/acc/purchase-items/${itemId}/cost`, { unitCost }),
 
   pdf: {
     stock: (q: { filter?: string; categoryId?: string; cost?: boolean }) =>

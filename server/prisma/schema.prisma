@@ -635,6 +635,8 @@ model AccSale {
   number      String   @unique
   /// RETAIL | WHOLESALE
   kind        String
+  /// Where the goods came from: SHOP | GODOWN (null = not said)
+  soldFrom    String?
   saleDate    DateTime @default(now())
   customerId  String?
   /// Optional for retail

@@ -427,7 +427,8 @@ const purchaseSchema = z.object({
             })
             .optional(),
           qty: z.coerce.number().int().min(1).max(1_000_000),
-          unitCost: z.coerce.number().gt(0, "Enter the cost price").max(10_000_000),
+          /** 0 = cost not known yet (listed on "Pending cost price"). */
+          unitCost: z.coerce.number().min(0).max(10_000_000).default(0),
           /** Selling price: required for a new product, optional new MRP otherwise. */
           sellingPrice: z.coerce.number().min(0).max(10_000_000).optional(),
           wholesalePrice: z.coerce.number().min(0).max(10_000_000).optional(),
@@ -623,6 +624,66 @@ accSuppliersRouter.delete("/suppliers/:id", requireAdmin, async (req, res, next)
     });
     console.log(`[acc] Supplier ${supplier.name} deleted by ${by}: ${JSON.stringify(result)}`);
     res.json({ data: result });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/* ---------------- pending cost price ---------------- */
+
+/** Stock bought without a cost price (0), newest first. */
+accSuppliersRouter.get("/pending-costs", async (_req, res, next) => {
+  try {
+    const items = await prisma.accPurchaseItem.findMany({
+      where: { unitCost: 0 },
+      include: {
+        product: { select: { id: true, name: true, brand: true, stockQty: true, sellingPrice: true, wholesalePrice: true, category: { select: { name: true } } } },
+        purchase: { select: { id: true, purchaseDate: true, billNo: true, supplier: { select: { id: true, name: true } } } },
+      },
+      orderBy: { purchase: { purchaseDate: "desc" } },
+    });
+    res.json({
+      data: items.map((i) => ({
+        id: i.id,
+        qty: i.qty,
+        productId: i.product.id,
+        name: i.product.name,
+        brand: i.product.brand,
+        categoryName: i.product.category.name,
+        stockQty: i.product.stockQty,
+        sellingPrice: i.product.sellingPrice,
+        wholesalePrice: i.product.wholesalePrice,
+        purchaseId: i.purchase.id,
+        purchaseDate: i.purchase.purchaseDate,
+        billNo: i.purchase.billNo,
+        supplier: i.purchase.supplier,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** Fill in the cost of one pending line: purchase total, supplier's To pay and product cost follow. */
+accSuppliersRouter.put("/purchase-items/:id/cost", async (req, res, next) => {
+  try {
+    const parsed = z.object({ unitCost: z.coerce.number().gt(0, "Enter the cost price").max(10_000_000) }).safeParse(req.body);
+    if (!parsed.success) return badRequest(res, parsed.error);
+    const cost = round2(parsed.data.unitCost);
+    await prisma.$transaction(async (tx) => {
+      const item = await tx.accPurchaseItem.findUniqueOrThrow({ where: { id: req.params.id }, include: { product: true } });
+      await tx.accPurchaseItem.update({ where: { id: item.id }, data: { unitCost: cost } });
+      const all = await tx.accPurchaseItem.findMany({ where: { purchaseId: item.purchaseId } });
+      await tx.accPurchase.update({ where: { id: item.purchaseId }, data: { total: round2(all.reduce((a, i) => a + i.qty * i.unitCost, 0)) } });
+      await tx.accStockMove.updateMany({ where: { refId: item.purchaseId, productId: item.productId, unitCost: 0 }, data: { unitCost: cost } });
+      // Product cost: set it if unknown, else blend with what's in stock.
+      const p = item.product;
+      const known = p.purchasePrice > 0;
+      const onHand = Math.max(p.stockQty - item.qty, 0);
+      const blended = known && onHand > 0 ? round2((onHand * p.purchasePrice + item.qty * cost) / (onHand + item.qty)) : cost;
+      await tx.accProduct.update({ where: { id: p.id }, data: { purchasePrice: blended } });
+    });
+    res.json({ data: { ok: true } });
   } catch (error) {
     next(error);
   }
