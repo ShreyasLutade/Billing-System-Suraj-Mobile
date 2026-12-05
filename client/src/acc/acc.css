@@ -12962,3 +12962,49 @@ html.dark .acc {
   20%, 60% { transform: translateX(-5px); }
   40%, 80% { transform: translateX(5px); }
 }
+
+/* Wholesale: Sold from at the top */
+.acc .acc-soldfrom-card {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+}
+
+.acc .acc-soldfrom-card > span {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--a-muted);
+}
+
+/* Each item: shop / godown pieces, the chosen one highlighted */
+.acc-line-where {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.acc .acc-line-where em {
+  padding: 0 6px;
+  border-radius: 6px;
+  background: var(--a-field);
+  color: var(--a-muted);
+  font-size: 11px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.acc .acc-line-where em.is-shop.is-on {
+  background: color-mix(in srgb, var(--a-shop, #2563eb) 14%, var(--a-card));
+  color: var(--a-shop, #2563eb);
+}
+
+.acc .acc-line-where em.is-godown.is-on {
+  background: color-mix(in srgb, var(--a-godown, #c2410c) 14%, var(--a-card));
+  color: var(--a-godown, #c2410c);
+}
+
+.acc .acc-line-where em.is-short {
+  background: color-mix(in srgb, var(--a-red) 12%, var(--a-card));
+  color: var(--a-red);
+}

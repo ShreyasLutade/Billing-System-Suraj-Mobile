@@ -589,6 +589,29 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
         </div>
 
 
+      <div className="acc-card acc-soldfrom-card">
+        <span>Sold from *</span>
+        <div className="acc-soldfrom" onClick={(e) => e.currentTarget.classList.remove("is-missing")}>
+          {(
+            [
+              ["SHOP", "Shop"],
+              ["GODOWN", "Godown"],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              className={clsx(draft.soldFrom === k && "is-on", `is-${k.toLowerCase()}`)}
+              onClick={() => set({ soldFrom: draft.soldFrom === k ? null : k })}
+              aria-pressed={draft.soldFrom === k}
+            >
+              {draft.soldFrom === k ? <Check /> : null}
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Customer */}
       <CustomerChooser
         inputRef={customerInput}
@@ -706,6 +729,18 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
                             ? `We have only ${line.stockQty} pcs in stock`
                             : `${line.stockQty} pcs in stock`}
                       </small>
+                      {line.productId ? (() => {
+                        const p = products.find((x) => x.id === line.productId);
+                        if (!p) return null;
+                        const godownPcs = Math.max(p.godownQty || 0, 0);
+                        const shopPcs = Math.max(p.stockQty - godownPcs, 0);
+                        return (
+                          <span className="acc-line-where">
+                            <em className={clsx("is-shop", draft.soldFrom === "SHOP" && "is-on", draft.soldFrom === "SHOP" && line.qty > shopPcs && "is-short")}>Shop {shopPcs}</em>
+                            <em className={clsx("is-godown", draft.soldFrom === "GODOWN" && "is-on", draft.soldFrom === "GODOWN" && line.qty > godownPcs && "is-short")}>Godown {godownPcs}</em>
+                          </span>
+                        );
+                      })() : null}
                     </span>
                     <div className="acc-wholesale-quantity-row">
                       <span className="acc-wholesale-mobile-label">Qty</span>
@@ -889,28 +924,6 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
             ) : null}
           </>
         ) : null}
-        <div className="acc-field">
-          <span>Sold from *</span>
-          <div className="acc-soldfrom" onClick={(e) => e.currentTarget.classList.remove("is-missing")}>
-            {(
-              [
-                ["SHOP", "Shop"],
-                ["GODOWN", "Godown"],
-              ] as const
-            ).map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                className={clsx(draft.soldFrom === k && "is-on", `is-${k.toLowerCase()}`)}
-                onClick={() => set({ soldFrom: draft.soldFrom === k ? null : k })}
-                aria-pressed={draft.soldFrom === k}
-              >
-                {draft.soldFrom === k ? <Check /> : null}
-                {label}
-              </button>
-            ))}
-          </div>
-        </div>
         <label className="acc-field">
           <span>Note</span>
           <input value={draft.note} onChange={(e) => set({ note: e.target.value })} placeholder="Bundle number or any other note" />
