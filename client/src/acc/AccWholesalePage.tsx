@@ -411,6 +411,16 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
       toast("Choose Cash, Online, or Full credit", { tone: "error" });
       return;
     }
+    if (!draft.soldFrom) {
+      toast("Choose where it was sold from: Shop or Godown", { tone: "error" });
+      const box = document.querySelector<HTMLElement>(".acc-soldfrom");
+      box?.scrollIntoView({ behavior: "smooth", block: "center" });
+      box?.classList.remove("is-missing");
+      void box?.offsetWidth; // restart the shake
+      box?.classList.add("is-missing");
+      box?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+      return;
+    }
     if (cashPaid + onlinePaid > total) {
       toast("Payment is more than the bill total", { tone: "error" });
       return;
@@ -880,8 +890,8 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
           </>
         ) : null}
         <div className="acc-field">
-          <span>Sold from</span>
-          <div className="acc-soldfrom">
+          <span>Sold from *</span>
+          <div className="acc-soldfrom" onClick={(e) => e.currentTarget.classList.remove("is-missing")}>
             {(
               [
                 ["SHOP", "Shop"],
