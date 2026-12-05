@@ -667,7 +667,13 @@ accSuppliersRouter.get("/pending-costs", async (_req, res, next) => {
 /** Fill in the cost of one pending line: purchase total, supplier's To pay and product cost follow. */
 accSuppliersRouter.put("/purchase-items/:id/cost", async (req, res, next) => {
   try {
-    const parsed = z.object({ unitCost: z.coerce.number().gt(0, "Enter the cost price").max(10_000_000) }).safeParse(req.body);
+    const parsed = z
+      .object({
+        unitCost: z.coerce.number().gt(0, "Enter the cost price").max(10_000_000),
+        sellingPrice: z.coerce.number().min(0).max(10_000_000).optional(),
+        wholesalePrice: z.coerce.number().min(0).max(10_000_000).optional(),
+      })
+      .safeParse(req.body);
     if (!parsed.success) return badRequest(res, parsed.error);
     const cost = round2(parsed.data.unitCost);
     await prisma.$transaction(async (tx) => {
@@ -681,7 +687,14 @@ accSuppliersRouter.put("/purchase-items/:id/cost", async (req, res, next) => {
       const known = p.purchasePrice > 0;
       const onHand = Math.max(p.stockQty - item.qty, 0);
       const blended = known && onHand > 0 ? round2((onHand * p.purchasePrice + item.qty * cost) / (onHand + item.qty)) : cost;
-      await tx.accProduct.update({ where: { id: p.id }, data: { purchasePrice: blended } });
+      await tx.accProduct.update({
+        where: { id: p.id },
+        data: {
+          purchasePrice: blended,
+          ...(parsed.data.sellingPrice ? { sellingPrice: round2(parsed.data.sellingPrice) } : {}),
+          ...(parsed.data.wholesalePrice ? { wholesalePrice: round2(parsed.data.wholesalePrice) } : {}),
+        },
+      });
     });
     res.json({ data: { ok: true } });
   } catch (error) {

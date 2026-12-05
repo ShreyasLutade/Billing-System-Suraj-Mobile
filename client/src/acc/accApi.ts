@@ -515,7 +515,8 @@ export const accApi = {
 
   analytics: (q: PeriodQuery) => apiRequest<{ data: AccAnalytics }>(`/acc/analytics${qs(q)}`),
   pendingCosts: () => apiRequest<{ data: AccPendingCost[] }>("/acc/pending-costs"),
-  setPendingCost: (itemId: string, unitCost: number) => put<{ ok: boolean }>(`/acc/purchase-items/${itemId}/cost`, { unitCost }),
+  setPendingCost: (itemId: string, body: { unitCost: number; sellingPrice?: number; wholesalePrice?: number }) =>
+    put<{ ok: boolean }>(`/acc/purchase-items/${itemId}/cost`, body),
 
   pdf: {
     stock: (q: { filter?: string; categoryId?: string; cost?: boolean }) =>

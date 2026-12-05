@@ -1,32 +1,49 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Loader2, PackageSearch } from "lucide-react";
+import { Check, Loader2, PackageSearch, Search } from "lucide-react";
+import clsx from "clsx";
 import { accApi, type AccPendingCost } from "./accApi";
 import { Empty, errorText, inr, shortDate, toast } from "./shared";
 import { textMatch } from "../lib/textMatch";
 
-/** Stock bought without a cost price: fill in the cost per piece, line by line. */
+type Prices = { cost: string; sell: string; wholesale: string };
+
+/** Stock bought without a cost price: fill in cost, selling and wholesale price, line by line. */
 export function AccPendingCostPage() {
   const [rows, setRows] = useState<AccPendingCost[] | null>(null);
-  const [costs, setCosts] = useState<Record<string, string>>({});
+  const [prices, setPrices] = useState<Record<string, Prices>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [q, setQ] = useState("");
 
-  const load = () =>
+  useEffect(() => {
     accApi
       .pendingCosts()
-      .then(({ data }) => setRows(data))
+      .then(({ data }) => {
+        setRows(data);
+        // Selling / wholesale start with what the product already has.
+        setPrices(
+          Object.fromEntries(
+            data.map((r) => [r.id, { cost: "", sell: r.sellingPrice ? String(r.sellingPrice) : "", wholesale: r.wholesalePrice ? String(r.wholesalePrice) : "" }]),
+          ),
+        );
+      })
       .catch((err) => toast(errorText(err), { tone: "error" }));
-  useEffect(() => {
-    void load();
   }, []);
 
+  const setField = (id: string, patch: Partial<Prices>) =>
+    setPrices((all) => ({ ...all, [id]: { ...(all[id] ?? { cost: "", sell: "", wholesale: "" }), ...patch } }));
+
   async function save(row: AccPendingCost) {
-    const cost = Number(costs[row.id]);
-    if (!(cost > 0)) return void toast("Enter the cost per piece", { tone: "error" });
+    const p = prices[row.id] ?? { cost: "", sell: "", wholesale: "" };
+    const cost = Number(p.cost);
+    if (!(cost > 0)) return void toast("Enter the cost price", { tone: "error" });
     setBusyId(row.id);
     try {
-      await accApi.setPendingCost(row.id, cost);
+      await accApi.setPendingCost(row.id, {
+        unitCost: cost,
+        sellingPrice: Number(p.sell) > 0 ? Number(p.sell) : undefined,
+        wholesalePrice: Number(p.wholesale) > 0 ? Number(p.wholesale) : undefined,
+      });
       toast(`${row.name}: ${row.qty} × ${inr(cost)} = ${inr(row.qty * cost)}`);
       setRows((list) => (list ?? []).filter((r) => r.id !== row.id));
     } catch (err) {
@@ -37,17 +54,21 @@ export function AccPendingCostPage() {
   }
 
   const shown = (rows ?? []).filter((r) => textMatch(`${r.name} ${r.brand} ${r.categoryName} ${r.supplier?.name ?? ""} ${r.billNo}`, q));
+  const totalPcs = (rows ?? []).reduce((a, r) => a + r.qty, 0);
 
   return (
     <div className="acc-page acc-pending-cost">
       <div className="acc-title-row">
         <h1>Pending cost price</h1>
-        {rows ? <b className="acc-pc-count">{rows.length}</b> : null}
+        {rows?.length ? <b className="acc-pc-count">{rows.length}</b> : null}
       </div>
-      <p className="acc-hint">Stock added without a cost price. Enter the cost per piece and tap ✓.</p>
+      <p className="acc-hint">
+        Stock added without a cost price{rows?.length ? ` · ${rows.length} lines · ${totalPcs} pcs` : ""}. Enter the prices and tap Save.
+      </p>
       {rows && rows.length > 4 ? (
-        <label className="acc-search">
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product, supplier…" />
+        <label className="acc-search acc-pc-search">
+          <Search aria-hidden />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search product, supplier, bill…" />
         </label>
       ) : null}
 
@@ -60,45 +81,76 @@ export function AccPendingCostPage() {
       ) : (
         <ul className="acc-pc-list">
           {shown.map((r) => {
-            const cost = Number(costs[r.id]) || 0;
+            const p = prices[r.id] ?? { cost: "", sell: "", wholesale: "" };
+            const cost = Number(p.cost) || 0;
+            const sell = Number(p.sell) || 0;
+            const margin = cost > 0 && sell > 0 ? sell - cost : null;
             return (
-              <li key={r.id} className="acc-pc-row">
-                <div className="acc-pc-info">
-                  <Link to={`/acc/stock/${r.productId}`} className="acc-pc-name">
-                    {r.name}
-                  </Link>
-                  <small>
-                    {[r.brand, r.categoryName].filter(Boolean).join(" · ")} · {r.stockQty} in stock
-                  </small>
-                  <small>
-                    {shortDate(r.purchaseDate)} · {r.supplier ? <Link to={`/acc/suppliers/${r.supplier.id}`}>{r.supplier.name}</Link> : "Old stock"}
-                    {r.billNo ? ` · Bill ${r.billNo}` : ""}
-                    {r.sellingPrice ? ` · Sells ${inr(r.sellingPrice)}` : ""}
-                  </small>
+              <li key={r.id} className="acc-pc-card">
+                <div className="acc-pc-head">
+                  <div className="acc-pc-info">
+                    <Link to={`/acc/stock/${r.productId}`} className="acc-pc-name">
+                      {r.name}
+                    </Link>
+                    <small>
+                      {[r.brand, r.categoryName].filter(Boolean).join(" · ")} · {r.stockQty} in stock
+                    </small>
+                    <small>
+                      {shortDate(r.purchaseDate)} · {r.supplier ? <Link to={`/acc/suppliers/${r.supplier.id}`}>{r.supplier.name}</Link> : "Old stock"}
+                      {r.billNo ? ` · Bill ${r.billNo}` : ""}
+                    </small>
+                  </div>
+                  <span className="acc-pc-qtybadge">
+                    <b>{r.qty}</b>
+                    <small>pcs bought</small>
+                  </span>
                 </div>
-                <div className="acc-pc-entry">
-                  <span className="acc-pc-qty">{r.qty} ×</span>
-                  <label className="acc-pc-input">
-                    <b>₹</b>
-                    <input
-                      type="number"
-                      inputMode="decimal"
-                      min={0}
-                      placeholder="Cost / pc"
-                      value={costs[r.id] ?? ""}
-                      onChange={(e) => setCosts((c) => ({ ...c, [r.id]: e.target.value }))}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          void save(r);
-                        }
-                      }}
-                      aria-label={`Cost per piece for ${r.name}`}
-                    />
-                  </label>
-                  <span className="acc-pc-total">{cost > 0 ? `= ${inr(r.qty * cost)}` : ""}</span>
-                  <button type="button" className="acc-btn is-primary is-small" disabled={busyId === r.id || !(cost > 0)} onClick={() => void save(r)} aria-label="Save cost">
-                    {busyId === r.id ? <Loader2 className="acc-spin" /> : <Check />}
+
+                <div className="acc-pc-fields">
+                  {(
+                    [
+                      ["cost", "Cost price *", "pc-cost"],
+                      ["sell", "Selling price", "pc-sell"],
+                      ["wholesale", "Wholesale price", "pc-wh"],
+                    ] as const
+                  ).map(([key, label, tone]) => (
+                    <label key={key} className={clsx("acc-pc-field", tone)}>
+                      <span>{label}</span>
+                      <span className="acc-pc-money">
+                        <b>₹</b>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          placeholder="0"
+                          value={p[key]}
+                          onChange={(e) => setField(r.id, { [key]: e.target.value })}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" && key === "wholesale") {
+                              e.preventDefault();
+                              void save(r);
+                            }
+                          }}
+                          aria-label={`${label} for ${r.name}`}
+                        />
+                      </span>
+                    </label>
+                  ))}
+                </div>
+
+                <div className="acc-pc-foot">
+                  <span className="acc-pc-sum">
+                    {cost > 0 ? (
+                      <>
+                        {r.qty} × {inr(cost)} = <b>{inr(r.qty * cost)}</b>
+                        {margin !== null ? <em className={clsx(margin < 0 && "is-loss")}>{margin < 0 ? "Loss" : "Margin"} {inr(Math.abs(margin))}/pc</em> : null}
+                      </>
+                    ) : (
+                      "Enter the cost price to save"
+                    )}
+                  </span>
+                  <button type="button" className="acc-btn is-primary acc-pc-save" disabled={busyId === r.id || !(cost > 0)} onClick={() => void save(r)}>
+                    {busyId === r.id ? <Loader2 className="acc-spin" /> : <Check />} Save
                   </button>
                 </div>
               </li>
