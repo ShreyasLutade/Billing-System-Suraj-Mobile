@@ -534,6 +534,18 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                 </button>
                 {isAcc ? (
                   <Link
+                    to="/acc/pending-cost"
+                    onClick={() => {
+                      onMainNavClick();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="babu-utility-button"
+                  >
+                    <Tag /> Pending cost
+                  </Link>
+                ) : null}
+                {isAcc ? (
+                  <Link
                     to="/acc/settings"
                     onClick={() => {
                       onMainNavClick();
