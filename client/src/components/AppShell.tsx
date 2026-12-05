@@ -342,7 +342,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                 <button
                   type="button"
                   role="menuitem"
-                  className="babu-user-menu-item"
+                  className="babu-user-menu-item tone-theme"
                   onClick={() => {
                     toggleTheme();
                     setUserMenuOpen(false);
@@ -355,7 +355,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                   <Link
                     to="/acc/settings"
                     role="menuitem"
-                    className="babu-user-menu-item"
+                    className="babu-user-menu-item tone-violet"
                     onClick={() => {
                       onMainNavClick();
                       setUserMenuOpen(false);
@@ -368,7 +368,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                   <Link
                     to={isAcc ? "/acc/staff" : "/staff"}
                     role="menuitem"
-                    className="babu-user-menu-item"
+                    className="babu-user-menu-item tone-green"
                     onClick={() => {
                       onMainNavClick();
                       setUserMenuOpen(false);
@@ -381,7 +381,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                   <Link
                     to="/users"
                     role="menuitem"
-                    className="babu-user-menu-item"
+                    className="babu-user-menu-item tone-sky"
                     onClick={() => {
                       onMainNavClick();
                       setUserMenuOpen(false);
@@ -394,7 +394,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                   <Link
                     to="/backup"
                     role="menuitem"
-                    className="babu-user-menu-item"
+                    className="babu-user-menu-item tone-teal"
                     onClick={() => {
                       onMainNavClick();
                       setUserMenuOpen(false);
@@ -419,7 +419,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                 <button
                   type="button"
                   role="menuitem"
-                  className="babu-user-menu-item is-danger"
+                  className="babu-user-menu-item is-danger tone-logout"
                   onClick={() => {
                     setUserMenuOpen(false);
                     setShowLogoutConfirm(true);
@@ -528,7 +528,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                     <ArrowLeftRight /> Switch shop
                   </button>
                 )}
-                <button type="button" className="babu-utility-button" onClick={toggleTheme}>
+                <button type="button" className="babu-utility-button tone-theme" onClick={toggleTheme}>
                   {theme === "dark" ? <Sun /> : <Moon />}
                   {theme === "dark" ? "Light mode" : "Dark mode"}
                 </button>
@@ -539,7 +539,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                       onMainNavClick();
                       setMobileMenuOpen(false);
                     }}
-                    className="babu-utility-button"
+                    className="babu-utility-button tone-amber"
                   >
                     <Tag /> Pending cost
                   </Link>
@@ -551,7 +551,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                       onMainNavClick();
                       setMobileMenuOpen(false);
                     }}
-                    className="babu-utility-button"
+                    className="babu-utility-button tone-violet"
                   >
                     <Settings /> Settings
                   </Link>
@@ -563,7 +563,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                       onMainNavClick();
                       setMobileMenuOpen(false);
                     }}
-                    className="babu-utility-button"
+                    className="babu-utility-button tone-green"
                   >
                     <CalendarCheck /> Staff attendance
                   </Link>
@@ -575,7 +575,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                       onMainNavClick();
                       setMobileMenuOpen(false);
                     }}
-                    className="babu-utility-button"
+                    className="babu-utility-button tone-sky"
                   >
                     <Users /> Manage users
                   </Link>
@@ -587,7 +587,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                       onMainNavClick();
                       setMobileMenuOpen(false);
                     }}
-                    className="babu-utility-button"
+                    className="babu-utility-button tone-teal"
                   >
                     <Package /> Restore data
                   </Link>
@@ -606,7 +606,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                 ) : null}
                 <button
                   type="button"
-                  className="babu-utility-button"
+                  className="babu-utility-button tone-logout"
                   onClick={() => {
                     setMobileMenuOpen(false);
                     setShowLogoutConfirm(true);

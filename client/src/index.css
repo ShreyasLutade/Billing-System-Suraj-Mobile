@@ -4283,3 +4283,68 @@ html.dark .due-paid-fill::after {
     corner-shape: round;
   }
 }
+
+/* Menu buttons: one colour each so they are easy to tell apart */
+.babu-utility-button.tone-theme,
+.babu-user-menu-item.tone-theme {
+  --tone: #64748b;
+  border-color: color-mix(in srgb, var(--tone) 30%, var(--app-line)) !important;
+  background: color-mix(in srgb, var(--tone) 8%, var(--app-card)) !important;
+  color: color-mix(in srgb, var(--tone) 75%, var(--app-ink)) !important;
+}
+.babu-utility-button.tone-amber,
+.babu-user-menu-item.tone-amber {
+  --tone: #d97706;
+  border-color: color-mix(in srgb, var(--tone) 30%, var(--app-line)) !important;
+  background: color-mix(in srgb, var(--tone) 8%, var(--app-card)) !important;
+  color: color-mix(in srgb, var(--tone) 75%, var(--app-ink)) !important;
+}
+.babu-utility-button.tone-violet,
+.babu-user-menu-item.tone-violet {
+  --tone: #7c3aed;
+  border-color: color-mix(in srgb, var(--tone) 30%, var(--app-line)) !important;
+  background: color-mix(in srgb, var(--tone) 8%, var(--app-card)) !important;
+  color: color-mix(in srgb, var(--tone) 75%, var(--app-ink)) !important;
+}
+.babu-utility-button.tone-green,
+.babu-user-menu-item.tone-green {
+  --tone: #16a34a;
+  border-color: color-mix(in srgb, var(--tone) 30%, var(--app-line)) !important;
+  background: color-mix(in srgb, var(--tone) 8%, var(--app-card)) !important;
+  color: color-mix(in srgb, var(--tone) 75%, var(--app-ink)) !important;
+}
+.babu-utility-button.tone-sky,
+.babu-user-menu-item.tone-sky {
+  --tone: #0284c7;
+  border-color: color-mix(in srgb, var(--tone) 30%, var(--app-line)) !important;
+  background: color-mix(in srgb, var(--tone) 8%, var(--app-card)) !important;
+  color: color-mix(in srgb, var(--tone) 75%, var(--app-ink)) !important;
+}
+.babu-utility-button.tone-teal,
+.babu-user-menu-item.tone-teal {
+  --tone: #0d9488;
+  border-color: color-mix(in srgb, var(--tone) 30%, var(--app-line)) !important;
+  background: color-mix(in srgb, var(--tone) 8%, var(--app-card)) !important;
+  color: color-mix(in srgb, var(--tone) 75%, var(--app-ink)) !important;
+}
+.babu-utility-button.tone-logout,
+.babu-user-menu-item.tone-logout {
+  --tone: #475569;
+  border-color: color-mix(in srgb, var(--tone) 30%, var(--app-line)) !important;
+  background: color-mix(in srgb, var(--tone) 8%, var(--app-card)) !important;
+  color: color-mix(in srgb, var(--tone) 75%, var(--app-ink)) !important;
+}
+.babu-utility-button[class*="tone-"] svg,
+.babu-user-menu-item[class*="tone-"] svg {
+  color: var(--tone);
+}
+
+.babu-utility-button[class*="tone-"]:hover,
+.babu-user-menu-item[class*="tone-"]:hover {
+  background: color-mix(in srgb, var(--tone) 15%, var(--app-card)) !important;
+}
+.babu-utility-button.is-red,
+.babu-user-menu-item.is-red {
+  border-color: color-mix(in srgb, #e11d48 30%, var(--app-line)) !important;
+  background: color-mix(in srgb, #e11d48 7%, var(--app-card)) !important;
+}
