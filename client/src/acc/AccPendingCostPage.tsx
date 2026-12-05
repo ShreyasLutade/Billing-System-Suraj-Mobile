@@ -83,8 +83,6 @@ export function AccPendingCostPage() {
           {shown.map((r) => {
             const p = prices[r.id] ?? { cost: "", sell: "", wholesale: "" };
             const cost = Number(p.cost) || 0;
-            const sell = Number(p.sell) || 0;
-            const margin = cost > 0 && sell > 0 ? sell - cost : null;
             return (
               <li key={r.id} className="acc-pc-card">
                 <div className="acc-pc-head">
@@ -143,7 +141,6 @@ export function AccPendingCostPage() {
                     {cost > 0 ? (
                       <>
                         {r.qty} × {inr(cost)} = <b>{inr(r.qty * cost)}</b>
-                        {margin !== null ? <em className={clsx(margin < 0 && "is-loss")}>{margin < 0 ? "Loss" : "Margin"} {inr(Math.abs(margin))}/pc</em> : null}
                       </>
                     ) : (
                       "Enter the cost price to save"
