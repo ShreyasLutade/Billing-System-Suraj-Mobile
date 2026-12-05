@@ -13249,3 +13249,69 @@ html.dark .acc {
   padding-top: 0 !important;
   padding-bottom: 0 !important;
 }
+
+/* Pending cost: extra compact */
+.acc .acc-pc-card {
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.acc .acc-pc-head {
+  align-items: center;
+  gap: 8px;
+}
+
+.acc .acc-pc-info {
+  gap: 0;
+}
+
+.acc .acc-pc-name {
+  font-size: 14px;
+}
+
+.acc .acc-pc-info small {
+  font-size: 11.5px;
+}
+
+.acc .acc-pc-qtybadge {
+  display: inline-flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--a-muted);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.acc .acc-pc-qtybadge b {
+  font-size: 14px;
+}
+
+.acc .acc-pc-field > span:first-child {
+  font-size: 10.5px;
+}
+
+.babu-main .acc .acc-pc-money input,
+.acc .acc-pc-money input {
+  height: 32px !important;
+  min-height: 32px !important;
+  border-radius: 9px !important;
+  font-size: 13.5px !important;
+}
+
+.acc .acc-pc-money > b {
+  font-size: 12.5px;
+}
+
+.acc .acc-pc-foot {
+  padding-top: 6px;
+}
+
+.acc .acc-pc-save {
+  min-height: 30px;
+  min-width: 76px;
+  padding: 2px 10px;
+}

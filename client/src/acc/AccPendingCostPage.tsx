@@ -91,16 +91,13 @@ export function AccPendingCostPage() {
                       {r.name}
                     </Link>
                     <small>
-                      {[r.brand, r.categoryName].filter(Boolean).join(" · ")} · {r.stockQty} in stock
-                    </small>
-                    <small>
-                      {shortDate(r.purchaseDate)} · {r.supplier ? <Link to={`/acc/suppliers/${r.supplier.id}`}>{r.supplier.name}</Link> : "Old stock"}
+                      {[r.brand, r.categoryName].filter(Boolean).join(" · ")} · {shortDate(r.purchaseDate)} ·{" "}
+                      {r.supplier ? <Link to={`/acc/suppliers/${r.supplier.id}`}>{r.supplier.name}</Link> : "Old stock"}
                       {r.billNo ? ` · Bill ${r.billNo}` : ""}
                     </small>
                   </div>
                   <span className="acc-pc-qtybadge">
-                    <b>{r.qty}</b>
-                    <small>pcs bought</small>
+                    <b>{r.qty}</b> pcs
                   </span>
                 </div>
 
