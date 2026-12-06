@@ -65,39 +65,44 @@ function compactTokenMatch(haystack: string, queryCompact: string): boolean {
   return i >= queryCompact.length;
 }
 
+/**
+ * One typed word against the haystack. The word must start where a word in
+ * the haystack starts (spaces ignored), so "s24" finds "Galaxy S24" / "S 24"
+ * but never "oneplus 2" (the "s" of "plus" is mid-word, "2" is not "24").
+ * Longer words (4+ chars, starting with a letter) may also sit mid-word, so
+ * "note" still finds "redminote 13".
+ */
+function wordMatch(haystack: string, word: string): boolean {
+  const qCompact = compactSearchText(word);
+  if (!qCompact) return true;
+  const hTokens = tokens(haystack);
+  if (!hTokens.length) return false;
+
+  // Joined suffixes from each word start: [a, 2, plus] → "a2plus", "2plus", "plus"
+  let suffix = "";
+  for (let j = hTokens.length - 1; j >= 0; j -= 1) {
+    suffix = hTokens[j] + suffix;
+    if (suffix.startsWith(qCompact)) return true;
+  }
+  if (compactTokenMatch(haystack, qCompact)) return true;
+  return qCompact.length >= 4 && /^[a-z]/.test(qCompact) && hTokens.join("").includes(qCompact);
+}
+
 /** True if query matches haystack (spaces optional). Empty query matches everything. */
 export function matchesElasticSearch(
   haystack: string | null | undefined,
   query: string,
 ): boolean {
-  const qNorm = normalizeSearchText(query);
-  if (!qNorm) return true;
+  if (!normalizeSearchText(query)) return true;
+  const hay = haystack || "";
+  if (!normalizeSearchText(hay)) return false;
 
-  const hNorm = normalizeSearchText(haystack || "");
-  if (!hNorm) return false;
+  // Whole query with spaces ignored: "iphone 15" / "iphone15" → "iPhone 15"
+  if (wordMatch(hay, query)) return true;
 
-  if (hNorm.includes(qNorm)) return true;
-
-  const qCompact = qNorm.replace(/\s+/g, "");
-  const hCompact = hNorm.replace(/\s+/g, "");
-  if (hCompact.includes(qCompact)) return true;
-
-  // "redmia13" vs "Redmi A 13" / "Redmi Note A13" via ordered tokens
-  if (compactTokenMatch(haystack || "", qCompact)) return true;
-
-  // Spaced query: every token must appear (prefix-friendly)
-  const qTokens = qNorm.split(" ").filter(Boolean);
-  if (qTokens.length > 1) {
-    const hTokens = tokens(haystack || "");
-    return qTokens.every(
-      (qt) =>
-        hNorm.includes(qt) ||
-        hCompact.includes(qt) ||
-        hTokens.some((ht) => ht.startsWith(qt) || qt.startsWith(ht)),
-    );
-  }
-
-  return false;
+  // Several typed words: each must match on its own ("redmi 128")
+  const words = query.trim().split(/\s+/).filter((w) => normalizeSearchText(w));
+  return words.length > 1 && words.every((w) => wordMatch(hay, w));
 }
 
 /** Match query against any of several fields joined as one haystack. */
