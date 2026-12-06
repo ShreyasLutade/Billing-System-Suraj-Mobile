@@ -56,6 +56,7 @@ export function serializeSale(sale: SaleWithItems) {
       name: item.name,
       categoryName: item.categoryName,
       model: item.model,
+      soldFrom: item.soldFrom ?? sale.soldFrom ?? null,
       qty: item.qty,
       rate: item.rate,
       amount: item.amount,
@@ -75,6 +76,8 @@ const saleSchema = z.object({
         name: z.string().trim().max(120).optional(),
         /** Phone model from the product's breakdown (optional). */
         model: z.string().trim().max(60).optional(),
+        /** This line came from the shop or the godown; defaults to the bill's soldFrom. */
+        soldFrom: z.enum(["SHOP", "GODOWN"]).nullable().optional(),
         qty: z.coerce.number().int().min(1, "Quantity must be at least 1").max(100000),
         rate: z.coerce.number().min(0).max(10_000_000),
       }),
@@ -137,6 +140,7 @@ async function buildLines(input: SaleInput, keepCost?: Map<string, number>) {
       productId: product?.id ?? null,
       name: model ? `${base} · ${model}` : base,
       model,
+      soldFrom: product ? item.soldFrom ?? input.soldFrom ?? null : null,
       categoryName: product?.category.name ?? "",
       qty: item.qty,
       rate: round2(item.rate),
@@ -148,6 +152,23 @@ async function buildLines(input: SaleInput, keepCost?: Map<string, number>) {
 }
 
 type BillLine = Awaited<ReturnType<typeof buildLines>>["lines"][number];
+
+/** Pieces per product taken from the godown (lines marked GODOWN). */
+function godownNeed(lines: Array<{ productId: string | null; qty: number; soldFrom: string | null }>, billFrom?: string | null) {
+  const m = new Map<string, number>();
+  for (const l of lines) {
+    if (l.productId && (l.soldFrom ?? billFrom) === "GODOWN") m.set(l.productId, (m.get(l.productId) || 0) + l.qty);
+  }
+  return m;
+}
+
+/** Move pieces out of (+) or back into (-) the godown count, never below zero. */
+async function shiftGodown(tx: Prisma.TransactionClient, productId: string, take: number) {
+  if (!take) return;
+  const p = await tx.accProduct.findUnique({ where: { id: productId }, select: { godownQty: true } });
+  if (!p) return;
+  await tx.accProduct.update({ where: { id: productId }, data: { godownQty: Math.max(0, p.godownQty - take) } });
+}
 
 function billTotals(input: SaleInput, lines: BillLine[]) {
   const subtotal = round2(lines.reduce((s, l) => s + l.amount, 0));
@@ -214,13 +235,8 @@ accSalesRouter.post("/sales", async (req, res, next) => {
           short.push({ name: p.name, inStock: fresh?.stockQty ?? 0, qty });
         }
       }
-      // "Sold from godown": those pieces leave the godown count.
-      if (input.soldFrom === "GODOWN") {
-        for (const [productId, qty] of need) {
-          const p = await tx.accProduct.findUnique({ where: { id: productId }, select: { godownQty: true } });
-          if (p && p.godownQty > 0) await tx.accProduct.update({ where: { id: productId }, data: { godownQty: Math.max(0, p.godownQty - qty) } });
-        }
-      }
+      // Lines sold from the godown: those pieces leave the godown count.
+      for (const [productId, qty] of godownNeed(lines)) await shiftGodown(tx, productId, qty);
       // Sold pieces come from the shop first; trim the godown only if needed.
       await clampGodown(tx);
       if (short.length) {
@@ -557,6 +573,8 @@ accSalesRouter.post("/sales/:id/void", async (req, res, next) => {
         const exists = await tx.accProduct.findUnique({ where: { id: item.productId }, select: { id: true } });
         if (!exists) continue;
         await tx.accProduct.update({ where: { id: item.productId }, data: { stockQty: { increment: item.qty } } });
+        // Pieces taken from the godown go back to the godown.
+        if ((item.soldFrom ?? sale.soldFrom) === "GODOWN") await shiftGodown(tx, item.productId, -item.qty);
         if (item.model) {
           await giveModelQty(tx, item.productId, item.model, item.qty);
         }
@@ -662,6 +680,12 @@ accSalesRouter.put("/sales/:id", async (req, res, next) => {
           },
         });
       }
+      // Godown follows what changed on the godown lines.
+      const oldGodown = godownNeed(sale.items, sale.soldFrom);
+      const newGodown = godownNeed(lines);
+      for (const productId of new Set([...oldGodown.keys(), ...newGodown.keys()])) {
+        await shiftGodown(tx, productId, (newGodown.get(productId) || 0) - (oldGodown.get(productId) || 0));
+      }
       await clampGodown(tx);
       if (short.length) {
         throw new SaleError(
@@ -754,6 +778,7 @@ accSalesRouter.post("/sales/:id/delete", async (req, res, next) => {
         if (!exists) continue;
         if (giveBack) {
           await tx.accProduct.update({ where: { id: item.productId }, data: { stockQty: { increment: item.qty } } });
+          if ((item.soldFrom ?? sale.soldFrom) === "GODOWN") await shiftGodown(tx, item.productId, -item.qty);
           if (item.model) {
             await giveModelQty(tx, item.productId, item.model, item.qty);
           }

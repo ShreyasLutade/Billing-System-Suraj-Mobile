@@ -686,6 +686,8 @@ model AccSaleItem {
   rate       Float
   amount     Float
   unitCost   Float    @default(0)
+  /// Where this line's pieces were taken from: SHOP | GODOWN (null = bill's soldFrom)
+  soldFrom   String?
   sale       AccSale  @relation(fields: [saleId], references: [id], onDelete: Cascade)
   product    AccProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
 

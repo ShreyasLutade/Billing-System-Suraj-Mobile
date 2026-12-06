@@ -238,7 +238,12 @@ export function AccSaleDetailPage() {
             <li key={item.id}>
               <CategoryIcon icon={iconFor(item.categoryName)} variant="3d" size="sm" />
               <span className="acc-bv-item-text">
-                <strong>{item.name}</strong>
+                <strong>
+                  {item.name}
+                  {item.soldFrom && item.soldFrom !== sale.soldFrom ? (
+                    <em className={`acc-bv-from is-${item.soldFrom.toLowerCase()}`}>{item.soldFrom === "GODOWN" ? "Godown" : "Shop"}</em>
+                  ) : null}
+                </strong>
                 <small>
                   <b>{item.qty}</b> {item.qty === 1 ? "pc" : "pcs"} × {inr(item.rate, true)}
                   {item.categoryName ? ` · ${item.categoryName}` : ""}

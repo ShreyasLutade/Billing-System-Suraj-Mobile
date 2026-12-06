@@ -57,6 +57,8 @@ export type AccSaleItem = {
   categoryName: string;
   /** Phone model picked at sale time, if any (already part of the name). */
   model: string;
+  /** Where this line's pieces came from (SHOP | GODOWN). */
+  soldFrom?: "SHOP" | "GODOWN" | null;
   qty: number;
   rate: number;
   amount: number;
@@ -350,7 +352,7 @@ export type ProductInput = {
 export type SaleInput = {
   kind: AccSaleKind;
   clientRef: string;
-  items: Array<{ productId?: string; name?: string; model?: string; qty: number; rate: number }>;
+  items: Array<{ productId?: string; name?: string; model?: string; soldFrom?: "SHOP" | "GODOWN" | null; qty: number; rate: number }>;
   discount?: number;
   transportCharge?: number;
   cashAmount?: number;

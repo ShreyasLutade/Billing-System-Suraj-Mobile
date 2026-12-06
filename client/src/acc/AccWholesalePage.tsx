@@ -32,6 +32,8 @@ type Line = {
   stockQty: number | null;
   /** Phone model already on an edited bill (part of the name). */
   model?: string;
+  /** This line only: Shop or Godown. Empty = the bill's "Sold from". */
+  soldFrom?: "SHOP" | "GODOWN" | null;
 };
 
 type PayMode = "CREDIT" | "PAY";
@@ -186,6 +188,8 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
             productId: item.productId,
             name: item.name,
             model: item.model || undefined,
+            // Only keep a line's own choice when it differs from the bill's.
+            soldFrom: item.soldFrom && item.soldFrom !== sale.soldFrom ? item.soldFrom : undefined,
             qty: item.qty,
             rate: item.rate,
             // Pieces on this bill are already out of stock: they count as available here.
@@ -442,7 +446,9 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
         kind: "WHOLESALE" as const,
         customer: draft.customerInput,
         items: draft.lines.map((l) =>
-          l.productId ? { productId: l.productId, model: l.model, qty: l.qty, rate: l.rate } : { name: l.name, qty: l.qty, rate: l.rate },
+          l.productId
+            ? { productId: l.productId, model: l.model, soldFrom: l.soldFrom ?? draft.soldFrom ?? null, qty: l.qty, rate: l.rate }
+            : { name: l.name, qty: l.qty, rate: l.rate },
         ),
         discount,
         transportCharge,
@@ -602,7 +608,14 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
               key={k}
               type="button"
               className={clsx(draft.soldFrom === k && "is-on", `is-${k.toLowerCase()}`)}
-              onClick={() => set({ soldFrom: draft.soldFrom === k ? null : k })}
+              onClick={() => {
+                const next = draft.soldFrom === k ? null : k;
+                const own = draft.lines.some((l) => l.soldFrom && l.soldFrom !== next);
+                // Lines set on their own: ask before switching them too.
+                if (next && own && window.confirm(`Take all items from the ${label.toLowerCase()}?`)) {
+                  set({ soldFrom: next, lines: draft.lines.map((l) => ({ ...l, soldFrom: undefined })) });
+                } else set({ soldFrom: next });
+              }}
               aria-pressed={draft.soldFrom === k}
             >
               {draft.soldFrom === k ? <Check /> : null}
@@ -734,10 +747,18 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
                         if (!p) return null;
                         const godownPcs = Math.max(p.godownQty || 0, 0);
                         const shopPcs = Math.max(p.stockQty - godownPcs, 0);
+                        const from = line.soldFrom ?? draft.soldFrom ?? null;
+                        // Tap Shop / Godown to take just this item from there.
+                        const pick = (k: "SHOP" | "GODOWN") =>
+                          updateLine(line.key, { soldFrom: k === draft.soldFrom ? undefined : k });
                         return (
-                          <span className="acc-line-where">
-                            <em className={clsx("is-shop", draft.soldFrom === "SHOP" && "is-on", draft.soldFrom === "SHOP" && line.qty > shopPcs && "is-short")}>Shop {shopPcs}</em>
-                            <em className={clsx("is-godown", draft.soldFrom === "GODOWN" && "is-on", draft.soldFrom === "GODOWN" && line.qty > godownPcs && "is-short")}>Godown {godownPcs}</em>
+                          <span className="acc-line-where" role="group" aria-label="Take this item from">
+                            <button type="button" className={clsx("is-shop", from === "SHOP" && "is-on", from === "SHOP" && line.qty > shopPcs && "is-short")} onClick={() => pick("SHOP")} aria-pressed={from === "SHOP"}>
+                              Shop {shopPcs}
+                            </button>
+                            <button type="button" className={clsx("is-godown", from === "GODOWN" && "is-on", from === "GODOWN" && line.qty > godownPcs && "is-short")} onClick={() => pick("GODOWN")} aria-pressed={from === "GODOWN"}>
+                              Godown {godownPcs}
+                            </button>
                           </span>
                         );
                       })() : null}

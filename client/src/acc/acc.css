@@ -12983,7 +12983,10 @@ html.dark .acc {
   margin-top: 2px;
 }
 
-.acc .acc-line-where em {
+.acc .acc-line-where button {
+  border: 0;
+  cursor: pointer;
+  min-height: 22px;
   padding: 0 6px;
   border-radius: 6px;
   background: var(--a-field);
@@ -12994,17 +12997,17 @@ html.dark .acc {
   line-height: 18px;
 }
 
-.acc .acc-line-where em.is-shop.is-on {
+.acc .acc-line-where button.is-shop.is-on {
   background: color-mix(in srgb, var(--a-shop, #2563eb) 14%, var(--a-card));
   color: var(--a-shop, #2563eb);
 }
 
-.acc .acc-line-where em.is-godown.is-on {
+.acc .acc-line-where button.is-godown.is-on {
   background: color-mix(in srgb, var(--a-godown, #c2410c) 14%, var(--a-card));
   color: var(--a-godown, #c2410c);
 }
 
-.acc .acc-line-where em.is-short {
+.acc .acc-line-where button.is-short {
   background: color-mix(in srgb, var(--a-red) 12%, var(--a-card));
   color: var(--a-red);
 }
@@ -13314,4 +13317,22 @@ html.dark .acc {
   min-height: 30px;
   min-width: 76px;
   padding: 2px 10px;
+}
+
+/* Bill view: an item taken from a different place than the bill */
+.acc .acc-bv-from {
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 700;
+  line-height: 17px;
+  vertical-align: 1px;
+  background: color-mix(in srgb, var(--a-shop, #2563eb) 14%, var(--a-card));
+  color: var(--a-shop, #2563eb);
+}
+.acc .acc-bv-from.is-godown {
+  background: color-mix(in srgb, var(--a-godown, #c2410c) 14%, var(--a-card));
+  color: var(--a-godown, #c2410c);
 }
