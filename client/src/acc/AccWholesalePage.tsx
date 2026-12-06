@@ -754,10 +754,14 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
                         return (
                           <span className="acc-line-where" role="group" aria-label="Take this item from">
                             <button type="button" className={clsx("is-shop", from === "SHOP" && "is-on", from === "SHOP" && line.qty > shopPcs && "is-short")} onClick={() => pick("SHOP")} aria-pressed={from === "SHOP"}>
-                              Shop {shopPcs}
+                              {from === "SHOP" ? <Check /> : null}
+                              <span>Shop</span>
+                              <b>{shopPcs}</b>
                             </button>
                             <button type="button" className={clsx("is-godown", from === "GODOWN" && "is-on", from === "GODOWN" && line.qty > godownPcs && "is-short")} onClick={() => pick("GODOWN")} aria-pressed={from === "GODOWN"}>
-                              Godown {godownPcs}
+                              {from === "GODOWN" ? <Check /> : null}
+                              <span>Godown</span>
+                              <b>{godownPcs}</b>
                             </button>
                           </span>
                         );

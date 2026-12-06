@@ -2642,6 +2642,11 @@ html.dark .acc {
     padding-right: 42px;
   }
 
+  /* Shop / Godown buttons run under the delete button, full card width */
+  .acc .acc-wholesale-product-inline .acc-line-where {
+    width: calc(100% + 42px);
+  }
+
   .acc-wholesale-product-inline strong {
     font-size: 14px;
   }
@@ -12977,39 +12982,84 @@ html.dark .acc {
 }
 
 /* Each item: shop / godown pieces, the chosen one highlighted */
-.acc-line-where {
-  display: flex;
-  gap: 6px;
-  margin-top: 2px;
+.acc .acc-line-where {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.acc .acc-line-where > small {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--a-muted);
+  white-space: nowrap;
 }
 
 .acc .acc-line-where button {
-  border: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px !important;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1.5px solid var(--a-line, #d9dee7);
+  border-radius: 10px;
+  background: var(--a-card);
+  color: var(--a-text, #1f2937);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
   cursor: pointer;
-  min-height: 22px;
-  padding: 0 6px;
+  transition: background 0.12s, border-color 0.12s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.acc .acc-line-where button b {
+  min-width: 22px;
+  padding: 1px 6px;
   border-radius: 6px;
   background: var(--a-field);
   color: var(--a-muted);
-  font-size: 11px;
-  font-style: normal;
+  font-size: 12px;
   font-weight: 700;
-  line-height: 18px;
+  text-align: center;
+}
+
+.acc .acc-line-where button svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 3;
+}
+
+.acc .acc-line-where button:active {
+  transform: scale(0.97);
 }
 
 .acc .acc-line-where button.is-shop.is-on {
-  background: color-mix(in srgb, var(--a-shop, #2563eb) 14%, var(--a-card));
-  color: var(--a-shop, #2563eb);
+  border-color: var(--a-shop, #2563eb);
+  background: var(--a-shop, #2563eb);
+  color: #fff;
 }
 
 .acc .acc-line-where button.is-godown.is-on {
-  background: color-mix(in srgb, var(--a-godown, #c2410c) 14%, var(--a-card));
-  color: var(--a-godown, #c2410c);
+  border-color: var(--a-godown, #c2410c);
+  background: var(--a-godown, #c2410c);
+  color: #fff;
 }
 
-.acc .acc-line-where button.is-short {
-  background: color-mix(in srgb, var(--a-red) 12%, var(--a-card));
-  color: var(--a-red);
+.acc .acc-line-where button.is-on b {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+/* Not enough pieces at the chosen place */
+.acc .acc-line-where button.is-on.is-short {
+  border-color: var(--a-red);
+  background: var(--a-red);
 }
 
 /* Pending cost: one card per line with cost / selling / wholesale */
