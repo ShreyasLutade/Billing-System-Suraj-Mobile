@@ -13836,3 +13836,14 @@ html.dark .acc {
 }
 .acc .acc-cust-list { grid-template-columns: minmax(0, 1fr); }
 .acc .acc-cust-list > li { min-width: 0; }
+
+/* Phone: LOAN / PAID always pinned just above the bottom menu */
+.acc .acc-loan-bar.is-docked {
+  position: fixed;
+  right: 12px;
+  left: 12px;
+  z-index: 30;
+  margin: 0;
+  background: color-mix(in srgb, var(--a-card) 96%, transparent);
+}
+.acc-page:has(.acc-loan-bar.is-docked) { padding-bottom: 90px; }

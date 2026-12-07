@@ -9,6 +9,22 @@ import { Empty, Sheet, errorText, inr, shortDate, toast, todayInput } from "./sh
 
 /* ---------------- small pieces ---------------- */
 
+/** Height of the phone bottom menu (0 on desktop), so a bar can sit just above it. */
+function useBottomNavHeight() {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const nav = document.querySelector<HTMLElement>(".babu-mobile-nav");
+    if (!nav) return;
+    const read = () => setHeight(getComputedStyle(nav).display === "none" ? 0 : nav.getBoundingClientRect().height);
+    read();
+    const observer = new ResizeObserver(read);
+    observer.observe(nav);
+    window.addEventListener("resize", read);
+    return () => (observer.disconnect(), window.removeEventListener("resize", read));
+  }, []);
+  return height;
+}
+
 function initials(name: string) {
   return name
     .trim()
@@ -293,6 +309,7 @@ export function AccLoanDetailPage() {
   const [data, setData] = useState<LenderDetail | null>(null);
   const [error, setError] = useState("");
   const [sheet, setSheet] = useState<"took" | "paid" | null>(null);
+  const navHeight = useBottomNavHeight();
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState<LoanEntry | "person" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -446,7 +463,7 @@ export function AccLoanDetailPage() {
         </ol>
       </div>
 
-      <div className="acc-loan-bar">
+      <div className={clsx("acc-loan-bar", navHeight > 0 && "is-docked")} style={{ bottom: navHeight > 0 ? navHeight + 8 : undefined }}>
         <button type="button" className="is-took" onClick={() => setSheet("took")}>
           <Landmark /> LOAN ₹
         </button>
