@@ -442,13 +442,13 @@ export function AccLoanDetailPage() {
               </li>
             );
           })}
-          {!data.entries.length ? <li className="acc-loan-none">No entries yet. Tap “Took” to add money taken.</li> : null}
+          {!data.entries.length ? <li className="acc-loan-none">No entries yet. Tap “Loan” to add money taken.</li> : null}
         </ol>
       </div>
 
       <div className="acc-loan-bar">
         <button type="button" className="is-took" onClick={() => setSheet("took")}>
-          <Landmark /> TOOK ₹
+          <Landmark /> LOAN ₹
         </button>
         <button type="button" className="is-paid" onClick={() => setSheet("paid")} disabled={settled}>
           <HandCoins /> PAID ₹
@@ -492,7 +492,7 @@ export function AccLoanDetailPage() {
   );
 }
 
-/** "Took" (money taken, with interest %) or "Paid" (towards the loan or the interest). */
+/** "Loan" (money taken, with interest %) or "Paid" (towards the loan or the interest). */
 function EntrySheet({
   mode,
   summary,
