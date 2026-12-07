@@ -261,7 +261,7 @@ export type AccSupplierDetail = {
     /** Opening balance entry ("Previous pending amount"), no items. */
     previousDue?: boolean;
     pieces: number;
-    items: Array<{ productId: string; categoryName: string; name: string; qty: number; unitCost: number; amount: number }>;
+    items: Array<{ id: string; productId: string; categoryName: string; name: string; qty: number; unitCost: number; amount: number }>;
   }>;
   payments: Array<{ id: string; amount: number; method: string; paidAt: string; reference: string; note: string }>;
   /** Purchases (Dr) and payments (Cr) by date, with the running balance. */
@@ -533,6 +533,8 @@ export const accApi = {
   supplier: (id: string) => apiRequest<{ data: AccSupplierDetail }>(`/acc/suppliers/${id}`),
   createSupplier: (body: AccSupplierInput & { openingBalance?: number }) => post<{ id: string }>("/acc/suppliers", body),
   updateSupplier: (id: string, body: AccSupplierInput) => put<{ id: string }>(`/acc/suppliers/${id}`, body),
+  updatePurchase: (id: string, body: { billNo: string; date: string; items: Array<{ id: string; qty: number; unitCost: number }> }) =>
+    put<AccSupplierDetail | null>(`/acc/purchases/${id}`, body),
   setSupplierOpening: (id: string, amount: number) => put<AccSupplierDetail>(`/acc/suppliers/${id}/opening-balance`, { amount }),
   paySupplier: (id: string, body: { amount: number; method: string; reference?: string; paidAt?: string; note?: string }) =>
     post(`/acc/suppliers/${id}/payments`, body),

@@ -319,6 +319,7 @@ async function supplierAccount(id: string) {
       previousDue: !p.items.length,
       pieces: p.items.reduce((a, i) => a + i.qty, 0),
       items: p.items.map((i) => ({
+        id: i.id,
         productId: i.productId,
         categoryName: i.product.category.name,
         name: i.product.name,
@@ -613,6 +614,118 @@ accSuppliersRouter.post("/purchases", async (req, res, next) => {
     res.status(201).json({ data: purchase });
   } catch (error) {
     if (!clashResponse(res, error)) next(error);
+  }
+});
+
+/**
+ * Fix a saved purchase: bill no, date, and each line's pieces / cost price
+ * (or remove a line). Stock, godown, average cost and the total follow.
+ */
+accSuppliersRouter.put("/purchases/:id", requireAdmin, async (req, res, next) => {
+  try {
+    const parsed = z
+      .object({
+        billNo: z.string().trim().max(40).default(""),
+        /** yyyy-mm-dd (IST). */
+        date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        items: z
+          .array(
+            z.object({
+              id: z.string().min(1),
+              qty: z.coerce.number().int().min(0).max(1_000_000),
+              unitCost: z.coerce.number().min(0).max(10_000_000),
+            }),
+          )
+          .min(1),
+      })
+      .safeParse(req.body);
+    if (!parsed.success) return badRequest(res, parsed.error);
+    const input = parsed.data;
+    const purchase = await prisma.accPurchase.findUnique({ where: { id: req.params.id }, include: { items: true } });
+    if (!purchase) {
+      res.status(404).json({ error: "Purchase not found" });
+      return;
+    }
+    if (!purchase.items.length) {
+      res.status(400).json({ error: "Change the opening balance from the supplier page" });
+      return;
+    }
+    const wanted = new Map(input.items.map((i) => [i.id, i]));
+    if (purchase.items.some((i) => !wanted.has(i.id))) {
+      res.status(400).json({ error: "Send every line of the purchase" });
+      return;
+    }
+    if (!input.items.some((i) => i.qty > 0)) {
+      res.status(400).json({ error: "Keep at least one item (delete the purchase instead)" });
+      return;
+    }
+    const by = req.user?.name || null;
+    await prisma.$transaction(async (tx) => {
+      const moves = await tx.accStockMove.findMany({ where: { refId: purchase.id }, orderBy: { createdAt: "asc" } });
+      const toGodown = moves.some((m) => m.note === "To godown");
+      // Per product: old vs new pieces and value (a product can be on two lines).
+      const perProduct = new Map<string, { oldQty: number; newQty: number; oldValue: number; newValue: number; cost: number }>();
+      for (const line of purchase.items) {
+        const next = wanted.get(line.id)!;
+        const row = perProduct.get(line.productId) || { oldQty: 0, newQty: 0, oldValue: 0, newValue: 0, cost: next.unitCost };
+        row.oldQty += line.qty;
+        row.newQty += next.qty;
+        row.oldValue += line.qty * line.unitCost;
+        row.newValue += next.qty * next.unitCost;
+        if (next.qty > 0) row.cost = next.unitCost;
+        perProduct.set(line.productId, row);
+        if (next.qty === 0) await tx.accPurchaseItem.delete({ where: { id: line.id } });
+        else if (next.qty !== line.qty || next.unitCost !== line.unitCost)
+          await tx.accPurchaseItem.update({ where: { id: line.id }, data: { qty: next.qty, unitCost: next.unitCost } });
+      }
+      for (const [productId, row] of perProduct) {
+        const delta = row.newQty - row.oldQty;
+        const valueDelta = row.newValue - row.oldValue;
+        if (!delta && Math.abs(valueDelta) < 0.005) continue;
+        const product = await tx.accProduct.findUniqueOrThrow({ where: { id: productId } });
+        if (delta < 0 && product.stockQty + delta < 0) {
+          throw Object.assign(new Error(`Only ${product.stockQty} of ${product.name} left in stock, can't take off ${-delta}`), { status: 422 });
+        }
+        const newStock = product.stockQty + delta;
+        const onHand = Math.max(product.stockQty, 0);
+        const cost =
+          newStock > 0 ? Math.max(0, round2((onHand * product.purchasePrice + valueDelta) / newStock)) : row.cost;
+        await tx.accProduct.update({
+          where: { id: productId },
+          data: {
+            stockQty: { increment: delta },
+            ...(toGodown && delta ? { godownQty: Math.min(Math.max(product.godownQty + delta, 0), Math.max(newStock, 0)) } : {}),
+            purchasePrice: cost,
+          },
+        });
+        const own = moves.filter((m) => m.productId === productId);
+        if (own.length) {
+          await tx.accStockMove.update({ where: { id: own[0].id }, data: { qty: row.newQty, unitCost: row.cost } });
+          if (own.length > 1) await tx.accStockMove.deleteMany({ where: { id: { in: own.slice(1).map((m) => m.id) } } });
+        }
+      }
+      const kept = input.items.filter((i) => i.qty > 0);
+      await tx.accPurchase.update({
+        where: { id: purchase.id },
+        data: {
+          billNo: input.billNo,
+          total: round2(kept.reduce((a, i) => a + i.qty * i.unitCost, 0)),
+          ...(input.date && input.date !== istDateString(purchase.purchaseDate)
+            ? { purchaseDate: new Date(`${input.date}T12:00:00.000+05:30`) }
+            : {}),
+          note: purchase.note,
+          createdByName: purchase.createdByName || by,
+        },
+      });
+    });
+    res.json({ data: purchase.supplierId ? await supplierAccount(purchase.supplierId) : null });
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    if (status === 422) {
+      res.status(422).json({ error: (error as Error).message });
+      return;
+    }
+    next(error);
   }
 });
 

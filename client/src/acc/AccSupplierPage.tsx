@@ -29,6 +29,7 @@ export function AccSupplierPage() {
   const [paying, setPaying] = useState(false);
   const [editing, setEditing] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [editPurchase, setEditPurchase] = useState<string | null>(null);
   const [openPurchase, setOpenPurchase] = useState<string | null>(null);
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
@@ -225,6 +226,13 @@ export function AccSupplierPage() {
                           <SegregateLink product={{ id: i.productId, categoryName: i.categoryName }} className="acc-seg-link" />
                         </li>
                       ))}
+                      {isAdmin && !p.previousDue ? (
+                        <li className="acc-pe-edit-row">
+                          <button type="button" className="acc-btn" onClick={() => setEditPurchase(p.id)}>
+                            <PencilLine /> Edit this purchase
+                          </button>
+                        </li>
+                      ) : null}
                     </ul>
                   ) : null}
                 </li>
@@ -260,6 +268,17 @@ export function AccSupplierPage() {
       ) : (
         <Empty title="No payments yet" />
       )}
+
+      <EditPurchaseSheet
+        purchase={data.purchases.find((p) => p.id === editPurchase) || null}
+        onClose={() => setEditPurchase(null)}
+        onSaved={(d) => {
+          if (d) setData(d);
+          else void load();
+          setEditPurchase(null);
+          void refreshCatalog();
+        }}
+      />
 
       <OpeningSheet
         open={opening}
@@ -328,6 +347,110 @@ export function AccSupplierPage() {
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   return ((parts[0]?.[0] || "") + (parts[1]?.[0] || parts[0]?.[1] || "")).toUpperCase() || "S";
+}
+
+type PurchaseRow = AccSupplierDetail["purchases"][number];
+
+function istDay(iso: string) {
+  return new Date(new Date(iso).getTime() + 330 * 60_000).toISOString().slice(0, 10);
+}
+
+/** Fix a saved purchase: bill no, date, pieces and cost price per line. */
+function EditPurchaseSheet({
+  purchase,
+  onClose,
+  onSaved,
+}: {
+  purchase: PurchaseRow | null;
+  onClose: () => void;
+  onSaved: (data: AccSupplierDetail | null) => void;
+}) {
+  const [billNo, setBillNo] = useState("");
+  const [date, setDate] = useState("");
+  const [lines, setLines] = useState<Array<{ id: string; name: string; qty: string; cost: string; removed: boolean }>>([]);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!purchase) return;
+    setBillNo(purchase.billNo);
+    setDate(istDay(purchase.purchaseDate));
+    setLines(purchase.items.map((i) => ({ id: i.id, name: i.name, qty: String(i.qty), cost: String(i.unitCost), removed: false })));
+  }, [purchase]);
+  const total = lines.reduce((a, l) => (l.removed ? a : a + (Number(l.qty) || 0) * (Number(l.cost) || 0)), 0);
+  const kept = lines.filter((l) => !l.removed && Number(l.qty) > 0).length;
+  const set = (id: string, patch: Partial<(typeof lines)[number]>) => setLines((all) => all.map((l) => (l.id === id ? { ...l, ...patch } : l)));
+  async function save() {
+    if (!purchase || busy) return;
+    if (!kept) return toast("Keep at least one item", { tone: "error" });
+    setBusy(true);
+    try {
+      const { data } = await accApi.updatePurchase(purchase.id, {
+        billNo: billNo.trim(),
+        date,
+        items: lines.map((l) => ({ id: l.id, qty: l.removed ? 0 : Math.max(0, Math.round(Number(l.qty) || 0)), unitCost: Math.max(0, Number(l.cost) || 0) })),
+      });
+      toast("Purchase updated", { tone: "success" });
+      onSaved(data);
+    } catch (err) {
+      toast(errorText(err), { tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Sheet
+      open={Boolean(purchase)}
+      onClose={() => !busy && onClose()}
+      title="Edit purchase"
+      subtitle={purchase ? `${shortDate(purchase.purchaseDate)} · ${plural(purchase.items.length, "product")}` : ""}
+      footer={
+        <button type="button" className="acc-btn is-primary is-big is-block" onClick={() => void save()} disabled={busy}>
+          {busy ? <Loader2 className="acc-spin" /> : <Check />} Save · {inr(total)}
+        </button>
+      }
+    >
+      <div className="acc-pe-top">
+        <label className="acc-pe-field">
+          <span>Bill no.</span>
+          <input value={billNo} onChange={(e) => setBillNo(e.target.value)} placeholder="Optional" maxLength={40} />
+        </label>
+        <label className="acc-pe-field">
+          <span>Date</span>
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        </label>
+      </div>
+      <ul className="acc-pe-lines">
+        {lines.map((l) => (
+          <li key={l.id} className={clsx(l.removed && "is-removed")}>
+            <div className="acc-pe-name">
+              <strong>{l.name}</strong>
+              <button type="button" onClick={() => set(l.id, { removed: !l.removed })}>
+                {l.removed ? "Undo" : <Trash2 aria-label="Remove line" />}
+              </button>
+            </div>
+            {l.removed ? (
+              <small className="acc-pe-gone">Will be removed · stock goes down by {l.qty} pcs</small>
+            ) : (
+              <div className="acc-pe-nums">
+                <label>
+                  <span>Pieces</span>
+                  <input value={l.qty} onChange={(e) => set(l.id, { qty: e.target.value })} inputMode="numeric" type="number" min={1} />
+                </label>
+                <label>
+                  <span>Cost / pc</span>
+                  <span className="acc-pe-money">
+                    <b>₹</b>
+                    <input value={l.cost} onChange={(e) => set(l.id, { cost: e.target.value })} inputMode="decimal" type="number" min={0} />
+                  </span>
+                </label>
+                <em>{inr((Number(l.qty) || 0) * (Number(l.cost) || 0))}</em>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="acc-sp-hint">Stock and average cost update when you save. Pieces already sold can't be taken off.</p>
+    </Sheet>
+  );
 }
 
 /** Money already owed to the supplier before the app (0 removes it). */
