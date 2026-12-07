@@ -235,6 +235,46 @@ accAnalyticsRouter.get("/analytics", async (req, res, next) => {
   }
 });
 
+/** Every wholesale customer with what they bought, how often and when they last bought. */
+accAnalyticsRouter.get("/analytics/customers", async (_req, res, next) => {
+  try {
+    const [customers, sales, balances] = await Promise.all([
+      prisma.accCustomer.findMany({ include: { group: true } }),
+      prisma.accSale.groupBy({
+        by: ["customerId"],
+        where: { kind: "WHOLESALE", voidedAt: null, isOpening: false, customerId: { not: null } },
+        _sum: { total: true, transportCharge: true, costTotal: true },
+        _count: { _all: true },
+        _max: { saleDate: true },
+        _min: { saleDate: true },
+      }),
+      customerBalances(),
+    ]);
+    const byCustomer = new Map(sales.map((s) => [s.customerId!, s]));
+    const rows = customers.map((c) => {
+      const s = byCustomer.get(c.id);
+      const total = s?._sum.total ?? 0;
+      return {
+        id: c.id,
+        name: c.name,
+        shopName: c.shopName,
+        phone: c.phone,
+        city: c.city,
+        groupName: c.group?.name ?? "",
+        totalValue: Math.round(total * 100) / 100,
+        profit: Math.round((total - (s?._sum.transportCharge ?? 0) - (s?._sum.costTotal ?? 0)) * 100) / 100,
+        bills: s?._count._all ?? 0,
+        firstPurchaseAt: s?._min.saleDate ?? null,
+        lastPurchaseAt: s?._max.saleDate ?? null,
+        balance: Math.round((balances.get(c.id)?.balance ?? 0) * 100) / 100,
+      };
+    });
+    res.json({ data: rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
 accAnalyticsRouter.get("/analytics/pdf", async (req, res, next) => {
   try {
     const a = await buildAccAnalytics(req.query);

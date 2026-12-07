@@ -49,6 +49,7 @@ import { AccDuesPage, AccCustomerPage } from "./acc/AccDuesPage";
 import { AccAnalyticsPage } from "./acc/AccAnalyticsPage";
 import { AccOldDuePage } from "./acc/AccOldDuePage";
 import { AccPendingCostPage } from "./acc/AccPendingCostPage";
+import { AccCustomerStatsPage } from "./acc/AccCustomerStatsPage";
 import { AccLoanDetailPage, AccLoansPage } from "./acc/AccLoansPage";
 import { AccCategoriesPage, AccGroupsSettingsPage, AccSettingsPage } from "./acc/AccSettingsPage";
 
@@ -107,6 +108,7 @@ export default function App() {
                       <Route path="dues/:id" element={<AccCustomerPage />} />
                       <Route element={<RequireAdmin />}>
                         <Route path="analytics" element={<AccAnalyticsPage />} />
+                        <Route path="analytics/customers" element={<AccCustomerStatsPage />} />
                       </Route>
                       <Route path="*" element={<Navigate to="/acc" replace />} />
                     </Route>

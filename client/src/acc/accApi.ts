@@ -406,6 +406,20 @@ export type LoanEntry = {
   /** Still owed after this entry. */
   balance: number;
 };
+export type AccCustomerStat = {
+  id: string;
+  name: string;
+  shopName: string;
+  phone: string;
+  city: string;
+  groupName: string;
+  totalValue: number;
+  profit: number;
+  bills: number;
+  firstPurchaseAt: string | null;
+  lastPurchaseAt: string | null;
+  balance: number;
+};
 export type LenderRow = { id: string; name: string; phone: string; note: string; lastEntryAt: string | null; summary: LoanSummary };
 export type LenderDetail = { id: string; name: string; phone: string; note: string; summary: LoanSummary; entries: LoanEntry[] };
 
@@ -546,6 +560,7 @@ export const accApi = {
   }) => post<{ id: string; productIds?: string[] }>("/acc/purchases", body),
 
   analytics: (q: PeriodQuery) => apiRequest<{ data: AccAnalytics }>(`/acc/analytics${qs(q)}`),
+  customerStats: () => apiRequest<{ data: AccCustomerStat[] }>("/acc/analytics/customers"),
   loans: () => apiRequest<{ data: LenderRow[] }>("/acc/loans"),
   loan: (id: string) => apiRequest<{ data: LenderDetail }>(`/acc/loans/${id}`),
   addLender: (body: { name: string; phone: string; note?: string; amount?: number; ratePct?: number; date?: string }) =>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import clsx from "clsx";
-import { AlertTriangle, Loader2, TrendingDown, TrendingUp } from "lucide-react";
+import { AlertTriangle, ChevronRight, Loader2, TrendingDown, TrendingUp, Users } from "lucide-react";
 import { accApi, type AccAnalytics, type PeriodQuery } from "./accApi";
 import { AgingBar } from "./AccDuesPage";
 import { Empty, PdfButton, PeriodChips, inr, errorText, plural, toast } from "./shared";
@@ -32,6 +32,17 @@ export function AccAnalyticsPage() {
         <PdfButton label="Report" onDownload={() => accApi.pdf.analytics(period)} onShare={() => accApi.sharePdf.analytics(period)} />
       </div>
       <PeriodChips value={period} onChange={setPeriod} />
+
+      <Link to="/acc/analytics/customers" className="acc-cust-entry">
+        <span className="acc-cust-entry-icon">
+          <Users />
+        </span>
+        <span className="acc-cust-entry-text">
+          <strong>Customers</strong>
+          <small>Last purchase · total bought · dues</small>
+        </span>
+        <ChevronRight className="acc-cust-entry-chev" />
+      </Link>
 
       {!data || !t ? (
         <div className="acc-loading">
