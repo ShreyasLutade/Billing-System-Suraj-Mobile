@@ -13919,3 +13919,55 @@ html.dark .acc {
 .acc .acc-sp-hint { margin: 0; color: var(--a-muted); font-size: 12.5px; line-height: 1.45; }
 .acc .acc-sp-due .acc-pdf-actions > span:first-child { display: none; }
 .acc .acc-sp-due .acc-pdf-actions { gap: 6px; }
+
+/* ---------- Supplier page: compact phone layout ---------- */
+@media (max-width: 900px) {
+  .acc .acc-supplier-page { gap: 10px; }
+  .acc .acc-sp-hero { gap: 9px; padding: 11px; border-radius: 16px; }
+  .acc .acc-sp-avatar { width: 36px; height: 36px; border-radius: 10px; font-size: 13.5px; }
+  .acc .acc-sp-top { gap: 9px; }
+  .acc .acc-sp-name h1 { font-size: 16px; }
+  .acc .acc-sp-name small { font-size: 11.5px; }
+  .acc .acc-sp-icon { width: 32px; height: 32px; border-radius: 9px; }
+  .acc .acc-sp-icon svg { width: 15px; height: 15px; }
+  .acc .acc-sp-due { padding: 8px 8px 8px 11px; border-radius: 12px; }
+  .acc .acc-sp-due small { font-size: 11px; }
+  .acc .acc-sp-due b { font-size: 20px; }
+  .acc .acc-sp-due .acc-icon-btn { width: 32px; height: 32px; min-height: 32px; border-radius: 9px; }
+  .acc .acc-sp-due .acc-icon-btn svg { width: 15px; height: 15px; }
+  .acc .acc-sp-progress { height: 4px; margin-top: -3px; }
+  .acc .acc-sp-stats { gap: 6px; }
+  .acc .acc-sp-stats > div { padding: 7px 9px; border-radius: 10px; }
+  .acc .acc-sp-stats small { font-size: 10.5px; }
+  .acc .acc-sp-stats b { font-size: 13.5px; }
+  .acc .acc-sp-stats em { font-size: 10px; }
+  .acc .acc-sp-actions { gap: 6px; }
+  .acc .acc-sp-actions .acc-btn { min-height: 40px; padding: 0 10px; border-radius: 11px; font-size: 13px; }
+  .acc .acc-sp-actions .acc-btn svg { width: 16px; height: 16px; }
+
+  .acc-supplier-page .acc-seg { padding: 2px; border-radius: 10px; }
+  .acc-supplier-page .acc-seg button { min-height: 32px; padding: 4px 6px; border-radius: 8px; font-size: 12.5px; }
+
+  .acc-supplier-page .acc-bv-card { padding: 4px 11px 11px; border-radius: 16px; }
+  .acc-supplier-page .acc-tl li { gap: 10px; padding: 9px 0; }
+  .acc-supplier-page .acc-tl-icon { width: 32px; height: 32px; border-radius: 10px; }
+  .acc-supplier-page .acc-tl-icon svg { width: 16px; height: 16px; }
+  .acc-supplier-page .acc-tl-text strong { font-size: 13.5px; }
+  .acc-supplier-page .acc-tl-text small { font-size: 11.5px; }
+  .acc-supplier-page .acc-tl-amt b { font-size: 13.5px; }
+  .acc-supplier-page .acc-tl-amt small { font-size: 10px; }
+  .acc-supplier-page .acc-bv-result { padding: 9px 11px; border-radius: 12px; }
+  .acc-supplier-page .acc-bv-result strong { font-size: 13px; }
+  .acc-supplier-page .acc-bv-result b { font-size: 16px; }
+  .acc-supplier-page .acc-bv-result svg { width: 17px; height: 17px; }
+  .acc-supplier-page .acc-purchase-list > li > button { padding: 10px 11px; }
+  .acc-supplier-page .acc-purchase-list strong { font-size: 13.5px; }
+  .acc-supplier-page .acc-purchase-list small { font-size: 11.5px; }
+}
+.acc .acc-page .acc-sp-hero .acc-sp-name h1 { font-size: 19px; letter-spacing: -0.01em; }
+@media (max-width: 900px) {
+  .babu-main .acc .acc-sp-hero .acc-sp-name h1 { font-size: 16.5px !important; line-height: 1.2 !important; }
+  .acc .acc-page.acc-supplier-page > .back-pill { min-height: 34px; padding: 5px 12px; font-size: 13px; }
+  .acc .acc-page.acc-supplier-page > .back-pill svg { width: 15px; height: 15px; }
+  .acc .acc-sp-stats > div { display: flex; flex-direction: column; justify-content: center; }
+}
