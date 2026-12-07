@@ -251,6 +251,31 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
 
   const mobileLinks = links.filter((link) => !link.desktopOnly);
 
+  type DrawerItem = { to: string; label: string; icon: typeof Tag; tone: string };
+  const drawerGroups: { title: string; items: DrawerItem[] }[] = [
+    {
+      title: "Business",
+      items: [
+        ...(isAcc && isAdmin ? [{ to: "/acc/loans", label: "Loans", icon: Landmark, tone: "violet" }] : []),
+        ...(isAcc ? [{ to: "/acc/pending-cost", label: "Pending cost", icon: Tag, tone: "amber" }] : []),
+        ...(!repairOnly ? [{ to: isAcc ? "/acc/staff" : "/staff", label: "Staff attendance", icon: CalendarCheck, tone: "green" }] : []),
+      ],
+    },
+    {
+      title: "Admin",
+      items: [
+        ...(isAcc ? [{ to: "/acc/settings", label: "Settings", icon: Settings, tone: "slate" }] : []),
+        ...(isAdmin && !repairOnly
+          ? [
+              { to: "/users", label: "Manage users", icon: Users, tone: "sky" },
+              { to: "/backup", label: "Restore data", icon: Package, tone: "teal" },
+              { to: "/recycle-bin", label: "Recycle bin", icon: Trash2, tone: "red" },
+            ]
+          : []),
+      ],
+    },
+  ];
+
   function onMainNavClick() {
     // Header / bottom nav = fresh list. Detail → back keeps search via session.
     clearListUiSession();
@@ -522,113 +547,77 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                 </button>
               </div>
 
-              <div className="babu-sidebar-foot">
-                <div className="babu-user-card">
-                  <span>{(user?.name || (user?.role === "ADMIN" ? "Admin" : "Staff")).slice(0, 1).toUpperCase()}</span>
-                  <div>
-                    <strong>{user?.name || (user?.role === "ADMIN" ? "Admin" : "Staff")}</strong>
-                    <small>{user?.phone || "7581817575"}</small>
-                  </div>
+              <div className="babu-dr-profile">
+                <span className="babu-dr-avatar">
+                  {(user?.name || (user?.role === "ADMIN" ? "Admin" : "Staff")).slice(0, 1).toUpperCase()}
+                </span>
+                <div>
+                  <strong>{user?.name || (user?.role === "ADMIN" ? "Admin" : "Staff")}</strong>
+                  <small>
+                    {user?.role === "ADMIN" ? "Admin" : "Staff"}
+                    {user?.phone ? ` · ${user.phone}` : ""}
+                  </small>
                 </div>
                 {repairOnly ? null : (
                   <button
                     type="button"
-                    className="babu-utility-button is-switch"
+                    className="babu-dr-switch"
                     onClick={() => {
                       setMobileMenuOpen(false);
                       openSectionChooser();
                     }}
                   >
-                    <ArrowLeftRight /> Switch shop
+                    <ArrowLeftRight /> Switch
                   </button>
                 )}
-                <button type="button" className="babu-utility-button tone-theme" onClick={toggleTheme}>
-                  {theme === "dark" ? <Sun /> : <Moon />}
-                  {theme === "dark" ? "Light mode" : "Dark mode"}
-                </button>
-                {isAcc ? (
-                  <Link
-                    to="/acc/pending-cost"
-                    onClick={() => {
-                      onMainNavClick();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="babu-utility-button tone-amber"
-                  >
-                    <Tag /> Pending cost
-                  </Link>
-                ) : null}
-                {isAcc ? (
-                  <Link
-                    to="/acc/settings"
-                    onClick={() => {
-                      onMainNavClick();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="babu-utility-button tone-violet"
-                  >
-                    <Settings /> Settings
-                  </Link>
-                ) : null}
-                {!repairOnly ? (
-                  <Link
-                    to={isAcc ? "/acc/staff" : "/staff"}
-                    onClick={() => {
-                      onMainNavClick();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="babu-utility-button tone-green"
-                  >
-                    <CalendarCheck /> Staff attendance
-                  </Link>
-                ) : null}
-                {isAdmin && !repairOnly ? (
-                  <Link
-                    to="/users"
-                    onClick={() => {
-                      onMainNavClick();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="babu-utility-button tone-sky"
-                  >
-                    <Users /> Manage users
-                  </Link>
-                ) : null}
-                {isAdmin && !repairOnly ? (
-                  <Link
-                    to="/backup"
-                    onClick={() => {
-                      onMainNavClick();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="babu-utility-button tone-teal"
-                  >
-                    <Package /> Restore data
-                  </Link>
-                ) : null}
-                {isAdmin && !repairOnly ? (
-                  <Link
-                    to="/recycle-bin"
-                    onClick={() => {
-                      onMainNavClick();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="babu-utility-button is-red"
-                  >
-                    <Trash2 /> Recycle bin
-                  </Link>
-                ) : null}
-                <button
-                  type="button"
-                  className="babu-utility-button tone-logout"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setShowLogoutConfirm(true);
-                  }}
-                >
-                  <LogOut /> Logout
-                </button>
               </div>
+
+              {drawerGroups.map((group) =>
+                group.items.length ? (
+                  <section key={group.title} className="babu-dr-group">
+                    <h6>{group.title}</h6>
+                    <div className="babu-dr-list">
+                      {group.items.map((item) => (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          className={clsx("babu-dr-row", `dr-${item.tone}`, location.pathname.startsWith(item.to) && "is-active")}
+                          onClick={() => {
+                            onMainNavClick();
+                            setMobileMenuOpen(false);
+                          }}
+                        >
+                          <span className="babu-dr-ico"><item.icon /></span>
+                          <span className="babu-dr-label">{item.label}</span>
+                          <ChevronRight className="babu-dr-chev" />
+                        </Link>
+                      ))}
+                    </div>
+                  </section>
+                ) : null,
+              )}
+
+              <section className="babu-dr-group">
+                <h6>App</h6>
+                <div className="babu-dr-list">
+                  <button type="button" className="babu-dr-row dr-slate" onClick={toggleTheme}>
+                    <span className="babu-dr-ico">{theme === "dark" ? <Sun /> : <Moon />}</span>
+                    <span className="babu-dr-label">Dark mode</span>
+                    <span className={clsx("babu-dr-toggle", theme === "dark" && "is-on")} aria-hidden><i /></span>
+                  </button>
+                </div>
+              </section>
+
+              <button
+                type="button"
+                className="babu-dr-logout"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setShowLogoutConfirm(true);
+                }}
+              >
+                <LogOut /> Log out
+              </button>
             </motion.aside>
           </motion.div>
         ) : null}
