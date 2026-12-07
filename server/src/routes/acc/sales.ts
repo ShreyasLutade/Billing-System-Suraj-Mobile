@@ -162,6 +162,57 @@ function godownNeed(lines: Array<{ productId: string | null; qty: number; soldFr
   return m;
 }
 
+type PlaceLine = { productId: string | null; qty: number; soldFrom: string | null };
+
+/** Pieces per product and place: { shop, godown }. Lines with no place are skipped. */
+function byPlace(lines: PlaceLine[], billFrom?: string | null, noPlaceAs?: "SHOP") {
+  const m = new Map<string, { shop: number; godown: number }>();
+  for (const l of lines) {
+    const from = l.soldFrom ?? billFrom ?? noPlaceAs ?? null;
+    if (!l.productId || !from) continue;
+    const e = m.get(l.productId) ?? { shop: 0, godown: 0 };
+    if (from === "GODOWN") e.godown += l.qty;
+    else e.shop += l.qty;
+    m.set(l.productId, e);
+  }
+  return m;
+}
+
+/**
+ * Each line must fit in the place it is sold from: a "Shop" line can't take
+ * pieces that are only in the godown, and the other way round. `back` holds
+ * pieces already on an edited bill (they count as available again). When the
+ * total itself is short, the out-of-stock check handles it instead.
+ */
+async function checkPlaces(
+  tx: Prisma.TransactionClient,
+  lines: PlaceLine[],
+  back: Map<string, { shop: number; godown: number }> = new Map(),
+) {
+  const short: Array<{ name: string; place: "SHOP" | "GODOWN"; have: number; qty: number; other: number }> = [];
+  for (const [productId, want] of byPlace(lines)) {
+    const p = await tx.accProduct.findUnique({ where: { id: productId }, select: { name: true, stockQty: true, godownQty: true } });
+    if (!p) continue;
+    const old = back.get(productId) ?? { shop: 0, godown: 0 };
+    const godown = Math.max(0, Math.min(p.godownQty, p.stockQty)) + old.godown;
+    const shop = Math.max(0, p.stockQty - Math.max(0, Math.min(p.godownQty, p.stockQty))) + old.shop;
+    if (want.shop + want.godown > shop + godown) continue;
+    if (want.shop > shop) short.push({ name: p.name, place: "SHOP", have: shop, qty: want.shop, other: godown });
+    if (want.godown > godown) short.push({ name: p.name, place: "GODOWN", have: godown, qty: want.godown, other: shop });
+  }
+  if (!short.length) return;
+  const s = short[0];
+  throw new SaleError(
+    short.length === 1
+      ? s.place === "SHOP"
+        ? `Only ${s.have} of ${s.name} in the shop (${s.other} in godown). Tap Godown on that item, or move stock to the shop.`
+        : `Only ${s.have} of ${s.name} in the godown (${s.other} in shop). Tap Shop on that item, or move stock to the godown.`
+      : `${short.length} items don't have enough pieces in the shop / godown you picked`,
+    422,
+    { code: "PLACE_SHORT", short },
+  );
+}
+
 /** Move pieces out of (+) or back into (-) the godown count, never below zero. */
 async function shiftGodown(tx: Prisma.TransactionClient, productId: string, take: number) {
   if (!take) return;
@@ -221,6 +272,9 @@ accSalesRouter.post("/sales", async (req, res, next) => {
         const customer = await tx.accCustomer.findUnique({ where: { id: customerId } });
         if (!customer) throw new SaleError("Customer not found");
       }
+
+      // Shop / Godown lines must fit in their place.
+      await checkPlaces(tx, lines);
 
       // Take stock atomically so two counters can't sell the last unit twice.
       const short: Array<{ name: string; inStock: number; qty: number }> = [];
@@ -646,6 +700,9 @@ accSalesRouter.put("/sales/:id", async (req, res, next) => {
         const customer = await tx.accCustomer.findUnique({ where: { id: customerId } });
         if (!customer) throw new SaleError("Customer not found");
       }
+
+      // Shop / Godown lines must fit in their place (this bill's pieces count as available).
+      await checkPlaces(tx, lines, byPlace(sale.items, sale.soldFrom, "SHOP"));
 
       // Stock moves only by what changed on the bill.
       const oldQty = new Map<string, number>();
