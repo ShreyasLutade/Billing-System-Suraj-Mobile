@@ -250,6 +250,10 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
       ];
 
   const mobileLinks = links.filter((link) => !link.desktopOnly);
+  /** Small headings in the desktop sidebar, keyed by the first link of each group. */
+  const navGroupStart: Record<string, string> = isAcc
+    ? { "/acc": "Sell", "/acc/stock": "Inventory", "/acc/dues": "Money" }
+    : {};
 
   type DrawerItem = { to: string; label: string; icon: typeof Tag; tone: string };
   const drawerGroups: { title: string; items: DrawerItem[] }[] = [
@@ -331,7 +335,10 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
         </Link>
 
         <nav className="babu-sidebar-nav" aria-label="Main navigation">
-          {links.map((link) => (
+          {links.map((link) => [
+            navGroupStart[link.to] ? (
+              <span key={`g-${link.to}`} className="babu-nav-group">{navGroupStart[link.to]}</span>
+            ) : null,
             <NavLink
               key={link.to}
               to={link.to}
@@ -339,132 +346,89 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
               onClick={(event) => onTabClick(event, link)}
               className={({ isActive }) => clsx("babu-nav-link", isActive && "is-active")}
             >
-              <link.icon />
+              <i className="babu-nav-ico"><link.icon /></i>
               <span>{link.label}</span>
               {link.to === "/dues" && openDueCount ? (
                 <b className="babu-nav-count">{openDueCount}</b>
               ) : null}
-            </NavLink>
-          ))}
+            </NavLink>,
+          ])}
         </nav>
 
         <div className="babu-sidebar-foot">
           <div className="babu-user-menu" ref={userMenuRef}>
             {userMenuOpen ? (
               <div className="babu-user-menu-pop" role="menu" aria-label="Account">
-                {/* Repair-only accounts have no other counter to switch to. */}
+                <div className="babu-dr-profile is-pop">
+                  <span className="babu-dr-avatar">
+                    {(user?.name || (user?.role === "ADMIN" ? "Admin" : "Staff")).slice(0, 1).toUpperCase()}
+                  </span>
+                  <div>
+                    <strong>{user?.name || (user?.role === "ADMIN" ? "Admin" : "Staff")}</strong>
+                    <small>
+                      {user?.role === "ADMIN" ? "Admin" : "Staff"}
+                      {user?.phone ? ` · ${user.phone}` : ""}
+                    </small>
+                  </div>
+                </div>
                 {repairOnly ? null : (
-                  <button
-                    type="button"
-                    role="menuitem"
-                    className="babu-user-menu-item is-switch"
-                    onClick={() => {
-                      setUserMenuOpen(false);
-                      openSectionChooser();
-                    }}
-                  >
-                    <ArrowLeftRight /> Switch shop
-                  </button>
+                  <div className="babu-dr-list">
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="babu-dr-row dr-slate"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        openSectionChooser();
+                      }}
+                    >
+                      <span className="babu-dr-ico"><ArrowLeftRight /></span>
+                      <span className="babu-dr-label">Switch shop</span>
+                    </button>
+                  </div>
                 )}
+                {drawerGroups.map((group) => {
+                  const items = group.items.filter((item) => !links.some((link) => link.to === item.to));
+                  return items.length ? (
+                    <section key={group.title} className="babu-dr-group">
+                      <h6>{group.title}</h6>
+                      <div className="babu-dr-list">
+                        {items.map((item) => (
+                          <Link
+                            key={item.to}
+                            to={item.to}
+                            role="menuitem"
+                            className={clsx("babu-dr-row", `dr-${item.tone}`)}
+                            onClick={() => {
+                              onMainNavClick();
+                              setUserMenuOpen(false);
+                            }}
+                          >
+                            <span className="babu-dr-ico"><item.icon /></span>
+                            <span className="babu-dr-label">{item.label}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    </section>
+                  ) : null;
+                })}
+                <div className="babu-dr-list">
+                  <button type="button" role="menuitem" className="babu-dr-row dr-slate" onClick={toggleTheme}>
+                    <span className="babu-dr-ico">{theme === "dark" ? <Sun /> : <Moon />}</span>
+                    <span className="babu-dr-label">Dark mode</span>
+                    <span className={clsx("babu-dr-toggle", theme === "dark" && "is-on")} aria-hidden><i /></span>
+                  </button>
+                </div>
                 <button
                   type="button"
                   role="menuitem"
-                  className="babu-user-menu-item tone-theme"
-                  onClick={() => {
-                    toggleTheme();
-                    setUserMenuOpen(false);
-                  }}
-                >
-                  {theme === "dark" ? <Sun /> : <Moon />}
-                  {theme === "dark" ? "Light mode" : "Dark mode"}
-                </button>
-                {isAcc && isAdmin ? (
-                  <Link
-                    to="/acc/loans"
-                    onClick={() => {
-                      onMainNavClick();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="babu-utility-button tone-violet"
-                  >
-                    <Landmark /> Loans
-                  </Link>
-                ) : null}
-                {isAcc ? (
-                  <Link
-                    to="/acc/settings"
-                    role="menuitem"
-                    className="babu-user-menu-item tone-violet"
-                    onClick={() => {
-                      onMainNavClick();
-                      setUserMenuOpen(false);
-                    }}
-                  >
-                    <Settings /> Settings
-                  </Link>
-                ) : null}
-                {!repairOnly ? (
-                  <Link
-                    to={isAcc ? "/acc/staff" : "/staff"}
-                    role="menuitem"
-                    className="babu-user-menu-item tone-green"
-                    onClick={() => {
-                      onMainNavClick();
-                      setUserMenuOpen(false);
-                    }}
-                  >
-                    <CalendarCheck /> Staff attendance
-                  </Link>
-                ) : null}
-                {isAdmin && !repairOnly ? (
-                  <Link
-                    to="/users"
-                    role="menuitem"
-                    className="babu-user-menu-item tone-sky"
-                    onClick={() => {
-                      onMainNavClick();
-                      setUserMenuOpen(false);
-                    }}
-                  >
-                    <Users /> Manage users
-                  </Link>
-                ) : null}
-                {isAdmin && !repairOnly ? (
-                  <Link
-                    to="/backup"
-                    role="menuitem"
-                    className="babu-user-menu-item tone-teal"
-                    onClick={() => {
-                      onMainNavClick();
-                      setUserMenuOpen(false);
-                    }}
-                  >
-                    <Package /> Restore data
-                  </Link>
-                ) : null}
-                {isAdmin && !repairOnly ? (
-                  <Link
-                    to="/recycle-bin"
-                    role="menuitem"
-                    className="babu-user-menu-item is-red"
-                    onClick={() => {
-                      onMainNavClick();
-                      setUserMenuOpen(false);
-                    }}
-                  >
-                    <Trash2 /> Recycle bin
-                  </Link>
-                ) : null}
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="babu-user-menu-item is-danger tone-logout"
+                  className="babu-dr-logout"
                   onClick={() => {
                     setUserMenuOpen(false);
                     setShowLogoutConfirm(true);
                   }}
                 >
-                  <LogOut /> Logout
+                  <LogOut /> Log out
                 </button>
               </div>
             ) : null}
