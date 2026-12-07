@@ -22,8 +22,8 @@ model User {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  @@index([phone])
   @@unique([phone, role])
+  @@index([phone])
 }
 
 model PasswordResetOtp {
@@ -48,73 +48,73 @@ model Customer {
 }
 
 model Bill {
-  id                String           @id @default(cuid())
-  invoiceNumber     String           @unique
-  billDate          DateTime         @default(now())
-  customerName      String
-  customerPhone     String
-  customerAddress   String?
-  notes             String?
+  id                      String          @id @default(cuid())
+  invoiceNumber           String          @unique
+  billDate                DateTime        @default(now())
+  customerName            String
+  customerPhone           String
+  customerAddress         String?
+  notes                   String?
   /// false = non-GST bill PDF; true = GST tax invoice PDF
-  withGst           Boolean          @default(false)
-  subtotal          Float
-  gstAmount         Float
-  grandTotal        Float
-  payableAmount     Float            @default(0)
+  withGst                 Boolean         @default(false)
+  subtotal                Float
+  gstAmount               Float
+  grandTotal              Float
+  payableAmount           Float           @default(0)
   /// Brand/company cashback — not charged to customer; lifts profit selling price.
-  companyDiscount   Float            @default(0)
-  cashAmount        Float            @default(0)
-  onlineAmount      Float            @default(0)
-  cardAmount        Float            @default(0)
-  financeAmount      Float            @default(0)
-  financeCompanyId   String?
-  financeCompanyName String?
-  financeAmount2     Float            @default(0)
-  financeCompanyId2  String?
-  financeCompanyName2 String?
+  companyDiscount         Float           @default(0)
+  cashAmount              Float           @default(0)
+  onlineAmount            Float           @default(0)
+  cardAmount              Float           @default(0)
+  financeAmount           Float           @default(0)
+  financeCompanyId        String?
+  financeCompanyName      String?
+  financeAmount2          Float           @default(0)
+  financeCompanyId2       String?
+  financeCompanyName2     String?
   /// Company 1 (or sole finance) received
-  financeReceived    Boolean          @default(false)
-  financeReceivedAt  DateTime?
+  financeReceived         Boolean         @default(false)
+  financeReceivedAt       DateTime?
   /// Company 2 received (only when financeAmount2 > 0)
-  financeReceived2   Boolean          @default(false)
-  financeReceivedAt2 DateTime?
-  isExchange         Boolean          @default(false)
-  exchangeModel      String?
+  financeReceived2        Boolean         @default(false)
+  financeReceivedAt2      DateTime?
+  isExchange              Boolean         @default(false)
+  exchangeModel           String?
   /// IOS | ANDROID — used when adding exchange phone to catalog as USED
-  exchangePlatform   String?
-  exchangeColor      String?
-  exchangeStorage    String?
-  exchangeRam        String?
-  exchangeImei1      String?
-  exchangeImei2      String?
-  exchangeSerial     String?
-  exchangeValue      Float?
+  exchangePlatform        String?
+  exchangeColor           String?
+  exchangeStorage         String?
+  exchangeRam             String?
+  exchangeImei1           String?
+  exchangeImei2           String?
+  exchangeSerial          String?
+  exchangeValue           Float?
   /// Cash paid back to customer from exchange value (fixed return).
   /// Bill credit = exchangeValue − exchangeCashReturn.
-  exchangeCashReturn Float           @default(0)
-  exchangeNotes      String?
+  exchangeCashReturn      Float           @default(0)
+  exchangeNotes           String?
   exchangeMobileCatalogId String?
   /// JSON array of extra exchange phones [{ model, platform, color, storage, ram, imei1, value, notes? }]
-  exchangeItemsJson  String?
-  dueAmount          Float            @default(0)
+  exchangeItemsJson       String?
+  dueAmount               Float           @default(0)
   /// Finance file / document charge collected with the down payment
-  documentCharge     Float            @default(0)
+  documentCharge          Float           @default(0)
   /// EMI lock key charge collected with the down payment
-  keyCharge          Float            @default(0)
-  dueDate           DateTime?
-  dueSettled        Boolean          @default(false)
-  dueSettledMethod  String?
-  dueSettledAt      DateTime?
-  isPartialPaid     Boolean          @default(false)
-  createdByUserId   String?
-  createdByName     String?
+  keyCharge               Float           @default(0)
+  dueDate                 DateTime?
+  dueSettled              Boolean         @default(false)
+  dueSettledMethod        String?
+  dueSettledAt            DateTime?
+  isPartialPaid           Boolean         @default(false)
+  createdByUserId         String?
+  createdByName           String?
   /// ADMIN | STAFF
-  createdByRole     String?
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
-  items             BillItem[]
-  duePayments       DuePayment[]
-  financeCompany    FinanceCompany?  @relation(fields: [financeCompanyId], references: [id])
+  createdByRole           String?
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
+  items                   BillItem[]
+  duePayments             DuePayment[]
+  financeCompany          FinanceCompany? @relation(fields: [financeCompanyId], references: [id])
 
   @@index([billDate])
   @@index([customerPhone])
@@ -124,49 +124,49 @@ model Bill {
 }
 
 model DuePayment {
-  id        String   @id @default(cuid())
-  billId    String
-  amount    Float
+  id     String   @id @default(cuid())
+  billId String
+  amount Float
   /// cash | online | card | na
-  method    String
+  method String
   /// partial | full
-  kind      String   @default("partial")
-  paidAt    DateTime @default(now())
-  note      String?
-  bill      Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
+  kind   String   @default("partial")
+  paidAt DateTime @default(now())
+  note   String?
+  bill   Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
 
   @@index([billId])
   @@index([paidAt])
 }
 
 model BillItem {
-  id             String  @id @default(cuid())
-  billId         String
-  productName    String
-  mobileCatalogId String?
-  stockItemId    String?
-  platform       String?
-  color          String?
-  storage        String?
-  ram            String?
+  id                  String         @id @default(cuid())
+  billId              String
+  productName         String
+  mobileCatalogId     String?
+  stockItemId         String?
+  platform            String?
+  color               String?
+  storage             String?
+  ram                 String?
   /// NEW | USED — copied from catalog when the bill is saved
-  condition      String?
-  quantity       Int     @default(1)
-  rate           Float
-  gstPercent     Float   @default(18)
-  amount         Float
-  imei1          String?
-  imei2          String?
-  serialNumber   String?
+  condition           String?
+  quantity            Int            @default(1)
+  rate                Float
+  gstPercent          Float          @default(18)
+  amount              Float
+  imei1               String?
+  imei2               String?
+  serialNumber        String?
   /// Older bills only: warranty as a number of months
-  warrantyMonths Int?
+  warrantyMonths      Int?
   /// Free text, e.g. "1 year", "6 months", "No warranty"
-  warranty       String?
+  warranty            String?
   /// Comma-separated BOX,CHARGER,CABLE,BILL handed to the customer with this phone
   includedAccessories String?
-  bill           Bill    @relation(fields: [billId], references: [id], onDelete: Cascade)
-  mobileCatalog  MobileCatalog? @relation(fields: [mobileCatalogId], references: [id])
-  stockItem      StockItem? @relation(fields: [stockItemId], references: [id])
+  bill                Bill           @relation(fields: [billId], references: [id], onDelete: Cascade)
+  mobileCatalog       MobileCatalog? @relation(fields: [mobileCatalogId], references: [id])
+  stockItem           StockItem?     @relation(fields: [stockItemId], references: [id])
 
   @@index([billId])
   @@index([mobileCatalogId])
@@ -174,15 +174,15 @@ model BillItem {
 }
 
 model MobileCatalog {
-  id        String   @id @default(cuid())
+  id        String     @id @default(cuid())
   name      String
   platform  String
   color     String
   storage   String
-  ram       String   @default("")
+  ram       String     @default("")
   /// NEW | USED
-  condition String   @default("NEW")
-  createdAt DateTime @default(now())
+  condition String     @default("NEW")
+  createdAt DateTime   @default(now())
   billItems BillItem[]
 
   @@unique([name, platform, color, storage, ram, condition])
@@ -235,38 +235,38 @@ model ReportSendLog {
 
 /// Shop inventory unit (one phone = one IMEI and/or serial; accessories use serial).
 model StockItem {
-  id            String   @id @default(cuid())
+  id              String         @id @default(cuid())
   /// MOBILE | ACCESSORY
-  kind          String   @default("MOBILE")
+  kind            String         @default("MOBILE")
   /// NEW | USED (ACCESSORY uses NEW)
-  condition     String
+  condition       String
   /// IOS | ANDROID | ACCESSORY
-  platform      String
-  mobileName    String
-  storage       String
+  platform        String
+  mobileName      String
+  storage         String
   /// Required for ANDROID; empty for IOS / ACCESSORY
-  ram           String   @default("")
-  color         String
+  ram             String         @default("")
+  color           String
   /// Optional when serialNumber is set
-  imei          String?  @unique
+  imei            String?        @unique
   /// Optional when imei is set; required for ACCESSORY
-  serialNumber  String?  @unique
-  purchasePrice Float
+  serialNumber    String?        @unique
+  purchasePrice   Float
   /// Legacy JSON string array of supplier names (kept for old rows)
-  suppliers     String   @default("[]")
-  supplierId    String?
+  suppliers       String         @default("[]")
+  supplierId      String?
   /// AVAILABLE | SOLD
-  status        String   @default("AVAILABLE")
+  status          String         @default("AVAILABLE")
   createdByUserId String?
   createdByName   String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  billItems     BillItem[]
-  supplier      Supplier? @relation(fields: [supplierId], references: [id])
-  purchaseItem  PurchaseItem?
-  productReturn ProductReturn? @relation("ReturnedUnit")
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  billItems       BillItem[]
+  supplier        Supplier?      @relation(fields: [supplierId], references: [id])
+  purchaseItem    PurchaseItem?
+  productReturn   ProductReturn? @relation("ReturnedUnit")
   /// Set when this unit was given to a customer as a replacement.
-  replacementFor ProductReturn? @relation("ReplacementUnit")
+  replacementFor  ProductReturn? @relation("ReplacementUnit")
 
   @@index([kind])
   @@index([condition])
@@ -279,18 +279,18 @@ model StockItem {
 
 /// Party master — Tally-style supplier ledger.
 model Supplier {
-  id         String   @id @default(cuid())
-  name       String   @unique
-  phone      String?
-  address    String?
-  notes      String?
+  id             String            @id @default(cuid())
+  name           String            @unique
+  phone          String?
+  address        String?
+  notes          String?
   /// True when this party came from a customer phone exchange (not a wholesale supplier).
-  isExchange Boolean  @default(false)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-  purchases  Purchase[]
-  payments   SupplierPayment[]
-  stockItems StockItem[]
+  isExchange     Boolean           @default(false)
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  purchases      Purchase[]
+  payments       SupplierPayment[]
+  stockItems     StockItem[]
   productReturns ProductReturn[]
 
   @@index([name])
@@ -300,25 +300,25 @@ model Supplier {
 
 /// Purchase voucher: mobiles bought from one supplier in one entry.
 model Purchase {
-  id           String    @id @default(cuid())
-  supplierId   String
-  purchaseDate DateTime  @default(now())
-  note         String?
-  totalAmount  Float     @default(0)
+  id              String            @id @default(cuid())
+  supplierId      String
+  purchaseDate    DateTime          @default(now())
+  note            String?
+  totalAmount     Float             @default(0)
   /// NEW | USED — condition of units in this purchase
-  condition    String    @default("NEW")
+  condition       String            @default("NEW")
   /// When set, this purchase is fully paid to the supplier
-  paidAt       DateTime?
+  paidAt          DateTime?
   /// Paid so far while not fully paid (custom part payments)
-  paidAmount   Float     @default(0)
+  paidAmount      Float             @default(0)
   createdByUserId String?
   createdByName   String?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
-  supplier     Supplier  @relation(fields: [supplierId], references: [id])
-  items        PurchaseItem[]
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  supplier        Supplier          @relation(fields: [supplierId], references: [id])
+  items           PurchaseItem[]
   /// Payment made while entering this purchase (Fully paid / Custom paid)
-  payments     SupplierPayment[]
+  payments        SupplierPayment[]
 
   @@index([supplierId])
   @@index([purchaseDate])
@@ -341,32 +341,32 @@ model PurchaseItem {
 /// applied to unpaid purchases like a payment (creditApplied); any part that
 /// could not be applied (nothing left unpaid) stays as supplier credit.
 model ProductReturn {
-  id              String    @id @default(cuid())
-  stockItemId     String    @unique
-  supplierId      String?
+  id                     String     @id @default(cuid())
+  stockItemId            String     @unique
+  supplierId             String?
   /// Bill the unit was sold on (snapshot, the bill may change later)
-  billId          String?
-  billItemId      String?
-  invoiceNumber   String?
-  customerName    String?
+  billId                 String?
+  billItemId             String?
+  invoiceNumber          String?
+  customerName           String?
   /// Purchase price credited to the supplier
-  amount          Float     @default(0)
-  creditApplied   Float     @default(0)
+  amount                 Float      @default(0)
+  creditApplied          Float      @default(0)
   /// REPLACE (customer got another unit from stock) | RETURN (customer got
   /// a refund). Null on entries made before this choice existed.
-  kind            String?
+  kind                   String?
   /// RETURN: money given back to the customer, and how (cash | online).
-  refundAmount    Float     @default(0)
-  refundMethod    String?
+  refundAmount           Float      @default(0)
+  refundMethod           String?
   /// REPLACE: the unit from stock given to the customer (marked SOLD).
-  replacementStockItemId String? @unique
-  note            String?
-  createdByUserId String?
-  createdByName   String?
-  createdAt       DateTime  @default(now())
-  stockItem       StockItem @relation("ReturnedUnit", fields: [stockItemId], references: [id], onDelete: Cascade)
-  replacementStock StockItem? @relation("ReplacementUnit", fields: [replacementStockItemId], references: [id], onDelete: SetNull)
-  supplier        Supplier? @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  replacementStockItemId String?    @unique
+  note                   String?
+  createdByUserId        String?
+  createdByName          String?
+  createdAt              DateTime   @default(now())
+  stockItem              StockItem  @relation("ReturnedUnit", fields: [stockItemId], references: [id], onDelete: Cascade)
+  replacementStock       StockItem? @relation("ReplacementUnit", fields: [replacementStockItemId], references: [id], onDelete: SetNull)
+  supplier               Supplier?  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
 
   @@index([supplierId])
   @@index([billId])
@@ -374,24 +374,24 @@ model ProductReturn {
 }
 
 model SupplierPayment {
-  id         String   @id @default(cuid())
-  supplierId String
-  amount     Float
+  id          String    @id @default(cuid())
+  supplierId  String
+  amount      Float
   /// cash | online | na
-  method     String
-  paidAt     DateTime @default(now())
-  note       String?
+  method      String
+  paidAt      DateTime  @default(now())
+  note        String?
   /// Set when paid while entering this purchase ("Paid at purchase")
-  purchaseId String?
+  purchaseId  String?
   /// Paid more than was pending: the part not yet used on a purchase
   /// (advance). Used up automatically on the next stock from this supplier.
-  unapplied  Float    @default(0)
+  unapplied   Float     @default(0)
   /// Where this payment went, for Undo: JSON [{ p: purchaseId, a: paise,
   /// c: true if it cleared that purchase }]. Null for older payments.
   appliedJson String?
-  createdAt  DateTime @default(now())
-  supplier   Supplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
-  purchase   Purchase? @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+  supplier    Supplier  @relation(fields: [supplierId], references: [id], onDelete: Cascade)
+  purchase    Purchase? @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
 
   @@index([supplierId])
   @@index([paidAt])
@@ -493,56 +493,56 @@ model RepairJob {
 
 /// Top-level tile on the counter: Cover, Glass, Headphone…
 model AccCategory {
-  id        String   @id @default(cuid())
-  name      String   @unique
+  id        String       @id @default(cuid())
+  name      String       @unique
   /// Second tap on the counter: TYPE (Silicone, Rubber…) or BRAND (boAt…)
-  drillBy   String   @default("TYPE")
+  drillBy   String       @default("TYPE")
   /// lucide icon key picked in the UI (see client acc/icons)
-  icon      String   @default("package")
-  sortOrder Int      @default(0)
-  createdAt DateTime @default(now())
+  icon      String       @default("package")
+  sortOrder Int          @default(0)
+  createdAt DateTime     @default(now())
   products  AccProduct[]
 }
 
 model AccProduct {
-  id            String   @id @default(cuid())
-  categoryId    String
+  id             String            @id @default(cuid())
+  categoryId     String
   /// Display name, e.g. "Silicone Cover · Redmi Note 13"
-  name          String
+  name           String
   /// Kind within the category: Silicone, Rubber, 9D, Privacy…
-  type          String   @default("")
-  brand         String   @default("")
+  type           String            @default("")
+  brand          String            @default("")
   /// Phone the item fits, e.g. "Redmi Note 13" (covers, glass)
-  model         String   @default("")
-  color         String   @default("")
-  barcode       String?  @unique
+  model          String            @default("")
+  color          String            @default("")
+  barcode        String?           @unique
   /// Weighted average cost of units in stock
-  purchasePrice Float    @default(0)
+  purchasePrice  Float             @default(0)
   /// Retail price shown first on the counter
-  sellingPrice  Float    @default(0)
+  sellingPrice   Float             @default(0)
   /// Default rate on wholesale bills
-  wholesalePrice Float   @default(0)
+  wholesalePrice Float             @default(0)
   /// JSON number array of quick price chips on the counter
-  quickPrices   String   @default("[]")
-  stockQty      Int      @default(0)
+  quickPrices    String            @default("[]")
+  stockQty       Int               @default(0)
   /// Part of stockQty kept in the godown (back store); the rest is in the
   /// shop. Sales take from the shop first, so this is trimmed only when the
   /// shop has none left (see clampGodown).
-  godownQty     Int      @default(0)
+  godownQty      Int               @default(0)
   /// Show as low stock at or below this (0 = off)
-  lowStockAt    Int      @default(0)
-  isFavourite   Boolean  @default(false)
-  active        Boolean  @default(true)
+  lowStockAt     Int               @default(0)
+  isFavourite    Boolean           @default(false)
+  active         Boolean           @default(true)
   /// Last physical count (weekly stock check)
-  countedAt     DateTime?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-  category      AccCategory @relation(fields: [categoryId], references: [id])
-  models        AccProductModel[]
-  boxItems      AccBoxItem[]
-  moves         AccStockMove[]
-  saleItems     AccSaleItem[]
-  purchaseItems AccPurchaseItem[]
+  countedAt      DateTime?
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
+  category       AccCategory       @relation(fields: [categoryId], references: [id])
+  models         AccProductModel[]
+  boxItems       AccBoxItem[]
+  moves          AccStockMove[]
+  saleItems      AccSaleItem[]
+  purchaseItems  AccPurchaseItem[]
 
   @@index([categoryId])
   @@index([isFavourite])
@@ -555,12 +555,12 @@ model AccProduct {
 /// for iPhone 15 Pro). Only a record: the counter sells the product itself;
 /// stockQty minus these is "not sorted".
 model AccProductModel {
-  id        String   @id @default(cuid())
+  id        String     @id @default(cuid())
   productId String
   model     String
-  qty       Int      @default(0)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  qty       Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
   product   AccProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   /// The same model can appear more than once (separate lots, e.g. kept in different boxes).
@@ -568,105 +568,105 @@ model AccProductModel {
 }
 
 model AccStockMove {
-  id        String   @id @default(cuid())
-  productId String
+  id            String     @id @default(cuid())
+  productId     String
   /// OPENING | PURCHASE | SALE | VOID | ADJUST | COUNT
-  kind      String
+  kind          String
   /// + in, − out
-  qty       Int
-  unitCost  Float    @default(0)
+  qty           Int
+  unitCost      Float      @default(0)
   /// Sale or purchase id
-  refId     String?
-  note      String?
+  refId         String?
+  note          String?
   createdByName String?
-  createdAt DateTime @default(now())
-  product   AccProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt     DateTime   @default(now())
+  product       AccProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId])
   @@index([createdAt])
 }
 
 model AccCustomerGroup {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  color     String   @default("#5d73b6")
+  id         String             @id @default(cuid())
+  name       String             @unique
+  color      String             @default("#5d73b6")
   /// Set on a sub group: its main group (two levels only). Deleting a
   /// main group deletes its sub groups; customers keep no group.
-  parentId  String?
+  parentId   String?
   /// Main group's collection day (0 = Sunday … 6 = Saturday): Ctrl+S dues fall on the next one
   dueWeekday Int?
-  createdAt DateTime @default(now())
-  parent    AccCustomerGroup?  @relation("GroupTree", fields: [parentId], references: [id], onDelete: Cascade)
-  children  AccCustomerGroup[] @relation("GroupTree")
-  customers AccCustomer[]
+  createdAt  DateTime           @default(now())
+  parent     AccCustomerGroup?  @relation("GroupTree", fields: [parentId], references: [id], onDelete: Cascade)
+  children   AccCustomerGroup[] @relation("GroupTree")
+  customers  AccCustomer[]
 
   @@index([parentId])
 }
 
 /// Wholesale buyer (a shop that takes stock on credit).
 model AccCustomer {
-  id        String   @id @default(cuid())
-  name      String
-  phone     String   @unique
-  shopName  String   @default("")
-  address   String   @default("")
-  city      String   @default("")
-  gstin     String   @default("")
-  groupId   String?
+  id          String            @id @default(cuid())
+  name        String
+  phone       String            @unique
+  shopName    String            @default("")
+  address     String            @default("")
+  city        String            @default("")
+  gstin       String            @default("")
+  groupId     String?
   /// 0 = no limit
-  creditLimit Float  @default(0)
-  note      String   @default("")
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  group     AccCustomerGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
-  sales     AccSale[]
-  payments  AccPayment[]
+  creditLimit Float             @default(0)
+  note        String            @default("")
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+  group       AccCustomerGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  sales       AccSale[]
+  payments    AccPayment[]
 
   @@index([groupId])
   @@index([name])
 }
 
 model AccSale {
-  id          String   @id @default(cuid())
+  id              String        @id @default(cuid())
   /// Old due carried over from Tally (no items bought here): counts in
   /// dues and the ledger, never in sales or analytics.
-  isOpening   Boolean  @default(false)
+  isOpening       Boolean       @default(false)
   /// AR-0001 (retail) / AW-0001 (wholesale)
-  number      String   @unique
+  number          String        @unique
   /// RETAIL | WHOLESALE
-  kind        String
+  kind            String
   /// Where the goods came from: SHOP | GODOWN (null = not said)
-  soldFrom    String?
-  saleDate    DateTime @default(now())
-  customerId  String?
+  soldFrom        String?
+  saleDate        DateTime      @default(now())
+  customerId      String?
   /// Optional for retail
-  customerName  String @default("")
-  customerPhone String @default("")
-  subtotal    Float
-  discount    Float    @default(0)
-  total       Float
+  customerName    String        @default("")
+  customerPhone   String        @default("")
+  subtotal        Float
+  discount        Float         @default(0)
+  total           Float
   /// Collected from the customer and passed through to the transporter; excluded from revenue/profit
-  transportCharge Float @default(0)
+  transportCharge Float         @default(0)
   /// Cost of goods at the time of sale
-  costTotal   Float    @default(0)
-  cashAmount   Float   @default(0)
-  onlineAmount Float   @default(0)
+  costTotal       Float         @default(0)
+  cashAmount      Float         @default(0)
+  onlineAmount    Float         @default(0)
   /// Left unpaid on this bill (wholesale credit)
-  dueAmount   Float    @default(0)
-  dueDate     DateTime?
-  note        String   @default("")
+  dueAmount       Float         @default(0)
+  dueDate         DateTime?
+  note            String        @default("")
   /// Set by the device per submit; a repeated submit returns the same sale
-  clientRef   String?  @unique
-  voidedAt    DateTime?
-  voidReason  String?
+  clientRef       String?       @unique
+  voidedAt        DateTime?
+  voidReason      String?
   createdByUserId String?
   createdByName   String?
-  createdAt   DateTime @default(now())
+  createdAt       DateTime      @default(now())
   /// Last time the bill was edited (items, payment or customer changed)
-  editedAt     DateTime?
-  editedByName String?
-  customer    AccCustomer? @relation(fields: [customerId], references: [id])
-  items       AccSaleItem[]
+  editedAt        DateTime?
+  editedByName    String?
+  customer        AccCustomer?  @relation(fields: [customerId], references: [id])
+  items           AccSaleItem[]
 
   @@index([saleDate])
   @@index([kind])
@@ -675,21 +675,21 @@ model AccSale {
 }
 
 model AccSaleItem {
-  id         String   @id @default(cuid())
-  saleId     String
-  productId  String?
-  name       String
-  categoryName String @default("")
+  id           String      @id @default(cuid())
+  saleId       String
+  productId    String?
+  name         String
+  categoryName String      @default("")
   /// Phone model picked at sale time (product breakdown), if any
-  model      String   @default("")
-  qty        Int
-  rate       Float
-  amount     Float
-  unitCost   Float    @default(0)
+  model        String      @default("")
+  qty          Int
+  rate         Float
+  amount       Float
+  unitCost     Float       @default(0)
   /// Where this line's pieces were taken from: SHOP | GODOWN (null = bill's soldFrom)
-  soldFrom   String?
-  sale       AccSale  @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  product    AccProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  soldFrom     String?
+  sale         AccSale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product      AccProduct? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@index([saleId])
   @@index([productId])
@@ -697,16 +697,16 @@ model AccSaleItem {
 
 /// Money received from a wholesale customer against their balance.
 model AccPayment {
-  id         String   @id @default(cuid())
-  customerId String
-  amount     Float
+  id            String      @id @default(cuid())
+  customerId    String
+  amount        Float
   /// CASH | UPI | BANK | CHEQUE | DISCOUNT (written off)
-  method     String
-  paidAt     DateTime @default(now())
-  note       String   @default("")
+  method        String
+  paidAt        DateTime    @default(now())
+  note          String      @default("")
   createdByName String?
-  createdAt  DateTime @default(now())
-  customer   AccCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+  customer      AccCustomer @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
   @@index([customerId])
   @@index([paidAt])
@@ -714,22 +714,22 @@ model AccPayment {
 
 /// Supplier group (e.g. Delhi market, Nagpur, Local) for sorting the list.
 model AccSupplierGroup {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  color     String   @default("#5d73b6")
-  createdAt DateTime @default(now())
+  id        String        @id @default(cuid())
+  name      String        @unique
+  color     String        @default("#5d73b6")
+  createdAt DateTime      @default(now())
   suppliers AccSupplier[]
 }
 
 model AccSupplier {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  phone     String   @default("")
-  city      String   @default("")
-  address   String   @default("")
+  id        String               @id @default(cuid())
+  name      String               @unique
+  phone     String               @default("")
+  city      String               @default("")
+  address   String               @default("")
   groupId   String?
-  createdAt DateTime @default(now())
-  group     AccSupplierGroup? @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  createdAt DateTime             @default(now())
+  group     AccSupplierGroup?    @relation(fields: [groupId], references: [id], onDelete: SetNull)
   purchases AccPurchase[]
   payments  AccSupplierPayment[]
 
@@ -738,23 +738,23 @@ model AccSupplier {
 
 /// Stock bought in one go (from a supplier or opening stock).
 model AccPurchase {
-  id           String   @id @default(cuid())
-  supplierId   String?
-  purchaseDate DateTime @default(now())
-  billNo       String   @default("")
-  total        Float    @default(0)
-  note         String   @default("")
+  id            String            @id @default(cuid())
+  supplierId    String?
+  purchaseDate  DateTime          @default(now())
+  billNo        String            @default("")
+  total         Float             @default(0)
+  note          String            @default("")
   createdByName String?
-  createdAt    DateTime @default(now())
-  supplier     AccSupplier? @relation(fields: [supplierId], references: [id])
-  items        AccPurchaseItem[]
+  createdAt     DateTime          @default(now())
+  supplier      AccSupplier?      @relation(fields: [supplierId], references: [id])
+  items         AccPurchaseItem[]
 
   @@index([supplierId])
   @@index([purchaseDate])
 }
 
 model AccPurchaseItem {
-  id         String   @id @default(cuid())
+  id         String      @id @default(cuid())
   purchaseId String
   productId  String
   qty        Int
@@ -767,15 +767,15 @@ model AccPurchaseItem {
 }
 
 model AccSupplierPayment {
-  id         String   @id @default(cuid())
+  id         String      @id @default(cuid())
   supplierId String
   amount     Float
   method     String
-  paidAt     DateTime @default(now())
+  paidAt     DateTime    @default(now())
   /// UTR / cheque no., to match the bank statement
-  reference  String   @default("")
-  note       String   @default("")
-  createdAt  DateTime @default(now())
+  reference  String      @default("")
+  note       String      @default("")
+  createdAt  DateTime    @default(now())
   supplier   AccSupplier @relation(fields: [supplierId], references: [id], onDelete: Cascade)
 
   @@index([supplierId])
@@ -789,42 +789,42 @@ model AccCounter {
 
 /// A shop worker (no login of their own): attendance and money given are tracked.
 model Staff {
-  id        String   @id @default(cuid())
-  name      String
-  phone     String   @default("")
-  active    Boolean  @default(true)
+  id            String            @id @default(cuid())
+  name          String
+  phone         String            @default("")
+  active        Boolean           @default(true)
   /// Auto salary: on salaryDay each month, salaryAmount is added as a SALARY entry
-  autoSalary    Boolean @default(false)
-  salaryAmount  Float   @default(0)
+  autoSalary    Boolean           @default(false)
+  salaryAmount  Float             @default(0)
   /// 1–31 (short months use their last day)
-  salaryDay     Int     @default(1)
+  salaryDay     Int               @default(1)
   /// CASH | ONLINE
-  salaryMode    String  @default("CASH")
+  salaryMode    String            @default("CASH")
   /// yyyy-mm-dd the auto salary was turned on (nothing before it is added)
-  autoSince     String  @default("")
+  autoSince     String            @default("")
   /// yyyy-mm of the last month handled (an entry deleted by hand is not re-added)
-  lastAutoMonth String  @default("")
-  createdAt DateTime @default(now())
-  attendance StaffAttendance[]
-  payments   StaffPayment[]
+  lastAutoMonth String            @default("")
+  createdAt     DateTime          @default(now())
+  attendance    StaffAttendance[]
+  payments      StaffPayment[]
 }
 
 /// One day of attendance. Days with no row before today count as absent.
 model StaffAttendance {
-  id        String   @id @default(cuid())
-  staffId   String
+  id           String   @id @default(cuid())
+  staffId      String
   /// yyyy-mm-dd (India time)
-  day       String
+  day          String
   /// FULL | HALF
-  kind      String
+  kind         String
   /// Small JPEG (data URL) taken when marking; admins can view it.
-  photo     String?
+  photo        String?
   /// Marked for a past day (or changed) with the admin password.
-  byAdmin   Boolean  @default(false)
+  byAdmin      Boolean  @default(false)
   markedByName String?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  staff        Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
 
   @@unique([staffId, day])
   @@index([day])
@@ -832,21 +832,21 @@ model StaffAttendance {
 
 /// Money given to a staff member: advance or salary, entered by hand.
 model StaffPayment {
-  id        String   @id @default(cuid())
-  staffId   String
-  amount    Float
+  id            String   @id @default(cuid())
+  staffId       String
+  amount        Float
   /// yyyy-mm-dd
-  day       String
+  day           String
   /// ADVANCE | SALARY | OTHER
-  kind      String   @default("ADVANCE")
+  kind          String   @default("ADVANCE")
   /// CASH | ONLINE
-  mode      String   @default("CASH")
-  note      String   @default("")
+  mode          String   @default("CASH")
+  note          String   @default("")
   /// Added by the auto salary
-  auto      Boolean  @default(false)
+  auto          Boolean  @default(false)
   createdByName String?
-  createdAt DateTime @default(now())
-  staff     Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
+  staff         Staff    @relation(fields: [staffId], references: [id], onDelete: Cascade)
 
   @@index([staffId, day])
 }
@@ -854,13 +854,13 @@ model StaffPayment {
 /// A storage box for covers in the shop (e.g. A1). Boxes come in grids
 /// (rows lettered A, B, C…, columns numbered 1, 2, 3…) or as single boxes.
 model AccBox {
-  id        String   @id @default(cuid())
-  code      String   @unique
+  id        String       @id @default(cuid())
+  code      String       @unique
   /// Grid name the box belongs to ("Main", "Grid 2", "Single")
-  grid      String   @default("Main")
-  row       Int      @default(0)
-  col       Int      @default(0)
-  createdAt DateTime @default(now())
+  grid      String       @default("Main")
+  row       Int          @default(0)
+  col       Int          @default(0)
+  createdAt DateTime     @default(now())
   items     AccBoxItem[]
 }
 
@@ -868,15 +868,49 @@ model AccBox {
 /// segregated for ("" = the not-segregated pile). Location only; the
 /// count comes from the product's stock.
 model AccBoxItem {
-  id        String   @id @default(cuid())
+  id        String     @id @default(cuid())
   boxId     String
   productId String
-  model     String   @default("")
+  model     String     @default("")
   /// Which lot of that model (0 = first "iPhone 15 Pro", 1 = the second one…)
-  lot       Int      @default(0)
-  createdAt DateTime @default(now())
+  lot       Int        @default(0)
+  createdAt DateTime   @default(now())
   box       AccBox     @relation(fields: [boxId], references: [id], onDelete: Cascade)
   product   AccProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([productId])
+}
+
+/// Someone the owner has borrowed money from (Loans).
+model AccLender {
+  id        String         @id @default(cuid())
+  name      String
+  phone     String         @default("")
+  note      String         @default("")
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  entries   AccLoanEntry[]
+}
+
+/// One line on a lender's account.
+/// kind: BORROW (money taken, with ratePct % per month) | PAY_PRINCIPAL |
+/// PAY_INTEREST | INTEREST (added automatically every 30 days per loan).
+model AccLoanEntry {
+  id            String    @id @default(cuid())
+  lenderId      String
+  kind          String
+  amount        Float
+  /// BORROW: interest % per month on this money
+  ratePct       Float     @default(0)
+  date          DateTime
+  note          String    @default("")
+  /// INTEREST: the BORROW entry it is for, and which 30-day period (1, 2, …)
+  loanId        String?
+  cycle         Int       @default(0)
+  createdByName String?
+  createdAt     DateTime  @default(now())
+  lender        AccLender @relation(fields: [lenderId], references: [id], onDelete: Cascade)
+
+  @@index([lenderId])
+  @@index([loanId])
 }

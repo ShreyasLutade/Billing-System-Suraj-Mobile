@@ -379,6 +379,36 @@ function qs(params: Record<string, string | number | boolean | undefined | null>
   return text ? `?${text}` : "";
 }
 
+/* ---------------- loans (money the owner has borrowed) ---------------- */
+export type LoanKind = "BORROW" | "PAY_PRINCIPAL" | "PAY_INTEREST" | "INTEREST";
+export type LoanSummary = {
+  borrowed: number;
+  paidPrincipal: number;
+  principal: number;
+  interest: number;
+  paidInterest: number;
+  interestDue: number;
+  total: number;
+  paidTotal: number;
+  monthlyInterest: number;
+  nextInterestDate: string | null;
+};
+export type LoanEntry = {
+  id: string;
+  kind: LoanKind;
+  amount: number;
+  ratePct: number;
+  date: string;
+  note: string;
+  cycle: number;
+  loanId: string | null;
+  createdByName: string | null;
+  /** Still owed after this entry. */
+  balance: number;
+};
+export type LenderRow = { id: string; name: string; phone: string; note: string; lastEntryAt: string | null; summary: LoanSummary };
+export type LenderDetail = { id: string; name: string; phone: string; note: string; summary: LoanSummary; entries: LoanEntry[] };
+
 const post = <T>(path: string, body: unknown) =>
   apiRequest<{ data: T }>(path, { method: "POST", body: JSON.stringify(body) });
 const put = <T>(path: string, body: unknown) =>
@@ -516,6 +546,16 @@ export const accApi = {
   }) => post<{ id: string; productIds?: string[] }>("/acc/purchases", body),
 
   analytics: (q: PeriodQuery) => apiRequest<{ data: AccAnalytics }>(`/acc/analytics${qs(q)}`),
+  loans: () => apiRequest<{ data: LenderRow[] }>("/acc/loans"),
+  loan: (id: string) => apiRequest<{ data: LenderDetail }>(`/acc/loans/${id}`),
+  addLender: (body: { name: string; phone: string; note?: string; amount?: number; ratePct?: number; date?: string }) =>
+    post<LenderDetail>("/acc/loans", body),
+  updateLender: (id: string, body: { name: string; phone: string; note?: string }) => put<LenderDetail>(`/acc/loans/${id}`, body),
+  deleteLender: (id: string) => apiRequest<{ ok: boolean }>(`/acc/loans/${id}`, { method: "DELETE" }),
+  addLoanEntry: (id: string, body: { kind: Exclude<LoanKind, "INTEREST">; amount: number; ratePct?: number; date?: string; note?: string }) =>
+    post<LenderDetail>(`/acc/loans/${id}/entries`, body),
+  deleteLoanEntry: (id: string, entryId: string) =>
+    apiRequest<{ data: LenderDetail }>(`/acc/loans/${id}/entries/${entryId}`, { method: "DELETE" }),
   pendingCosts: () => apiRequest<{ data: AccPendingCost[] }>("/acc/pending-costs"),
   setPendingCost: (itemId: string, body: { unitCost: number; sellingPrice?: number; wholesalePrice?: number }) =>
     put<{ ok: boolean }>(`/acc/purchase-items/${itemId}/cost`, body),

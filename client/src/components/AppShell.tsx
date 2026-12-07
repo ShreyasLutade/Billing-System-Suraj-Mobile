@@ -35,6 +35,7 @@ import {
   Wallet,
   Wrench,
   X,
+  Landmark,
 } from "lucide-react";
 import clsx from "clsx";
 import { useAuth } from "../auth/AuthContext";
@@ -229,6 +230,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
         { to: "/acc/pending-cost", label: "Pending cost", icon: Tag, desktopOnly: true },
         { to: "/acc/dues", label: "Dues", icon: Wallet },
         ...(isAdmin ? [{ to: "/acc/analytics", label: "Analytics", icon: BarChart3 }] : []),
+        ...(isAdmin ? [{ to: "/acc/loans", label: "Loans", icon: Landmark, desktopOnly: true }] : []),
       ]
     : isRepair
     ? [
@@ -351,6 +353,18 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                   {theme === "dark" ? <Sun /> : <Moon />}
                   {theme === "dark" ? "Light mode" : "Dark mode"}
                 </button>
+                {isAcc && isAdmin ? (
+                  <Link
+                    to="/acc/loans"
+                    onClick={() => {
+                      onMainNavClick();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="babu-utility-button tone-violet"
+                  >
+                    <Landmark /> Loans
+                  </Link>
+                ) : null}
                 {isAcc ? (
                   <Link
                     to="/acc/settings"

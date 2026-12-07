@@ -49,6 +49,7 @@ import { AccDuesPage, AccCustomerPage } from "./acc/AccDuesPage";
 import { AccAnalyticsPage } from "./acc/AccAnalyticsPage";
 import { AccOldDuePage } from "./acc/AccOldDuePage";
 import { AccPendingCostPage } from "./acc/AccPendingCostPage";
+import { AccLoanDetailPage, AccLoansPage } from "./acc/AccLoansPage";
 import { AccCategoriesPage, AccGroupsSettingsPage, AccSettingsPage } from "./acc/AccSettingsPage";
 
 export default function App() {
@@ -93,6 +94,8 @@ export default function App() {
                       <Route path="covers" element={<AccCoverBoxesPage />} />
                       <Route path="suppliers" element={<AccSuppliersPage />} />
                       <Route path="pending-cost" element={<AccPendingCostPage />} />
+                      <Route path="loans" element={<AccLoansPage />} />
+                      <Route path="loans/:id" element={<AccLoanDetailPage />} />
                       <Route path="suppliers/:id" element={<AccSupplierPage />} />
                       <Route path="dues" element={<AccDuesPage />} />
                       <Route path="dues/old" element={<AccOldDuePage />} />

@@ -13391,3 +13391,334 @@ html.dark .acc {
 .acc .acc-pc-pdf {
   margin-left: auto;
 }
+
+/* ================= Loans (money the owner has borrowed) ================= */
+.acc {
+  --loan-red: #d93a3f;
+  --loan-green: #0e9e76;
+  --loan-amber: #c77700;
+}
+.acc .acc-loans { max-width: 720px; }
+
+.acc .acc-loan-add svg { width: 16px; height: 16px; }
+.acc .acc-loans .acc-title-row { display: flex; align-items: center; gap: 10px; }
+.acc .acc-loans .acc-title-row .acc-loan-add { margin-left: auto; }
+
+/* Totals card on the list */
+.acc .acc-loan-hero,
+.acc .acc-loan-balance {
+  position: relative;
+  overflow: hidden;
+  margin: 10px 0 14px;
+  padding: 16px 16px 14px;
+  border: 1px solid var(--a-line);
+  border-radius: 18px;
+  background: var(--a-card);
+  box-shadow: 0 10px 30px -22px rgba(15, 23, 42, 0.45);
+}
+.acc .acc-loan-hero::before,
+.acc .acc-loan-balance::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 4px;
+  background: linear-gradient(90deg, var(--loan-red), #f0716f);
+}
+.acc .acc-loan-balance.is-settled::before { background: linear-gradient(90deg, var(--loan-green), #34c59a); }
+
+.acc .acc-loan-hero-label,
+.acc .acc-loan-balance-label {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--a-muted);
+}
+.acc .acc-loan-hero-total,
+.acc .acc-loan-balance strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--loan-red);
+  font-variant-numeric: tabular-nums;
+}
+.acc .acc-loan-balance.is-settled strong { color: var(--loan-green); }
+.acc .acc-loan-hero-sub,
+.acc .acc-loan-balance-split {
+  display: block;
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--a-muted);
+}
+.acc .acc-loan-balance-split i { font-style: normal; margin: 0 2px; }
+.acc .acc-loan-balance-split em { font-style: normal; font-weight: 700; color: var(--loan-red); }
+
+.acc .acc-loan-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.acc .acc-loan-stats > span {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--a-field);
+  min-width: 0;
+}
+.acc .acc-loan-stats small {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--a-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.acc .acc-loan-stats b {
+  display: block;
+  margin-top: 1px;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--a-ink);
+  font-variant-numeric: tabular-nums;
+}
+.acc .acc-loan-stats .is-red b { color: var(--loan-red); }
+.acc .acc-loan-stats .is-green b { color: var(--loan-green); }
+.acc .acc-loan-stats .is-amber b { color: var(--loan-amber); }
+
+.acc .acc-loan-search { margin-bottom: 10px; }
+.acc .acc-loan-loading { display: grid; place-items: center; padding: 40px 0; color: var(--a-muted); }
+
+/* Person cards */
+.acc .acc-loan-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.acc .acc-loan-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--a-line);
+  border-radius: 16px;
+  background: var(--a-card);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+.acc .acc-loan-card:hover { border-color: color-mix(in srgb, var(--loan-red) 35%, var(--a-line)); box-shadow: 0 8px 22px -18px rgba(15, 23, 42, 0.5); }
+.acc .acc-loan-card:active { transform: scale(0.99); }
+.acc .acc-loan-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.acc .acc-loan-avatar.is-big { width: 48px; height: 48px; border-radius: 16px; font-size: 17px; }
+.acc .acc-loan-card-text { min-width: 0; flex: 1; }
+.acc .acc-loan-card-text strong { display: block; font-size: 15px; font-weight: 700; color: var(--a-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc .acc-loan-card-text small { display: block; margin-top: 2px; font-size: 12px; color: var(--a-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc .acc-loan-card-amt { text-align: right; flex: none; }
+.acc .acc-loan-card-amt b { display: block; font-size: 16px; font-weight: 800; color: var(--loan-red); font-variant-numeric: tabular-nums; }
+.acc .acc-loan-card-amt small { display: block; margin-top: 1px; font-size: 10.5px; font-weight: 600; color: var(--loan-amber); }
+.acc .acc-loan-card.is-settled .acc-loan-card-amt b { color: var(--loan-green); font-size: 13px; }
+.acc .acc-loan-card.is-settled { opacity: 0.78; }
+.acc .acc-loan-none { padding: 18px; text-align: center; font-size: 13px; color: var(--a-muted); }
+
+/* Person page header */
+.acc .acc-loan-head { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.acc .acc-loan-head-text { min-width: 0; flex: 1; }
+.acc .acc-loan-head-text h1 { margin: 0; font-size: 20px; font-weight: 800; line-height: 1.15; color: var(--a-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc .acc-loan-head-text small { font-size: 12.5px; color: var(--a-muted); font-variant-numeric: tabular-nums; }
+.acc .acc-loan-head-actions { display: flex; gap: 6px; flex: none; }
+.acc .acc-loan-head-actions a,
+.acc .acc-loan-head-actions button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--a-line);
+  border-radius: 11px;
+  background: var(--a-card);
+  color: var(--a-ink);
+  cursor: pointer;
+}
+.acc .acc-loan-head-actions svg { width: 17px; height: 17px; }
+.acc .acc-loan-head-actions .is-red { color: var(--loan-red); }
+
+/* Entries table: Entry | Taken (red) | Paid (green) */
+.acc .acc-loan-entries-head { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 4px 6px; }
+.acc .acc-loan-entries-head h2,
+.acc .acc-loan-entries-head small { margin: 0; font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--a-muted); }
+.acc .acc-loan-table { overflow: hidden; border: 1px solid var(--a-line); border-radius: 16px; background: var(--a-card); }
+.acc .acc-loan-table ol { margin: 0; padding: 0; list-style: none; }
+.acc .acc-loan-tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 92px 92px;
+  align-items: stretch;
+  border-top: 1px solid var(--a-line);
+}
+.acc .acc-loan-tr.is-head {
+  border-top: 0;
+  background: var(--a-field);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--a-muted);
+}
+.acc .acc-loan-tr.is-head span { padding: 8px 12px; }
+.acc .acc-loan-tr.is-head span:nth-child(n + 2) { text-align: right; }
+.acc .acc-loan-tr.is-head span:nth-child(2) { color: var(--loan-red); }
+.acc .acc-loan-tr.is-head span:nth-child(3) { color: var(--loan-green); }
+.acc .acc-loan-entry { position: relative; min-width: 0; padding: 9px 28px 9px 12px; }
+.acc .acc-loan-entry b { display: flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 650; color: var(--a-ink); white-space: nowrap; overflow: hidden; }
+.acc .acc-loan-entry b i { font-style: normal; font-weight: 600; color: var(--a-muted); }
+.acc .acc-loan-entry small { display: block; margin-top: 1px; font-size: 11px; color: var(--a-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acc .acc-loan-tag { padding: 0 6px; border-radius: 6px; background: color-mix(in srgb, var(--loan-amber) 14%, var(--a-card)); color: var(--loan-amber); font-size: 10px; font-style: normal; font-weight: 800; line-height: 16px; }
+.acc .acc-loan-took,
+.acc .acc-loan-paid {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 12px;
+  font-size: 13.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.acc .acc-loan-took { color: var(--loan-red); background: color-mix(in srgb, var(--loan-red) 5%, transparent); }
+.acc .acc-loan-paid { color: var(--loan-green); background: color-mix(in srgb, var(--loan-green) 5%, transparent); }
+.acc .acc-loan-tr.is-interest .acc-loan-took { color: var(--loan-amber); }
+.acc .acc-loan-del {
+  position: absolute;
+  top: 8px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--a-muted);
+  opacity: 0.55;
+  cursor: pointer;
+}
+.acc .acc-loan-del:hover { opacity: 1; color: var(--loan-red); background: color-mix(in srgb, var(--loan-red) 10%, transparent); }
+.acc .acc-loan-del svg { width: 13px; height: 13px; }
+
+/* Red / green buttons stay at the bottom of the screen */
+.acc .acc-loan-bar {
+  position: sticky;
+  bottom: 8px;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 14px;
+  padding: 8px;
+  border: 1px solid var(--a-line);
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--a-card) 92%, transparent);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 30px -18px rgba(15, 23, 42, 0.55);
+}
+.acc .acc-loan-bar button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  border: 0;
+  border-radius: 13px;
+  color: #fff;
+  font-size: 14.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.acc .acc-loan-bar button svg { width: 18px; height: 18px; }
+.acc .acc-loan-bar .is-took { background: var(--loan-red); box-shadow: 0 8px 18px -10px rgba(217, 58, 63, 0.9); }
+.acc .acc-loan-bar .is-paid { background: var(--loan-green); box-shadow: 0 8px 18px -10px rgba(14, 158, 118, 0.9); }
+.acc .acc-loan-bar button:disabled { opacity: 0.45; box-shadow: none; cursor: default; }
+
+/* Forms in the sheets */
+.acc .acc-loan-form { display: grid; gap: 12px; }
+.acc .acc-loan-row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.acc .acc-loan-field { display: grid; gap: 5px; min-width: 0; }
+.acc .acc-loan-field > span:first-child { font-size: 12px; font-weight: 700; color: var(--a-muted); }
+.acc .acc-loan-field.is-red > span:first-child { color: var(--loan-red); }
+.acc .acc-loan-field.is-green > span:first-child { color: var(--loan-green); }
+.acc .acc-loan-field.is-amber > span:first-child { color: var(--loan-amber); }
+.acc .acc-loan-field input {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid var(--a-line);
+  border-radius: 12px;
+  background: var(--a-card);
+  color: var(--a-ink);
+  font-size: 15px;
+  font-weight: 600;
+  outline: none;
+}
+.acc .acc-loan-field input:focus { border-color: var(--a-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-accent) 16%, transparent); }
+.acc .acc-loan-money { position: relative; display: flex; align-items: center; }
+.acc .acc-loan-money b { position: absolute; left: 12px; font-size: 15px; font-weight: 700; color: var(--a-muted); pointer-events: none; }
+.acc .acc-loan-money input { padding-left: 28px; font-variant-numeric: tabular-nums; }
+.acc .acc-loan-money.is-suffix b { left: auto; right: 12px; }
+.acc .acc-loan-money.is-suffix input { padding-left: 12px; padding-right: 28px; }
+.acc .acc-loan-money.is-big input { height: 52px; font-size: 20px; font-weight: 800; }
+.acc .acc-loan-divider { margin-top: 2px; padding-top: 10px; border-top: 1px dashed var(--a-line); font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--a-muted); }
+.acc .acc-loan-hint { display: flex; align-items: center; gap: 6px; margin: -4px 2px 0; font-size: 12px; color: var(--a-muted); }
+.acc .acc-loan-hint svg { width: 14px; height: 14px; flex: none; }
+.acc .acc-loan-chip {
+  justify-self: start;
+  margin-top: -4px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--loan-green) 40%, var(--a-line));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--loan-green) 8%, var(--a-card));
+  color: var(--loan-green);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.acc .acc-loan-towards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acc .acc-loan-towards button {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1.5px solid var(--a-line);
+  border-radius: 13px;
+  background: var(--a-card);
+  text-align: left;
+  cursor: pointer;
+}
+.acc .acc-loan-towards span { font-size: 13.5px; font-weight: 700; color: var(--a-ink); }
+.acc .acc-loan-towards b { font-size: 12px; font-weight: 600; color: var(--a-muted); }
+.acc .acc-loan-towards .is-on { border-color: var(--loan-green); background: color-mix(in srgb, var(--loan-green) 9%, var(--a-card)); }
+.acc .acc-loan-towards .is-on span { color: var(--loan-green); }
+.acc .acc-loan-towards button:disabled { opacity: 0.45; cursor: default; }
+.acc .acc-loan-save,
+.acc .acc-loan-sheet-save { width: 100%; height: 46px; }
+.acc .acc-loan-sheet-save { border: 0; border-radius: 13px; color: #fff; font-size: 15px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.acc .acc-loan-sheet-save.is-took { background: #d93a3f; }
+.acc .acc-loan-sheet-save.is-paid { background: #0e9e76; }
+
+@media (max-width: 420px) {
+  .acc .acc-loan-tr { grid-template-columns: minmax(0, 1fr) 80px 80px; }
+  .acc .acc-loan-took,
+  .acc .acc-loan-paid { padding: 0 8px; font-size: 12.5px; }
+  .acc .acc-loan-hero-total,
+  .acc .acc-loan-balance strong { font-size: 27px; }
+}
+.acc .acc-loan-remove { color: var(--loan-red); }
