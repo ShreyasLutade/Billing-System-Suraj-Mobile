@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { useVisualViewportStyle } from "../hooks/useVisualViewport";
 import { createPortal } from "react-dom";
 import { Outlet } from "react-router-dom";
 import clsx from "clsx";
@@ -500,6 +501,8 @@ export function Sheet({
   const closingRef = useRef(false);
   const [closing, setClosing] = useState(false);
   closeRef.current = onClose;
+  // Phones: sit on top of the keyboard instead of sliding under it.
+  const viewportStyle = useVisualViewportStyle(open);
   const requestClose = () => {
     if (!centered) {
       closeRef.current();
@@ -532,7 +535,11 @@ export function Sheet({
   }, [open]);
   if (!open) return null;
   return createPortal(
-    <div className={clsx("acc acc-sheet-backdrop", centered && "is-centered", closing && "is-closing")} onClick={requestClose}>
+    <div
+      className={clsx("acc acc-sheet-backdrop", centered && "is-centered", closing && "is-closing", viewportStyle && "is-fit")}
+      style={viewportStyle}
+      onClick={requestClose}
+    >
       <div
         className={clsx("acc-sheet", wide && "is-wide", centered && "is-centered", closing && "is-closing", className)}
         role="dialog"

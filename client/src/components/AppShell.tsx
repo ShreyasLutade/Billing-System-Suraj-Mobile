@@ -91,7 +91,10 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
       Boolean(el?.matches?.("input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, select, [contenteditable=true]"));
     const reveal = () => {
       const el = document.activeElement;
-      if (isField(el)) el.scrollIntoView({ block: "center", behavior: "smooth" });
+      if (!isField(el)) return;
+      // Inside a pop-up only its own list should move, and only if needed.
+      if (el.closest(".acc-sheet")) el.scrollIntoView({ block: "nearest" });
+      else el.scrollIntoView({ block: "center", behavior: "smooth" });
     };
     let wasOpen = false;
     const update = () => {

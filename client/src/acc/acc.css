@@ -13666,7 +13666,7 @@ html.dark .acc {
   border-radius: 12px;
   background: var(--a-card);
   color: var(--a-ink);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 600;
   outline: none;
 }
@@ -13847,3 +13847,9 @@ html.dark .acc {
   background: color-mix(in srgb, var(--a-card) 96%, transparent);
 }
 .acc-page:has(.acc-loan-bar.is-docked) { padding-bottom: 90px; }
+
+/* Phones: pop-up follows the visible screen, so it rests on the keyboard */
+.acc-sheet-backdrop.is-fit { bottom: auto; }
+.acc-sheet-backdrop.is-fit .acc-sheet { max-height: calc(100% - 10px); }
+.keyboard-open .acc-sheet-foot { padding-bottom: 10px; }
+.keyboard-open .acc-sheet { animation: none; }
