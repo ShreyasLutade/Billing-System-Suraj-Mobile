@@ -664,6 +664,54 @@ accSuppliersRouter.get("/pending-costs", async (_req, res, next) => {
   }
 });
 
+/** Pending cost lines as a PDF: product details with blank boxes to fill in by pen. */
+accSuppliersRouter.get("/pending-costs/pdf", async (_req, res, next) => {
+  try {
+    const items = await prisma.accPurchaseItem.findMany({
+      where: { unitCost: 0 },
+      include: {
+        product: { select: { name: true, brand: true, category: { select: { name: true } } } },
+        purchase: { select: { purchaseDate: true, billNo: true, supplier: { select: { name: true } } } },
+      },
+      orderBy: [{ purchase: { purchaseDate: "desc" } }],
+    });
+    const pcs = items.reduce((s, i) => s + i.qty, 0);
+    const pdf = await renderAccPdf({
+      title: "Pending cost price",
+      subtitle: `${items.length} items · ${pcs} pcs · fill in the prices by pen`,
+      sections: [
+        {
+          columns: [
+            { key: "n", label: "#", width: 4, align: "center" },
+            { key: "name", label: "Product", width: 34, keepCase: true },
+            { key: "qty", label: "Qty", width: 7, align: "center" },
+            { key: "cost", label: "Cost price", width: 18, writeIn: true },
+            { key: "sell", label: "Selling price", width: 18, writeIn: true },
+            { key: "wh", label: "Wholesale price", width: 18, writeIn: true },
+          ],
+          rows: items.map((i, idx) => ({
+            cells: { n: String(idx + 1), name: i.product.name, qty: String(i.qty) },
+            sub: {
+              name: [
+                [i.product.category.name, i.product.brand].filter(Boolean).join(" · "),
+                i.purchase.supplier?.name || "Old stock",
+                i.purchase.billNo ? `Bill ${i.purchase.billNo}` : "",
+                pdfDay(i.purchase.purchaseDate),
+              ]
+                .filter(Boolean)
+                .join(" · "),
+            },
+          })),
+          empty: "No pending cost prices.",
+        },
+      ],
+    });
+    sendPdf(res, pdf, "pending-cost-price.pdf");
+  } catch (error) {
+    next(error);
+  }
+});
+
 /** Fill in the cost of one pending line: purchase total, supplier's To pay and product cost follow. */
 accSuppliersRouter.put("/purchase-items/:id/cost", async (req, res, next) => {
   try {

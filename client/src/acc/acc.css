@@ -13386,3 +13386,8 @@ html.dark .acc {
   background: color-mix(in srgb, var(--a-godown, #c2410c) 14%, var(--a-card));
   color: var(--a-godown, #c2410c);
 }
+
+/* Pending cost: PDF button sits at the right of the title */
+.acc .acc-pc-pdf {
+  margin-left: auto;
+}

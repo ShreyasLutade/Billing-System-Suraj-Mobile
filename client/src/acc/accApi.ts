@@ -534,6 +534,7 @@ export const accApi = {
     analytics: (q: PeriodQuery) => downloadAuthed(`/acc/analytics/pdf${qs(q)}`, "accessories-report.pdf"),
     boxes: (boxId?: string) => downloadAuthed(`/acc/boxes/pdf${qs({ boxId })}`, boxId ? "cover-box.pdf" : "cover-boxes.pdf"),
     models: (productId: string) => downloadAuthed(`/acc/products/${productId}/models/pdf`, "cover-models.pdf"),
+    pendingCosts: () => downloadAuthed("/acc/pending-costs/pdf", "pending-cost-price.pdf"),
   },
   sharePdf: {
     boxes: (boxId?: string) => shareAuthed(`/acc/boxes/pdf${qs({ boxId })}`, boxId ? "cover-box.pdf" : "cover-boxes.pdf", "Cover boxes"),

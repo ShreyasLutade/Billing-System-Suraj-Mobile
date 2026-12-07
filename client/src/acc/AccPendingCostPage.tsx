@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Check, Loader2, PackageSearch, Search } from "lucide-react";
+import { Check, FileDown, Loader2, PackageSearch, Search } from "lucide-react";
 import clsx from "clsx";
 import { accApi, type AccPendingCost } from "./accApi";
 import { Empty, errorText, inr, shortDate, toast } from "./shared";
@@ -12,6 +12,7 @@ type Prices = { cost: string; sell: string; wholesale: string };
 export function AccPendingCostPage() {
   const [rows, setRows] = useState<AccPendingCost[] | null>(null);
   const [prices, setPrices] = useState<Record<string, Prices>>({});
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [q, setQ] = useState("");
 
@@ -45,7 +46,17 @@ export function AccPendingCostPage() {
         wholesalePrice: Number(p.wholesale) > 0 ? Number(p.wholesale) : undefined,
       });
       toast(`${row.name}: ${row.qty} × ${inr(cost)} = ${inr(row.qty * cost)}`);
+      // Saved from the keyboard: carry on with the next item's cost price.
+      const i = shown.findIndex((r) => r.id === row.id);
+      const nextId = shown[i + 1]?.id;
       setRows((list) => (list ?? []).filter((r) => r.id !== row.id));
+      if (nextId) {
+        window.setTimeout(() => {
+          const el = document.querySelector<HTMLInputElement>(`input[data-pc-row="${nextId}"][data-pc-field="cost"]`);
+          el?.focus();
+          el?.scrollIntoView({ block: "center", behavior: "smooth" });
+        }, 60);
+      }
     } catch (err) {
       toast(errorText(err), { tone: "error" });
     } finally {
@@ -56,11 +67,27 @@ export function AccPendingCostPage() {
   const shown = (rows ?? []).filter((r) => textMatch(`${r.name} ${r.brand} ${r.categoryName} ${r.supplier?.name ?? ""} ${r.billNo}`, q));
   const totalPcs = (rows ?? []).reduce((a, r) => a + r.qty, 0);
 
+  async function downloadPdf() {
+    setPdfBusy(true);
+    try {
+      await accApi.pdf.pendingCosts();
+    } catch (err) {
+      toast(errorText(err), { tone: "error" });
+    } finally {
+      setPdfBusy(false);
+    }
+  }
+
   return (
     <div className="acc-page acc-pending-cost">
       <div className="acc-title-row">
         <h1>Pending cost price</h1>
         {rows?.length ? <b className="acc-pc-count">{rows.length}</b> : null}
+        {rows?.length ? (
+          <button type="button" className="acc-btn is-small acc-pc-pdf" onClick={() => void downloadPdf()} disabled={pdfBusy}>
+            {pdfBusy ? <Loader2 className="acc-spin" /> : <FileDown />} PDF
+          </button>
+        ) : null}
       </div>
       <p className="acc-hint">
         Stock added without a cost price{rows?.length ? ` · ${rows.length} lines · ${totalPcs} pcs` : ""}. Enter the prices and tap Save.
@@ -120,11 +147,19 @@ export function AccPendingCostPage() {
                           placeholder="0"
                           value={p[key]}
                           onChange={(e) => setField(r.id, { [key]: e.target.value })}
+                          data-pc-field={key}
+                          data-pc-row={r.id}
                           onKeyDown={(e) => {
-                            if (e.key === "Enter" && key === "wholesale") {
-                              e.preventDefault();
-                              void save(r);
-                            }
+                            if (e.key !== "Enter") return;
+                            e.preventDefault();
+                            e.stopPropagation();
+                            // Enter: Cost → Selling → Wholesale → Save
+                            if (key === "wholesale") return void save(r);
+                            const next = e.currentTarget.closest(".acc-pc-fields")?.querySelector<HTMLInputElement>(
+                              `input[data-pc-field="${key === "cost" ? "sell" : "wholesale"}"]`,
+                            );
+                            next?.focus();
+                            next?.select();
                           }}
                           aria-label={`${label} for ${r.name}`}
                         />

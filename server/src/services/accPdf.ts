@@ -18,6 +18,8 @@ export type PdfCol = {
   align?: "left" | "right" | "center";
   /** Print the text as typed (no Title Case), e.g. "iPhone 15". */
   keepCase?: boolean;
+  /** An empty box to fill in with a pen (e.g. a price). */
+  writeIn?: boolean;
 };
 
 export type PdfRow = {
@@ -138,7 +140,7 @@ export function renderAccPdf(report: PdfReport): Promise<Buffer> {
       }
       let stripe = 0;
       for (const row of section.rows) {
-        if (paged && y + ROW_H > bottom) {
+        if (paged && y + rowHeight(row, cols) > bottom) {
           y = newPage();
           y = drawTableHeader(doc, y, cols, width);
         }
@@ -316,6 +318,13 @@ function drawTableHeader(doc: PDFKit.PDFDocument, y: number, cols: PdfCol[], W: 
   return y + 20;
 }
 
+/** Rows with a write-in box are taller, so there is room for handwriting. */
+function rowHeight(row: PdfRow, cols: PdfCol[]) {
+  if (row.kind === "group") return 22;
+  if (cols.some((c) => c.writeIn) && row.kind !== "blank") return 36;
+  return row.sub && Object.values(row.sub).some(Boolean) ? ROW_H + 2 : 20;
+}
+
 function drawRow(doc: PDFKit.PDFDocument, y: number, row: PdfRow, cols: PdfCol[], W: number, stripe: number) {
   if (row.kind === "group") {
     const h = 22;
@@ -331,27 +340,36 @@ function drawRow(doc: PDFKit.PDFDocument, y: number, row: PdfRow, cols: PdfCol[]
   if (row.kind === "subtotal") return drawTotal(doc, y, row.cells, cols, W, "#EEF2F8");
 
   const hasSub = Boolean(row.sub && Object.values(row.sub).some(Boolean));
-  const h = hasSub ? ROW_H + 2 : 20;
+  const h = rowHeight(row, cols);
   if (stripe % 2 === 1) doc.rect(M, y, W, h).fill("#F8FAFD");
   if (row.kind === "blank") {
     // Filler so tables printed side by side end at the same line.
     doc.moveTo(M, y + h).lineTo(M + W, y + h).strokeColor("#E6EAF1").lineWidth(0.5).stroke();
     return y + h;
   }
+  const tall = h > ROW_H + 2;
   let x = M;
   for (const col of cols) {
     const w = col.width - PAD * 2;
+    if (col.writeIn) {
+      // Blank box to write in by hand.
+      doc.roundedRect(x + 4, y + 5, col.width - 8, h - 10, 4).lineWidth(0.8).strokeColor("#9AA4B5").stroke();
+      doc.font(FONT.regular).fontSize(6.5).fillColor("#9AA4B5").text("Rs.", x + 8, y + h - 14, { lineBreak: false });
+      x += col.width;
+      continue;
+    }
     const raw = row.cells[col.key] ?? "";
     const text = col.keepCase ? raw : titleCase(raw);
     doc
       .font(col === cols[0] || col.key === "name" ? FONT.semibold : FONT.regular)
       .fontSize(8)
       .fillColor(row.color?.[col.key] || COLORS.ink)
-      .text(text || "—", x + PAD, y + 6, { width: w, height: 10, align: col.align || "left", lineBreak: false, ellipsis: true });
+      .text(text || "—", x + PAD, y + (tall ? 10 : 6), { width: w, height: 10, align: col.align || "left", lineBreak: false, ellipsis: true });
     const sub = row.sub?.[col.key];
     if (sub) {
-      doc.font(FONT.regular).fontSize(6.8).fillColor(COLORS.muted).text(titleCase(sub), x + PAD, y + 16, {
+      doc.font(FONT.regular).fontSize(6.8).fillColor(COLORS.muted).text(titleCase(sub), x + PAD, y + (tall ? 21 : 16), {
         width: w,
+        height: 9,
         align: col.align || "left",
         lineBreak: false,
         ellipsis: true,
