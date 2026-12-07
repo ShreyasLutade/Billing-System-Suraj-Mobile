@@ -28,6 +28,7 @@ export function AccSupplierPage() {
   const [tab, setTab] = useState<Tab>("statement");
   const [paying, setPaying] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [opening, setOpening] = useState(false);
   const [openPurchase, setOpenPurchase] = useState<string | null>(null);
   const navigate = useNavigate();
   const { isAdmin } = useAuth();
@@ -86,47 +87,63 @@ export function AccSupplierPage() {
     <div className="acc-page acc-supplier-page">
       <BackLink to="/acc/suppliers" historyBack>Suppliers</BackLink>
 
-      <section className="acc-card acc-bill-head">
-        <div>
-          <small>Supplier</small>
-          <h1 className="acc-h1">{data.name}</h1>
-          <span className="acc-bill-meta">{[data.city, data.address, data.phone].filter(Boolean).join(" · ")}</span>
+      <section className="acc-card acc-sp-hero">
+        <div className="acc-sp-top">
+          <span className="acc-sp-avatar">{initials(data.name)}</span>
+          <div className="acc-sp-name">
+            <h1>{data.name}</h1>
+            <small>{[data.city, data.address, data.phone].filter(Boolean).join(" · ") || "Supplier"}</small>
+          </div>
+          <div className="acc-sp-icons">
+            {data.phone ? (
+              <a className="acc-sp-icon" href={`tel:${data.phone}`} aria-label="Call">
+                <Phone />
+              </a>
+            ) : null}
+            <button type="button" className="acc-sp-icon" onClick={() => setEditing(true)} aria-label="Edit supplier">
+              <PencilLine />
+            </button>
+          </div>
         </div>
-        <PdfButton label="Statement" onDownload={() => accApi.pdf.supplier(data.id)} onShare={() => accApi.sharePdf.supplier(data.id)} />
+
+        <div className={clsx("acc-sp-due", data.balance > 0 ? "is-due" : data.balance < 0 ? "is-adv" : "is-clear")}>
+          <div>
+            <small>{data.balance > 0 ? "You have to pay" : data.balance < 0 ? "Paid in advance" : "All settled"}</small>
+            <b>{inr(Math.abs(data.balance))}</b>
+          </div>
+          <PdfButton label="Statement" onDownload={() => accApi.pdf.supplier(data.id)} onShare={() => accApi.sharePdf.supplier(data.id)} />
+        </div>
+        {data.purchased > 0 ? (
+          <div className="acc-sp-progress" aria-hidden>
+            <i style={{ width: `${Math.min(100, (data.paid / data.purchased) * 100)}%` }} />
+          </div>
+        ) : null}
+
+        <div className="acc-sp-stats">
+          <div>
+            <small>Opening</small>
+            <b className="is-amber">{inr(data.openingBalance)}</b>
+          </div>
+          <div>
+            <small>Bought</small>
+            <b>{inr(data.purchased - data.openingBalance)}</b>
+            <em>
+              {plural(data.purchases.filter((p) => !p.previousDue).length, "bill")}
+            </em>
+          </div>
+          <div>
+            <small>Paid</small>
+            <b className="is-green">{inr(data.paid)}</b>
+          </div>
+        </div>
       </section>
 
-      <div className="acc-stat-strip">
-        <div>
-          <small>Bought</small>
-          <b>{inr(data.purchased)}</b>
-        </div>
-        <div>
-          <small>Paid</small>
-          <b className="is-green">{inr(data.paid)}</b>
-        </div>
-        <div>
-          <small>To pay</small>
-          <b className={clsx(data.balance > 0 && "is-red")}>{inr(data.balance)}</b>
-        </div>
-        <div>
-          <small>Purchases</small>
-          <b>
-            {data.purchases.filter((p) => !p.previousDue).length} <span className="acc-stat-sub">· {data.pieces} pcs</span>
-          </b>
-        </div>
-      </div>
-
-      <div className="acc-btn-row is-stretch acc-supplier-actions">
-        <button type="button" className="acc-btn is-primary is-big" onClick={() => setPaying(true)}>
+      <div className="acc-sp-actions">
+        <button type="button" className="acc-btn is-primary" onClick={() => setPaying(true)}>
           <Wallet /> Pay supplier
         </button>
-        {data.phone ? (
-          <a className="acc-btn is-big" href={`tel:${data.phone}`}>
-            <Phone /> Call
-          </a>
-        ) : null}
-        <button type="button" className="acc-btn is-big" onClick={() => setEditing(true)}>
-          <PencilLine /> Edit
+        <button type="button" className="acc-btn" onClick={() => setOpening(true)}>
+          <History /> {data.openingBalance > 0 ? "Edit opening" : "Opening balance"}
         </button>
       </div>
 
@@ -148,10 +165,10 @@ export function AccSupplierPage() {
                 <li key={`${e.kind}-${e.id}`} className={e.kind === "PURCHASE" ? "is-in" : "is-out"}>
                   <span className="acc-tl-icon">{e.kind === "PURCHASE" ? e.previousDue ? <History /> : <PackagePlus /> : <Wallet />}</span>
                   <span className="acc-tl-text">
-                    <strong>{e.previousDue ? "Previous pending amount" : e.kind === "PURCHASE" ? "Stock bought" : "Payment made"}</strong>
+                    <strong>{e.previousDue ? "Opening balance" : e.kind === "PURCHASE" ? "Stock bought" : "Payment made"}</strong>
                     <small>
                       {shortDate(e.date)}
-                      {e.detail && !e.previousDue ? ` · ${e.detail}` : e.previousDue ? " · Opening balance" : ""}
+                      {e.detail && !e.previousDue ? ` · ${e.detail}` : e.previousDue ? " · From before" : ""}
                       {e.reference ? ` · Ref ${e.reference}` : ""}
                     </small>
                   </span>
@@ -186,7 +203,7 @@ export function AccSupplierPage() {
                     <span>
                       <strong>{shortDate(p.purchaseDate)}</strong>
                       <small>
-                        {p.previousDue ? "Previous pending amount · opening balance" : `${plural(p.items.length, "product")} · ${p.pieces} pcs`}
+                        {p.previousDue ? "Opening balance · from before" : `${plural(p.items.length, "product")} · ${p.pieces} pcs`}
                         {p.billNo ? ` · Bill ${p.billNo}` : ""}
                         {p.createdByName ? ` · ${p.createdByName}` : ""}
                       </small>
@@ -244,6 +261,17 @@ export function AccSupplierPage() {
         <Empty title="No payments yet" />
       )}
 
+      <OpeningSheet
+        open={opening}
+        supplier={data}
+        onClose={() => setOpening(false)}
+        onSaved={(d) => {
+          setData(d);
+          setOpening(false);
+          setTab("statement");
+        }}
+      />
+
       <PaySupplierSheet
         open={paying}
         supplier={data}
@@ -297,6 +325,77 @@ export function AccSupplierPage() {
 }
 
 /** Change a supplier's name, mobile, city or address; purchases and payments stay with them. */
+function initials(name: string) {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] || "") + (parts[1]?.[0] || parts[0]?.[1] || "")).toUpperCase() || "S";
+}
+
+/** Money already owed to the supplier before the app (0 removes it). */
+function OpeningSheet({
+  open,
+  supplier,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  supplier: AccSupplierDetail;
+  onClose: () => void;
+  onSaved: (data: AccSupplierDetail) => void;
+}) {
+  const [amount, setAmount] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open) setAmount(supplier.openingBalance ? String(supplier.openingBalance) : "");
+  }, [open, supplier.openingBalance]);
+  const value = Number(amount) || 0;
+  async function save() {
+    if (busy || value < 0) return;
+    setBusy(true);
+    try {
+      const { data } = await accApi.setSupplierOpening(supplier.id, value);
+      toast(value ? `Opening balance ${inr(value)} saved` : "Opening balance removed");
+      onSaved(data);
+    } catch (err) {
+      toast(errorText(err), { tone: "error" });
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Sheet
+      open={open}
+      onClose={() => !busy && onClose()}
+      title="Opening balance"
+      subtitle={`Money you already owed ${supplier.name} before using the app`}
+      footer={
+        <button type="button" className="acc-btn is-primary is-big is-block" onClick={() => void save()} disabled={busy}>
+          {busy ? <Loader2 className="acc-spin" /> : <Check />} {value ? `Save ${inr(value)}` : supplier.openingBalance ? "Remove opening balance" : "Save"}
+        </button>
+      }
+    >
+      <label className="acc-sp-field">
+        <span>Amount to pay from before</span>
+        <span className="acc-sp-money">
+          <b>₹</b>
+          <input
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            inputMode="decimal"
+            type="number"
+            min={0}
+            placeholder="0"
+            autoFocus
+            onKeyDown={(e) => e.key === "Enter" && void save()}
+          />
+        </span>
+      </label>
+      <p className="acc-sp-hint">
+        It shows first in the statement and is added to “To pay”. Change it any time; set 0 to remove it.
+      </p>
+    </Sheet>
+  );
+}
+
 function EditSupplierSheet({
   supplier,
   onClose,

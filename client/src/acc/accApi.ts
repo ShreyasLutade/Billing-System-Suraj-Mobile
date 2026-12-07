@@ -246,6 +246,8 @@ export type AccSupplierDetail = {
   purchased: number;
   paid: number;
   balance: number;
+  /** Money owed from before using the app. */
+  openingBalance: number;
   pieces: number;
   lastPurchaseAt: string | null;
   lastPaymentAt: string | null;
@@ -531,6 +533,7 @@ export const accApi = {
   supplier: (id: string) => apiRequest<{ data: AccSupplierDetail }>(`/acc/suppliers/${id}`),
   createSupplier: (body: AccSupplierInput & { openingBalance?: number }) => post<{ id: string }>("/acc/suppliers", body),
   updateSupplier: (id: string, body: AccSupplierInput) => put<{ id: string }>(`/acc/suppliers/${id}`, body),
+  setSupplierOpening: (id: string, amount: number) => put<AccSupplierDetail>(`/acc/suppliers/${id}/opening-balance`, { amount }),
   paySupplier: (id: string, body: { amount: number; method: string; reference?: string; paidAt?: string; note?: string }) =>
     post(`/acc/suppliers/${id}/payments`, body),
   createPurchase: (body: {

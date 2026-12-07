@@ -136,6 +136,64 @@ accSuppliersRouter.put("/suppliers/:id", async (req, res, next) => {
   }
 });
 
+/**
+ * Set the money already owed to this supplier before using the app.
+ * Kept as one item-less purchase dated before everything else; 0 removes it.
+ */
+accSuppliersRouter.put("/suppliers/:id/opening-balance", async (req, res, next) => {
+  try {
+    const parsed = z.object({ amount: z.coerce.number().min(0).max(100_000_000) }).safeParse(req.body);
+    if (!parsed.success) return badRequest(res, parsed.error);
+    const amount = round2(parsed.data.amount);
+    const id = req.params.id;
+    const supplier = await prisma.accSupplier.findUnique({ where: { id }, select: { createdAt: true } });
+    if (!supplier) {
+      res.status(404).json({ error: "Supplier not found" });
+      return;
+    }
+    await prisma.$transaction(async (tx) => {
+      const existing = await tx.accPurchase.findMany({
+        where: { supplierId: id, items: { none: {} } },
+        orderBy: { purchaseDate: "asc" },
+        select: { id: true },
+      });
+      const [keep, ...extra] = existing;
+      if (extra.length) await tx.accPurchase.deleteMany({ where: { id: { in: extra.map((e) => e.id) } } });
+      if (!amount) {
+        if (keep) await tx.accPurchase.delete({ where: { id: keep.id } });
+        return;
+      }
+      if (keep) {
+        await tx.accPurchase.update({ where: { id: keep.id }, data: { total: amount } });
+        return;
+      }
+      // Date it just before the first purchase / payment so the statement starts with it.
+      const [firstBuy, firstPay] = await Promise.all([
+        tx.accPurchase.findFirst({ where: { supplierId: id }, orderBy: { purchaseDate: "asc" }, select: { purchaseDate: true } }),
+        tx.accSupplierPayment.findFirst({ where: { supplierId: id }, orderBy: { paidAt: "asc" }, select: { paidAt: true } }),
+      ]);
+      const first = Math.min(
+        supplier.createdAt.getTime(),
+        firstBuy?.purchaseDate.getTime() ?? Infinity,
+        firstPay?.paidAt.getTime() ?? Infinity,
+      );
+      await tx.accPurchase.create({
+        data: {
+          supplierId: id,
+          total: amount,
+          note: PREVIOUS_DUE_NOTE,
+          purchaseDate: new Date(first - 60_000),
+          createdByName: req.user?.name || null,
+        },
+      });
+    });
+    const account = await supplierAccount(id);
+    res.json({ data: account });
+  } catch (error) {
+    next(error);
+  }
+});
+
 accSuppliersRouter.get("/suppliers/pdf", async (_req, res, next) => {
   try {
     const rows = await supplierRows();
@@ -246,6 +304,8 @@ async function supplierAccount(id: string) {
     purchased,
     paid,
     balance: round2(purchased - paid),
+    /** Money owed from before using the app (item-less purchases). */
+    openingBalance: round2(supplier.purchases.filter((p) => !p.items.length).reduce((a, p) => a + p.total, 0)),
     pieces: supplier.purchases.reduce((a, p) => a + p.items.reduce((b, i) => b + i.qty, 0), 0),
     lastPurchaseAt: supplier.purchases[0]?.purchaseDate || null,
     lastPaymentAt: supplier.payments[0]?.paidAt || null,

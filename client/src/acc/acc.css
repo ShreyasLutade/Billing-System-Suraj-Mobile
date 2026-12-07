@@ -13853,3 +13853,69 @@ html.dark .acc {
 .acc-sheet-backdrop.is-fit .acc-sheet { max-height: calc(100% - 10px); }
 .keyboard-open .acc-sheet-foot { padding-bottom: 10px; }
 .keyboard-open .acc-sheet { animation: none; }
+
+/* ---------- Supplier page: one summary card ---------- */
+.acc .acc-sp-hero { display: grid; gap: 12px; padding: 14px; }
+.acc .acc-sp-top { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.acc .acc-sp-avatar {
+  display: grid; flex: none; width: 44px; height: 44px; place-items: center;
+  border-radius: 13px; background: linear-gradient(140deg, #1e293b, #334155);
+  color: #fff; font-size: 16px; font-weight: 800; letter-spacing: 0.02em;
+}
+.acc .acc-sp-name { flex: 1; min-width: 0; }
+.acc .acc-sp-name h1 {
+  margin: 0; overflow: hidden; color: var(--a-ink); font-size: 19px; font-weight: 800;
+  line-height: 1.2; text-overflow: ellipsis; white-space: nowrap;
+}
+.acc .acc-sp-name small {
+  display: block; margin-top: 2px; overflow: hidden; color: var(--a-muted);
+  font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap;
+}
+.acc .acc-sp-icons { display: flex; flex: none; gap: 6px; }
+.acc .acc-sp-icon {
+  display: grid; width: 38px; height: 38px; place-items: center;
+  border: 1px solid var(--a-line); border-radius: 11px; background: var(--a-card); color: var(--a-ink);
+}
+.acc .acc-sp-icon svg { width: 17px; height: 17px; }
+
+.acc .acc-sp-due {
+  --t: #dc2626;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 12px 12px 12px 14px; border-radius: 14px;
+  background: color-mix(in srgb, var(--t) 8%, var(--a-card));
+  border: 1px solid color-mix(in srgb, var(--t) 20%, var(--a-line));
+}
+.acc .acc-sp-due.is-adv, .acc .acc-sp-due.is-clear { --t: #059669; }
+.acc .acc-sp-due small { display: block; color: color-mix(in srgb, var(--t) 70%, var(--a-ink)); font-size: 12px; font-weight: 700; letter-spacing: 0.02em; }
+.acc .acc-sp-due b { display: block; margin-top: 2px; color: var(--t); font-size: 26px; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.acc .acc-sp-due .acc-pdf-btns, .acc .acc-sp-due > :last-child { flex: none; }
+
+.acc .acc-sp-progress { height: 5px; margin-top: -4px; overflow: hidden; border-radius: 99px; background: color-mix(in srgb, #dc2626 14%, var(--a-card)); }
+.acc .acc-sp-progress i { display: block; height: 100%; border-radius: inherit; background: #059669; }
+
+.acc .acc-sp-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.acc .acc-sp-stats > div { min-width: 0; padding: 9px 10px; border-radius: 12px; background: var(--a-field, color-mix(in srgb, var(--a-ink) 4%, var(--a-card))); }
+.acc .acc-sp-stats small { display: block; color: var(--a-muted); font-size: 11.5px; font-weight: 600; }
+.acc .acc-sp-stats b {
+  display: block; margin-top: 2px; overflow: hidden; color: var(--a-ink);
+  font-size: 15px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.acc .acc-sp-stats b.is-green { color: #059669; }
+.acc .acc-sp-stats b.is-amber { color: #b45309; }
+.acc .acc-sp-stats em { display: block; overflow: hidden; color: var(--a-muted); font-size: 11px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
+
+.acc .acc-sp-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.acc .acc-sp-actions .acc-btn { justify-content: center; min-height: 46px; margin: 0; font-size: 14.5px; }
+
+.acc .acc-sp-field { display: grid; gap: 6px; }
+.acc .acc-sp-field > span:first-child { color: var(--a-muted); font-size: 12.5px; font-weight: 700; }
+.acc .acc-sp-money { position: relative; display: flex; align-items: center; }
+.acc .acc-sp-money b { position: absolute; left: 14px; color: var(--a-muted); font-size: 20px; font-weight: 700; pointer-events: none; }
+.acc .acc-sp-money input {
+  width: 100%; height: 56px; padding: 0 14px 0 34px; border: 1.5px solid var(--a-line); border-radius: 14px;
+  background: var(--a-card); color: var(--a-ink); font-size: 24px; font-weight: 800; outline: none; font-variant-numeric: tabular-nums;
+}
+.acc .acc-sp-money input:focus { border-color: var(--a-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-accent) 16%, transparent); }
+.acc .acc-sp-hint { margin: 0; color: var(--a-muted); font-size: 12.5px; line-height: 1.45; }
+.acc .acc-sp-due .acc-pdf-actions > span:first-child { display: none; }
+.acc .acc-sp-due .acc-pdf-actions { gap: 6px; }
