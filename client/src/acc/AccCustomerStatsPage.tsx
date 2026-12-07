@@ -5,7 +5,7 @@ import { Loader2, Search } from "lucide-react";
 import { BackLink } from "../components/ui";
 import { textMatch } from "../lib/textMatch";
 import { accApi, type AccCustomerStat } from "./accApi";
-import { Empty, errorText, inr, shortDate, toast } from "./shared";
+import { Empty, errorText, inr, toast } from "./shared";
 
 type SortKey = "value" | "recent" | "gap" | "bills";
 
@@ -24,14 +24,9 @@ function daysSince(value: string) {
   return ist(new Date()) - ist(new Date(value));
 }
 
-/** Short: "Today", "3d ago", "2w ago", "4mo ago", "1y ago". */
+/** Days since last bill: "Today", "1D", "45D", "100D". */
 function agoText(days: number) {
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 14) return `${days}d ago`;
-  if (days < 60) return `${Math.round(days / 7)}w ago`;
-  if (days < 365) return `${Math.round(days / 30)}mo ago`;
-  return `${Math.floor(days / 365)}y ago`;
+  return days <= 0 ? "Today" : `${days}D`;
 }
 
 function initials(text: string) {
@@ -167,7 +162,7 @@ export function AccCustomerStatsPage() {
                     <span className="acc-cust-meta">
                       <em className={clsx("acc-cust-last", tone)}>
                         <i aria-hidden />
-                        {days === null ? "No bills" : r.balance > 0.5 ? agoText(days) : `${agoText(days)} · ${shortDate(r.lastPurchaseAt)}`}
+                        {days === null ? "No bills" : agoText(days)}
                       </em>
                       {r.balance > 0.5 ? <em className="acc-cust-due">Due {inr(r.balance)}</em> : null}
                     </span>
