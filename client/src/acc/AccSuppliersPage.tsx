@@ -678,7 +678,16 @@ export function AccStockInPage() {
     const filled = original.items.flatMap((item) => {
       const product = byId.get(item.productId);
       if (!product) return [];
-      return [{ ...productStockSheetLine(product), qty: String(item.qty), cost: String(item.unitCost), itemId: item.id }];
+      return [
+        {
+          ...productStockSheetLine(product),
+          qty: String(item.qty),
+          cost: String(item.unitCost),
+          sell: product.sellingPrice ? String(product.sellingPrice) : "",
+          wholesale: product.wholesalePrice ? String(product.wholesalePrice) : "",
+          itemId: item.id,
+        },
+      ];
     });
     setLines([...filled, emptyStockSheetLine(), emptyStockSheetLine()]);
   }, [original, catalog]);
@@ -1270,7 +1279,7 @@ function BulkStockSheet({
             <span>Cost / pc ₹</span>
             <span>Selling ₹</span>
             <span>Wholesale ₹</span>
-            <span />
+            <span className="is-amount">Amount</span>
           </div>
           {lines.map((line, rowIndex) => {
             const draft = draftFor(line);
@@ -1435,7 +1444,13 @@ function BulkStockSheet({
                 {[
                   { value: line.qty, patch: "qty" as const, type: "numeric" as const, placeholder: "0" },
                   { value: line.cost, patch: "cost" as const, type: "decimal" as const, placeholder: "0" },
-                  { value: line.sell, patch: "sell" as const, type: "decimal" as const, placeholder: "0" },
+                  {
+                    value: line.sell,
+                    patch: "sell" as const,
+                    type: "decimal" as const,
+                    // Blank keeps the product's current price; show it.
+                    placeholder: line.product?.sellingPrice ? String(line.product.sellingPrice) : "0",
+                  },
                 ].map((field, fieldIndex) => {
                   const columnIndex = fieldIndex + 3;
                   return (
@@ -1466,7 +1481,7 @@ function BulkStockSheet({
                     inputMode="decimal"
                     min="0"
                     value={line.wholesale}
-                    placeholder="0"
+                    placeholder={line.product?.wholesalePrice ? String(line.product.wholesalePrice) : "0"}
                     onChange={(event) => changeLine(rowIndex, (current) => ({ ...current, wholesale: event.target.value }), true)}
                     onKeyDown={(event) => {
                       if (event.key === "Enter") {
@@ -1478,7 +1493,7 @@ function BulkStockSheet({
                   />
                 </div>
                 <div className="acc-stock-sheet-action">
-                  <b>{lineAmount(line) ? inr(lineAmount(line)) : `#${rowIndex + 1}`}</b>
+                  <b className={clsx(lineAmount(line) > 0 && "has-amount")}>{lineAmount(line) ? inr(lineAmount(line)) : "—"}</b>
                   <button
                     type="button"
                     aria-label={`Delete row ${rowIndex + 1}`}
