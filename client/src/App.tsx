@@ -89,6 +89,7 @@ export default function App() {
                       {/* New products are added with their stock on Add stock. */}
                       <Route path="stock/new" element={<Navigate to="/acc/stock/in" replace />} />
                       <Route path="stock/in" element={<AccStockInPage />} />
+                      <Route path="purchases/:purchaseId/edit" element={<AccStockInPage />} />
                       <Route path="stock/:id" element={<AccProductPage />} />
                       <Route path="stock/:id/edit" element={<AccProductFormPage key="edit-product" />} />
                       <Route path="stock/:id/segregate" element={<AccSegregatePage />} />

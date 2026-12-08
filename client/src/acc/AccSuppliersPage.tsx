@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { textMatch } from "../lib/textMatch";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
 import { Archive, Check, ChevronDown, FileDown, Info, Loader2, Plus, Search, Share2, Trash2, Wallet } from "lucide-react";
 import { BackLink, SearchClearButton } from "../components/ui";
@@ -9,6 +9,7 @@ import {
   accApi,
   type AccCategory,
   type AccProduct,
+  type AccPurchaseForEdit,
   type AccSupplier,
   type AccSupplierInput,
 } from "./accApi";
@@ -579,6 +580,8 @@ type InLine = {
   cost: string;
   sell: string;
   wholesale: string;
+  /** Editing a saved purchase: the line it came from. */
+  itemId?: string;
 };
 
 let stockSheetLineId = 0;
@@ -645,6 +648,40 @@ export function AccStockInPage() {
   /** Money already owed to this supplier before this app (opening balance). */
   const [prevOn, setPrevOn] = useState(false);
   const [prevDue, setPrevDue] = useState("");
+  /** Route /acc/purchases/:purchaseId/edit: the saved purchase, opened like a bill. */
+  const { purchaseId } = useParams();
+  const editing = Boolean(purchaseId);
+  const [original, setOriginal] = useState<AccPurchaseForEdit | null>(null);
+  const [billNo, setBillNo] = useState("");
+  const [billDate, setBillDate] = useState("");
+  const [loadError, setLoadError] = useState("");
+  useEffect(() => {
+    if (!purchaseId) return;
+    accApi
+      .purchase(purchaseId)
+      .then(({ data }) => {
+        setOriginal(data);
+        setBillNo(data.billNo);
+        setBillDate(new Date(new Date(data.purchaseDate).getTime() + 330 * 60_000).toISOString().slice(0, 10));
+        if (data.supplier) setSupplierId(data.supplier.id);
+        else setOldStock(true);
+        setToGodown(data.toGodown);
+      })
+      .catch((err) => setLoadError(errorText(err)));
+  }, [purchaseId]);
+  // Fill the rows once both the purchase and the product list are here.
+  const filledRef = useRef(false);
+  useEffect(() => {
+    if (!original || !catalog || filledRef.current) return;
+    filledRef.current = true;
+    const byId = new Map(catalog.products.map((p) => [p.id, p]));
+    const filled = original.items.flatMap((item) => {
+      const product = byId.get(item.productId);
+      if (!product) return [];
+      return [{ ...productStockSheetLine(product), qty: String(item.qty), cost: String(item.unitCost), itemId: item.id }];
+    });
+    setLines([...filled, emptyStockSheetLine(), emptyStockSheetLine()]);
+  }, [original, catalog]);
 
   useEffect(() => {
     accApi
@@ -721,7 +758,7 @@ export function AccStockInPage() {
 
   async function save() {
     if (busy) return;
-    const problem = oldStock
+    const problem = oldStock || editing
       ? ""
       : supplierMode === "NEW"
         ? supplierProblem(newSupplier, suppliers)
@@ -771,12 +808,43 @@ export function AccStockInPage() {
       toast("The same existing product is entered more than once", { tone: "error" });
       return;
     }
-    if (!oldStock && (Number(paid) || 0) > total) {
+    if (!editing && !oldStock && (Number(paid) || 0) > total) {
       toast("Paid amount cannot be more than the purchase total", { tone: "error" });
       return;
     }
-    if (!oldStock && prevOn && !(previousDue > 0)) {
+    if (!editing && !oldStock && prevOn && !(previousDue > 0)) {
       focusInvalid("[data-prev-due]", "Enter the previous pending amount, or turn it off");
+      return;
+    }
+    if (editing && purchaseId) {
+      setBusy(true);
+      try {
+        await accApi.updatePurchase(purchaseId, {
+          billNo: billNo.trim(),
+          date: billDate,
+          items: linesForSave.map(({ line: l }) => ({
+            ...(l.itemId && l.product ? { id: l.itemId } : l.product ? { productId: l.product.id } : {
+              newProduct: {
+                categoryId: l.draft!.categoryId,
+                name: l.draft!.name,
+                brand: l.draft!.brand.trim() || "Local",
+                wholesalePrice: Number(l.wholesale) || 0,
+              },
+            }),
+            qty: Math.floor(Number(l.qty)),
+            unitCost: Number(l.cost) || 0,
+            sellingPrice: Number(l.sell) || undefined,
+            ...(l.product && Number(l.wholesale) > 0 ? { wholesalePrice: Number(l.wholesale) } : {}),
+          })),
+        });
+        toast("Purchase updated", { tone: "success" });
+        void refreshCatalog();
+        navigate(original?.supplier ? `/acc/suppliers/${original.supplier.id}` : "/acc/stock", { replace: true });
+      } catch (err) {
+        toast(errorText(err), { tone: "error" });
+      } finally {
+        setBusy(false);
+      }
       return;
     }
     setBusy(true);
@@ -822,14 +890,35 @@ export function AccStockInPage() {
 
   saveRef.current = save;
 
+  if (editing && (loadError || !original)) {
+    return (
+      <div className="acc-page acc-add-stock">
+        <BackLink to="/acc/suppliers" historyBack>Back</BackLink>
+        {loadError ? <Empty title={loadError} /> : (
+          <div className="acc-loading">
+            <Loader2 className="acc-spin" /> Loading purchase…
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
-    <div className="acc-page acc-add-stock">
-      <BackLink to="/acc/stock" historyBack>Stock</BackLink>
+    <div className={clsx("acc-page acc-add-stock", editing && "is-editing")}>
+      {editing ? (
+        <BackLink to={original?.supplier ? `/acc/suppliers/${original.supplier.id}` : "/acc/stock"} historyBack>
+          {original?.supplier?.name || "Stock"}
+        </BackLink>
+      ) : (
+        <BackLink to="/acc/stock" historyBack>Stock</BackLink>
+      )}
       <div className="acc-stock-header">
         <div>
-          <h1 className="acc-h1">Add stock</h1>
+          <h1 className="acc-h1">{editing ? "Edit purchase" : "Add stock"}</h1>
           <p>
-            {oldStock
+            {editing
+              ? "Change pieces or cost, remove a product, or add more. Stock updates when you save."
+              : oldStock
               ? "Old stock already in your shop: add products, no supplier or payment."
               : "Choose a supplier, add products, and record the payment."}
           </p>
@@ -852,6 +941,7 @@ export function AccStockInPage() {
                 hint={oldStock ? "Old stock: no supplier, nothing to pay" : "Who did this stock come from?"}
               />
               {/* Old stock already in the shop: no supplier card at all. */}
+              {editing ? null : (
               <button
                 type="button"
                 role="switch"
@@ -865,8 +955,14 @@ export function AccStockInPage() {
                   <i />
                 </span>
               </button>
+              )}
             </div>
-            {!oldStock ? (
+            {editing ? (
+              <div className="acc-edit-supplier">
+                <b>{original?.supplier?.name || "Old stock (no supplier)"}</b>
+                <small>{original?.supplier?.phone || (original?.supplier ? "" : "Not added to any supplier balance")}</small>
+              </div>
+            ) : !oldStock ? (
               <SupplierChooser
                 suppliers={suppliers}
                 mode={supplierMode}
@@ -890,8 +986,8 @@ export function AccStockInPage() {
             <StepTitle
               n={3}
               done={total > 0}
-              title={oldStock ? "Summary" : "Payment"}
-              hint={oldStock ? "Old stock: nothing to pay" : "Record what you paid the supplier"}
+              title={editing ? "Bill details" : oldStock ? "Summary" : "Payment"}
+              hint={editing ? "Payments stay as they are (see the supplier page)" : oldStock ? "Old stock: nothing to pay" : "Record what you paid the supplier"}
             />
             <div className="acc-stock-summary">
               <span>
@@ -907,7 +1003,19 @@ export function AccStockInPage() {
                 <b>{inr(total)}</b>
               </span>
             </div>
-            {!oldStock ? (
+            {editing ? (
+              <div className="acc-edit-bill">
+                <label>
+                  <span>Bill no.</span>
+                  <input value={billNo} onChange={(e) => setBillNo(e.target.value)} placeholder="Optional" maxLength={40} />
+                </label>
+                <label>
+                  <span>Date</span>
+                  <input type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} />
+                </label>
+              </div>
+            ) : null}
+            {!oldStock && !editing ? (
             <div className="acc-payment-options is-stock">
               <StockPaymentOption
                 label="Pay later"
@@ -938,7 +1046,7 @@ export function AccStockInPage() {
               />
             </div>
             ) : null}
-            {!oldStock ? (
+            {!oldStock && !editing ? (
               <div className={clsx("acc-prev-due", prevOn && "is-on")}>
                 <label className="acc-prev-due-head">
                   <input type="checkbox" checked={prevOn} onChange={(e) => setPrevOn(e.target.checked)} />
@@ -968,7 +1076,17 @@ export function AccStockInPage() {
                 ) : null}
               </div>
             ) : null}
-            {oldStock ? (
+            {editing ? (
+              original && Math.abs(total - original.total) >= 0.5 ? (
+                <div className={clsx("acc-payment-result", total > original.total ? "is-due" : "is-paid")}>
+                  <span>
+                    {total > original.total ? "Supplier balance goes up" : "Supplier balance goes down"}
+                    <small className="acc-prev-due-split">Was {inr(original.total)}</small>
+                  </span>
+                  <b>{total > original.total ? "+" : "−"}{inr(Math.abs(total - original.total))}</b>
+                </div>
+              ) : null
+            ) : oldStock ? (
               <p className="acc-hint">Not added to any supplier's balance. Stock value counts it.</p>
             ) : total > 0 || previousDue > 0 ? (
               <div className={clsx("acc-payment-result", total - paidNow + previousDue > 0 ? "is-due" : "is-paid")}>
@@ -983,7 +1101,7 @@ export function AccStockInPage() {
                 <b>{inr(Math.max(total - paidNow, 0) + previousDue)}</b>
               </div>
             ) : null}
-            {godown ? (
+            {godown && !editing ? (
             <button
               type="button"
               className={clsx("acc-godown-toggle", toGodown && "is-on")}
@@ -998,7 +1116,7 @@ export function AccStockInPage() {
             </button>
             ) : null}
             <button type="button" className="acc-btn is-primary is-big is-block" onClick={() => void save()} disabled={busy || !enteredLines.length}>
-              {busy ? <Loader2 className="acc-spin" /> : <Check />} Save stock{toGodown ? " to godown" : ""} · {inr(total)}
+              {busy ? <Loader2 className="acc-spin" /> : <Check />} {editing ? "Update purchase" : `Save stock${toGodown ? " to godown" : ""}`} · {inr(total)}
               <kbd className="acc-kbd-hint">Ctrl S</kbd>
             </button>
           </section>

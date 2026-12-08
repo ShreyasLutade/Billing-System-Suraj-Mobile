@@ -236,6 +236,18 @@ export type AccSupplier = {
   lastPaymentAt: string | null;
 };
 
+/** One saved purchase, loaded into the stock screen to edit. */
+export type AccPurchaseForEdit = {
+  id: string;
+  supplier: { id: string; name: string; phone: string } | null;
+  billNo: string;
+  note: string;
+  purchaseDate: string;
+  total: number;
+  toGodown: boolean;
+  items: Array<{ id: string; productId: string; qty: number; unitCost: number }>;
+};
+
 export type AccSupplierDetail = {
   id: string;
   name: string;
@@ -533,8 +545,23 @@ export const accApi = {
   supplier: (id: string) => apiRequest<{ data: AccSupplierDetail }>(`/acc/suppliers/${id}`),
   createSupplier: (body: AccSupplierInput & { openingBalance?: number }) => post<{ id: string }>("/acc/suppliers", body),
   updateSupplier: (id: string, body: AccSupplierInput) => put<{ id: string }>(`/acc/suppliers/${id}`, body),
-  updatePurchase: (id: string, body: { billNo: string; date: string; items: Array<{ id: string; qty: number; unitCost: number }> }) =>
-    put<AccSupplierDetail | null>(`/acc/purchases/${id}`, body),
+  purchase: (id: string) => apiRequest<{ data: AccPurchaseForEdit }>(`/acc/purchases/${id}`),
+  updatePurchase: (
+    id: string,
+    body: {
+      billNo: string;
+      date: string;
+      items: Array<{
+        id?: string;
+        productId?: string;
+        newProduct?: { categoryId: string; name: string; brand?: string; wholesalePrice?: number };
+        qty: number;
+        unitCost: number;
+        sellingPrice?: number;
+        wholesalePrice?: number;
+      }>;
+    },
+  ) => put<AccSupplierDetail | null>(`/acc/purchases/${id}`, body),
   setSupplierOpening: (id: string, amount: number) => put<AccSupplierDetail>(`/acc/suppliers/${id}/opening-balance`, { amount }),
   paySupplier: (id: string, body: { amount: number; method: string; reference?: string; paidAt?: string; note?: string }) =>
     post(`/acc/suppliers/${id}/payments`, body),
