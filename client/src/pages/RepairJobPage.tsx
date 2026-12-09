@@ -535,7 +535,8 @@ export function RepairJobPage() {
     setSharing(true);
     setError(null);
     try {
-      const response = await fetchBackend(api.repairSlipUrl(job.id));
+      // The image-only copy: printer apps (Canon PRINT) can open it.
+      const response = await fetchBackend(`${api.repairSlipUrl(job.id)}&print=1`);
       if (!response.ok) throw new ApiError("Couldn't load the repair slip", response.status);
       const file = new File([await response.blob()], `${job.jobNumber}.pdf`, { type: "application/pdf" });
       const shareData: ShareData = { title: `Repair slip ${job.jobNumber}`, files: [file] };

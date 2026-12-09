@@ -271,7 +271,10 @@ export async function shareAuthed(path: string, fallbackName: string, title: str
   if (typeof navigator.share !== "function") {
     throw new Error("Sharing isn’t supported in this browser. Use the download button instead.");
   }
-  const { blob, filename } = await getAuthedFile(path, fallbackName);
+  // PDFs: share the image-only copy, the only kind printer apps (Canon PRINT) can open.
+  const isPdf = /\.pdf$/i.test(fallbackName);
+  const sharePath = isPdf ? `${path}${path.includes("?") ? "&" : "?"}print=1` : path;
+  const { blob, filename } = await getAuthedFile(sharePath, fallbackName);
   const file = new File([blob], filename, { type: blob.type || "application/pdf" });
   const data: ShareData = { title, text, files: [file] };
   if (typeof navigator.canShare === "function" && !navigator.canShare(data)) {

@@ -1,3 +1,4 @@
+import { printSafePdf } from "./printSafePdf";
 import PDFDocument from "pdfkit";
 import type PDFKit from "pdfkit";
 import { format } from "date-fns";
@@ -420,8 +421,15 @@ function drawFooters(doc: PDFKit.PDFDocument, page: { width: number; height: num
   }
 }
 
-export function sendPdf(res: import("express").Response, pdf: Buffer, filename: string) {
+/**
+ * Send a PDF. `?print=1` (Share / Print on a phone) sends the image-only
+ * copy, which printer apps like Canon PRINT can open; downloads stay vector.
+ */
+export async function sendPdf(res: import("express").Response, pdf: Buffer, filename: string) {
+  const forPrint = res.req?.query?.print === "1";
+  const out = forPrint ? await printSafePdf(pdf) : pdf;
+  if (res.headersSent) return;
   res.setHeader("Content-Type", "application/pdf");
-  res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
-  res.send(pdf);
+  res.setHeader("Content-Disposition", `${forPrint ? "inline" : "attachment"}; filename="${filename}"`);
+  res.send(out);
 }

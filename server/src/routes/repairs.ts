@@ -1,3 +1,4 @@
+import { printSafePdf } from "../services/printSafePdf";
 import { Router, type Request } from "express";
 import multer from "multer";
 import { z } from "zod";
@@ -408,7 +409,9 @@ repairsRouter.get("/:id/slip", async (req, res, next) => {
       res.status(404).json({ error: "Repair job not found" });
       return;
     }
-    const pdf = await buildRepairSlipPdf(row);
+    // Share / print copy is image-only so printer apps can open it.
+    const vector = await buildRepairSlipPdf(row);
+    const pdf = req.query.print === "1" ? await printSafePdf(vector) : vector;
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader(
       "Content-Disposition",
