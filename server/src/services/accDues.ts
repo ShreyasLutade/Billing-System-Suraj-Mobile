@@ -161,12 +161,16 @@ export type DueFilter = {
 /** Customers with their balances, filtered and sorted for the Dues page and PDF. */
 export async function duesList(filter: DueFilter) {
   const q = filter.q?.trim();
-  // A main group stands for itself and all its sub groups.
+  // A main group stands for itself and all its sub groups;
+  // "only:<id>" is just that group (some of its sub groups were unticked).
   const expand = async (ids: string[]) => {
-    const real = ids.filter((id) => id !== "none");
-    if (!real.length) return ids;
-    const subs = await prisma.accCustomerGroup.findMany({ where: { parentId: { in: real } }, select: { id: true } });
-    return [...new Set([...ids, ...subs.map((g) => g.id)])];
+    const only = ids.filter((id) => id.startsWith("only:")).map((id) => id.slice(5));
+    const plain = ids.filter((id) => !id.startsWith("only:"));
+    const real = plain.filter((id) => id !== "none");
+    const subs = real.length
+      ? await prisma.accCustomerGroup.findMany({ where: { parentId: { in: real } }, select: { id: true } })
+      : [];
+    return [...new Set([...plain, ...only, ...subs.map((g) => g.id)])];
   };
   if (filter.groupIds?.length) filter = { ...filter, groupIds: await expand(filter.groupIds) };
   else if (filter.groupId && filter.groupId !== "none") {

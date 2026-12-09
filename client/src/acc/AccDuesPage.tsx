@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
 import { AnimatePresence } from "framer-motion";
@@ -29,7 +29,7 @@ import {
   type AccDues,
 } from "./accApi";
 import { CustomerForm } from "./AccWholesalePage";
-import { GroupChecklist, GroupPicker } from "./AccGroups";
+import { GroupChecklist, GroupPicker, groupQueryIds, useGroups } from "./AccGroups";
 import { Empty, PdfButton, Segmented, Sheet, errorText, inr, plural, shortDate, toast, todayInput } from "./shared";
 
 /** Wholesale dues: who owes what, by group, ageing, and collecting payments. */
@@ -383,7 +383,16 @@ function DuesPdfSheet({
       setGroupIds(initialGroup ? [initialGroup] : []);
     }
   }, [open, initialGroup, initialStatus, sort]);
-  const pdfQuery = { groupIds: groupIds.join(","), status: initialStatus, sort };
+  const allGroups = useGroups();
+  // Opened with a main group chosen: tick its sub groups too, so any can be unticked.
+  const expandedRef = useRef(false);
+  useEffect(() => {
+    if (expandedRef.current || !initialGroup || !allGroups.length) return;
+    expandedRef.current = true;
+    const subs = allGroups.filter((g) => g.parentId === initialGroup).map((g) => g.id);
+    if (subs.length) setGroupIds((ids) => [...new Set([...ids, ...subs])]);
+  }, [allGroups, initialGroup]);
+  const pdfQuery = { groupIds: groupQueryIds(groupIds, allGroups).join(","), status: initialStatus, sort };
   return (
     <Sheet open={open} onClose={onClose} title="Dues PDF" subtitle="Create a clear collection list for staff">
       <div className="acc-field">

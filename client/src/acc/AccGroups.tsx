@@ -224,7 +224,17 @@ export function GroupChecklist({
   const groups = useGroups();
   const tree = useMemo(() => groupTree(groups), [groups]);
   const [q, setQ] = useState("");
-  const toggle = (id: string) => onChange(values.includes(id) ? values.filter((x) => x !== id) : [...values, id]);
+  // A main group ticks / unticks all its sub groups too; subs can then be unticked one by one.
+  const toggle = (id: string) => {
+    const main = tree.find((m) => m.id === id);
+    if (main && main.subs.length) {
+      const family = [main.id, ...main.subs.map((sub) => sub.id)];
+      const allOn = family.every((x) => values.includes(x));
+      onChange(allOn ? values.filter((x) => !family.includes(x)) : [...new Set([...values, ...family])]);
+      return;
+    }
+    onChange(values.includes(id) ? values.filter((x) => x !== id) : [...values, id]);
+  };
   return (
     <div className="acc-gp-checklist">
       {groups.length > 6 ? (
@@ -252,6 +262,23 @@ export function GroupChecklist({
       </ul>
     </div>
   );
+}
+
+/**
+ * Ticked groups → the list the server reads. A main group with every sub
+ * ticked stands for all of them; otherwise "only:<main>" plus the ticked subs.
+ */
+export function groupQueryIds(values: string[], groups: AccGroup[]) {
+  const ticked = new Set(values);
+  const subsOf = (id: string) => groups.filter((g) => g.parentId === id).map((g) => g.id);
+  const whole = (mainId: string) => ticked.has(mainId) && subsOf(mainId).every((sub) => ticked.has(sub));
+  const out: string[] = [];
+  for (const id of values) {
+    const parentId = groups.find((g) => g.id === id)?.parentId;
+    if (parentId && whole(parentId)) continue; // covered by its main group
+    out.push(subsOf(id).length && !whole(id) ? `only:${id}` : id);
+  }
+  return out;
 }
 
 /** Settings: the group tree, with add / rename / delete at both levels. */
