@@ -804,6 +804,8 @@ model Staff {
   autoSince     String            @default("")
   /// yyyy-mm of the last month handled (an entry deleted by hand is not re-added)
   lastAutoMonth String            @default("")
+  /// Not used any more; kept so the live database doesn't lose the column on deploy
+  joinedOn      String            @default("")
   createdAt     DateTime          @default(now())
   attendance    StaffAttendance[]
   payments      StaffPayment[]
