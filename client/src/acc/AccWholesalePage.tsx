@@ -1491,7 +1491,30 @@ function QuickStockSheet({
   const [form, setForm] = useState({ name: "", brand: "", categoryId: "", qty: "", cost: "", sell: "", wholesale: "", supplierId: "" });
   const [suppliers, setSuppliers] = useState<Array<{ id: string; name: string }>>([]);
   const [busy, setBusy] = useState(false);
+  const [brandOpen, setBrandOpen] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  // Brands already in stock; the chosen category's brands come first.
+  const brandMatches = useMemo(() => {
+    const products = catalog?.products ?? [];
+    const q = form.brand.trim().toLowerCase();
+    const score = new Map<string, number>();
+    for (const p of products) {
+      const b = p.brand.trim();
+      if (!b) continue;
+      const inCat = form.categoryId && p.categoryId === form.categoryId ? 1000 : 0;
+      score.set(b, Math.max(score.get(b) ?? 0, 0) + 1 + inCat);
+    }
+    if (!score.has("Local")) score.set("Local", 0);
+    return [...score.entries()]
+      .filter(([b]) => !q || (b.toLowerCase().includes(q) && b.toLowerCase() !== q))
+      .sort((a, b) => {
+        const aStart = Number(Boolean(q) && a[0].toLowerCase().startsWith(q));
+        const bStart = Number(Boolean(q) && b[0].toLowerCase().startsWith(q));
+        return bStart - aStart || b[1] - a[1] || a[0].localeCompare(b[0]);
+      })
+      .slice(0, 6)
+      .map(([b]) => b);
+  }, [catalog, form.brand, form.categoryId]);
 
   useEffect(() => {
     if (name === null) return;
@@ -1567,9 +1590,41 @@ function QuickStockSheet({
               ))}
             </select>
           </label>
-          <label className="acc-field">
+          <label className="acc-field acc-brand-field">
             <span>Brand</span>
-            <input value={form.brand} onChange={(e) => set({ brand: e.target.value })} placeholder="Local" autoComplete="off" />
+            <input
+              value={form.brand}
+              onChange={(e) => {
+                set({ brand: e.target.value });
+                setBrandOpen(true);
+              }}
+              onFocus={() => setBrandOpen(true)}
+              onBlur={() => setBrandOpen(false)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape" || e.key === "Enter") setBrandOpen(false);
+              }}
+              placeholder="Local"
+              autoComplete="off"
+            />
+            {brandOpen && brandMatches.length ? (
+              <ul className="acc-sheet-suggestions">
+                {brandMatches.map((b) => (
+                  <li key={b}>
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onPointerDown={(e) => {
+                        e.preventDefault();
+                        set({ brand: b });
+                        setBrandOpen(false);
+                      }}
+                    >
+                      {b}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </label>
           <label className="acc-field">
             <span>Quantity *</span>
