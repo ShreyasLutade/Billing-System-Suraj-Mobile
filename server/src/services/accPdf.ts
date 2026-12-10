@@ -57,6 +57,8 @@ export type PdfReport = {
   footNote?: string;
   /** Put small tables two side by side (e.g. cover boxes). */
   twoUp?: boolean;
+  /** Spreadsheet look: dark text, bold headings, light lines round every cell. */
+  grid?: boolean;
 };
 
 export const PDF_TONE = {
@@ -74,6 +76,23 @@ const TONE_FILL: Record<string, string> = {
 };
 
 const M = 28;
+
+/** Set while a `grid` report is drawn (drawing is synchronous). */
+let GRID = false;
+const GRID_LINE = "#C5CBD5";
+const GRID_INK = "#0B1220";
+const GRID_SUB = "#2F3A4D";
+
+/** Light cell borders for one row of the table. */
+function gridLines(doc: PDFKit.PDFDocument, y: number, h: number, cols: PdfCol[], W: number) {
+  doc.lineWidth(0.6).strokeColor(GRID_LINE);
+  doc.rect(M, y, W, h).stroke();
+  let x = M;
+  for (const col of cols.slice(0, -1)) {
+    x += col.width;
+    doc.moveTo(x, y).lineTo(x, y + h).stroke();
+  }
+}
 const PAD = 5;
 const ROW_H = 26;
 const FOOTER_H = 30;
@@ -101,6 +120,7 @@ export function renderAccPdf(report: PdfReport): Promise<Buffer> {
   const bottom = page.height - FOOTER_H - 6;
 
   return new Promise((resolve, reject) => {
+    GRID = Boolean(report.grid);
     const doc = new PDFDocument({
       size: [page.width, page.height],
       margin: 0,
@@ -127,7 +147,7 @@ export function renderAccPdf(report: PdfReport): Promise<Buffer> {
       const cols = fitColumns(section.columns, width);
       if (paged && y + 60 > bottom) y = newPage();
       if (section.heading) {
-        doc.font(FONT.bold).fontSize(10).fillColor(COLORS.ink).text(section.heading, M, y + 2, { width, lineBreak: false, ellipsis: true });
+        doc.font(FONT.bold).fontSize(GRID ? 11 : 10).fillColor(GRID ? GRID_INK : COLORS.ink).text(section.heading, M, y + 2, { width, lineBreak: false, ellipsis: true });
         y += 18;
       }
       y = drawTableHeader(doc, y, cols, width);
@@ -200,7 +220,7 @@ export function renderAccPdf(report: PdfReport): Promise<Buffer> {
         doc.font(FONT.regular).fontSize(8.5);
         const h = doc.heightOfString(note, { width: W });
         if (y + h > bottom) y = newPage();
-        doc.fillColor(COLORS.muted).text(note, M, y, { width: W });
+        doc.fillColor(GRID ? GRID_SUB : COLORS.muted).text(note, M, y, { width: W });
         y += h + 4;
       }
     }
@@ -311,10 +331,18 @@ function drawSummary(doc: PDFKit.PDFDocument, y: number, boxes: NonNullable<PdfR
 function drawTableHeader(doc: PDFKit.PDFDocument, y: number, cols: PdfCol[], W: number) {
   doc.rect(M, y, W, 20).fill(COLORS.slate);
   let x = M;
-  doc.font(FONT.semibold).fontSize(7.5).fillColor(COLORS.white);
+  doc.font(GRID ? FONT.bold : FONT.semibold).fontSize(GRID ? 8.2 : 7.5).fillColor(COLORS.white);
   for (const col of cols) {
     doc.text(col.label, x + PAD, y + 6.5, { width: col.width - PAD * 2, align: col.align || "left", lineBreak: false });
     x += col.width;
+  }
+  if (GRID) {
+    doc.lineWidth(0.6).strokeColor("#6D7BA8");
+    let cx = M;
+    for (const col of cols.slice(0, -1)) {
+      cx += col.width;
+      doc.moveTo(cx, y).lineTo(cx, y + 20).stroke();
+    }
   }
   return y + 20;
 }
@@ -331,11 +359,12 @@ function drawRow(doc: PDFKit.PDFDocument, y: number, row: PdfRow, cols: PdfCol[]
     const h = 22;
     doc.rect(M, y, W, h).fill(COLORS.accentSoft);
     const text = titleCase(Object.values(row.cells).filter(Boolean).join("   ·   "));
-    doc.font(FONT.bold).fontSize(8.5).fillColor(COLORS.slate).text(text, M + PAD, y + 7, {
+    doc.font(FONT.bold).fontSize(GRID ? 9.2 : 8.5).fillColor(GRID ? GRID_INK : COLORS.slate).text(text, M + PAD, y + 7, {
       width: W - PAD * 2,
       lineBreak: false,
       ellipsis: true,
     });
+    if (GRID) doc.lineWidth(0.6).strokeColor(GRID_LINE).rect(M, y, W, h).stroke();
     return y + h;
   }
   if (row.kind === "subtotal") return drawTotal(doc, y, row.cells, cols, W, "#EEF2F8");
@@ -362,13 +391,13 @@ function drawRow(doc: PDFKit.PDFDocument, y: number, row: PdfRow, cols: PdfCol[]
     const raw = row.cells[col.key] ?? "";
     const text = col.keepCase ? raw : titleCase(raw);
     doc
-      .font(col === cols[0] || col.key === "name" ? FONT.semibold : FONT.regular)
-      .fontSize(8)
-      .fillColor(row.color?.[col.key] || COLORS.ink)
+      .font(col === cols[0] || col.key === "name" ? (GRID ? FONT.bold : FONT.semibold) : GRID ? FONT.medium : FONT.regular)
+      .fontSize(GRID ? 8.4 : 8)
+      .fillColor(row.color?.[col.key] || (GRID ? GRID_INK : COLORS.ink))
       .text(text || "—", x + PAD, y + (tall ? 10 : 6), { width: w, height: 10, align: col.align || "left", lineBreak: false, ellipsis: true });
     const sub = row.sub?.[col.key];
     if (sub) {
-      doc.font(FONT.regular).fontSize(6.8).fillColor(COLORS.muted).text(titleCase(sub), x + PAD, y + (tall ? 21 : 16), {
+      doc.font(GRID ? FONT.medium : FONT.regular).fontSize(6.8).fillColor(GRID ? GRID_SUB : COLORS.muted).text(titleCase(sub), x + PAD, y + (tall ? 21 : 16), {
         width: w,
         height: 9,
         align: col.align || "left",
@@ -378,7 +407,8 @@ function drawRow(doc: PDFKit.PDFDocument, y: number, row: PdfRow, cols: PdfCol[]
     }
     x += col.width;
   }
-  doc.moveTo(M, y + h).lineTo(M + W, y + h).strokeColor("#E6EAF1").lineWidth(0.5).stroke();
+  if (GRID) gridLines(doc, y, h, cols, W);
+  else doc.moveTo(M, y + h).lineTo(M + W, y + h).strokeColor("#E6EAF1").lineWidth(0.5).stroke();
   return y + h;
 }
 
@@ -393,7 +423,7 @@ function drawTotal(
   const h = 22;
   doc.rect(M, y, W, h).fill(fill);
   let x = M;
-  doc.font(FONT.bold).fontSize(8.2).fillColor(COLORS.ink);
+  doc.font(FONT.bold).fontSize(GRID ? 8.8 : 8.2).fillColor(GRID ? GRID_INK : COLORS.ink);
   for (const col of cols) {
     const text = cells[col.key];
     if (text) {
@@ -401,6 +431,7 @@ function drawTotal(
     }
     x += col.width;
   }
+  if (GRID) gridLines(doc, y, h, cols, W);
   return y + h;
 }
 

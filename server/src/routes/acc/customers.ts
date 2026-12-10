@@ -542,6 +542,7 @@ accCustomersRouter.get("/dues/pdf", async (req, res, next) => {
     if (showOverdue) columns.push({ key: "overdue", label: "Overdue", width: 13, align: "right" });
     const pdf = await renderAccPdf({
       title: "Wholesale dues",
+      grid: true,
       subtitle: `${groupName} · ${statusLabel} · as of ${pdfDay(new Date())}`,
       sections: [
         {
