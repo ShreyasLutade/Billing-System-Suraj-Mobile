@@ -427,6 +427,8 @@ export function StaffPage() {
               setListOpen(false);
               setRemoveTarget(p);
             }}
+            today={today}
+            onChanged={() => void load()}
           />
         ) : null}
         {removeTarget ? (
@@ -448,6 +450,7 @@ export function StaffPage() {
         {adding ? (
           <AddStaffSheet
             key="add"
+            today={today}
             onClose={() => setAdding(false)}
             onSaved={() => {
               setAdding(false);
@@ -596,13 +599,32 @@ function StaffListSheet({
   onAdd,
   onMoney,
   onRemove,
+  today,
+  onChanged,
 }: {
   staff: StaffMember[];
   onClose: () => void;
   onAdd: () => void;
   onMoney: (id: string) => void;
   onRemove: (p: StaffMember) => void;
+  today: string;
+  onChanged: () => void;
 }) {
+  const [saving, setSaving] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  async function setJoined(p: StaffMember, day: string) {
+    if (!day || day === p.since) return;
+    setSaving(p.id);
+    setError(null);
+    try {
+      await api.updateStaff(p.id, { joinedOn: day });
+      onChanged();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save");
+    } finally {
+      setSaving(null);
+    }
+  }
   return (
     <Sheet title="Staff" subtitle={`${staff.length} ${staff.length === 1 ? "person" : "people"}`} onClose={onClose}>
       <ul className="space-y-2">
@@ -623,6 +645,18 @@ function StaffListSheet({
                   {came} day{came === 1 ? "" : "s"} marked · {formatINR(given)} given
                   {p.phone ? ` · ${p.phone}` : ""}
                 </p>
+                <label className="mt-1 inline-flex items-center gap-1.5 text-xs text-ink-500">
+                  Joined
+                  <input
+                    type="date"
+                    className="rounded-lg border border-ink-100 bg-transparent px-1.5 py-0.5 text-xs font-semibold text-ink-800 dark:border-white/10"
+                    value={p.since}
+                    max={today}
+                    disabled={saving === p.id}
+                    onChange={(e) => void setJoined(p, e.target.value)}
+                  />
+                  {saving === p.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
+                </label>
               </div>
               <button
                 type="button"
@@ -646,6 +680,8 @@ function StaffListSheet({
           );
         })}
       </ul>
+      {error ? <p className="mt-2 text-sm font-medium text-rose-600">{error}</p> : null}
+      <p className="mt-2 text-xs text-ink-500">Set the joining date to mark attendance for earlier days.</p>
       <button type="button" className="btn-primary mt-3 w-full" onClick={onAdd}>
         <UserPlus className="h-4 w-4" /> Add staff
       </button>
@@ -1376,8 +1412,9 @@ function AutoSalaryCard({ person, today, onChanged }: { person: StaffMember; tod
   );
 }
 
-function AddStaffSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
+function AddStaffSheet({ today, onClose, onSaved }: { today: string; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState("");
+  const [joinedOn, setJoinedOn] = useState(today);
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1385,7 +1422,7 @@ function AddStaffSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () 
     setBusy(true);
     setError(null);
     try {
-      await api.addStaff({ name: name.trim(), phone: phone.replace(/\D/g, "") });
+      await api.addStaff({ name: name.trim(), phone: phone.replace(/\D/g, ""), joinedOn: joinedOn || undefined });
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save");
@@ -1397,6 +1434,11 @@ function AddStaffSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () 
       <div className="space-y-3">
         <input className="field w-full" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         <input className="field w-full" placeholder="Mobile (optional)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <label className="block">
+          <span className="mb-1 block text-xs font-semibold text-ink-500">Joined on</span>
+          <input type="date" className="field w-full" value={joinedOn} max={today} onChange={(e) => setJoinedOn(e.target.value)} />
+          <span className="mt-1 block text-xs text-ink-500">Pick an earlier date to fill attendance for past days.</span>
+        </label>
         {error ? <p className="text-sm font-medium text-rose-600">{error}</p> : null}
         <button type="button" className="btn-primary w-full" disabled={busy || name.trim().length < 2} onClick={() => void save()}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Add staff
