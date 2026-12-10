@@ -804,8 +804,6 @@ model Staff {
   autoSince     String            @default("")
   /// yyyy-mm of the last month handled (an entry deleted by hand is not re-added)
   lastAutoMonth String            @default("")
-  /// yyyy-mm-dd the person started (attendance can be marked from this day); "" = the day added
-  joinedOn      String            @default("")
   createdAt     DateTime          @default(now())
   attendance    StaffAttendance[]
   payments      StaffPayment[]

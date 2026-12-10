@@ -147,7 +147,7 @@ staffRouter.get("/", async (req, res, next) => {
           id: s.id,
           name: s.name,
           phone: s.phone,
-          since: s.joinedOn || istDateString(s.createdAt),
+          since: istDateString(s.createdAt),
           attendance: s.attendance.map((a) => ({ ...a, hasPhoto: withPhoto.has(a.id) })),
           payments: "payments" in s ? s.payments : [],
           ...(isAdmin(req)
@@ -164,14 +164,12 @@ staffRouter.get("/", async (req, res, next) => {
 const staffSchema = z.object({
   name: z.string().trim().min(2, "Enter the name").max(60),
   phone: z.string().trim().max(15).default(""),
-  joinedOn: z.string().regex(DAY).optional(),
 });
 
 staffRouter.post("/", requireAdmin, async (req, res, next) => {
   try {
     const parsed = staffSchema.safeParse(req.body);
     if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0].message });
-    if (parsed.data.joinedOn && parsed.data.joinedOn > istDateString()) return void res.status(400).json({ error: "Joining date can't be in the future" });
     res.status(201).json({ data: await prisma.staff.create({ data: parsed.data }) });
   } catch (error) {
     next(error);
@@ -180,9 +178,8 @@ staffRouter.post("/", requireAdmin, async (req, res, next) => {
 
 staffRouter.patch("/:id", requireAdmin, async (req, res, next) => {
   try {
-    const parsed = staffSchema.partial().safeParse(req.body);
+    const parsed = staffSchema.safeParse(req.body);
     if (!parsed.success) return void res.status(400).json({ error: parsed.error.issues[0].message });
-    if (parsed.data.joinedOn && parsed.data.joinedOn > istDateString()) return void res.status(400).json({ error: "Joining date can't be in the future" });
     res.json({ data: await prisma.staff.update({ where: { id: req.params.id }, data: parsed.data }) });
   } catch (error) {
     next(error);

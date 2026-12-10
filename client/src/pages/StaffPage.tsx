@@ -311,9 +311,11 @@ export function StaffPage() {
               {days.map((d) => {
                 if (isAdmin) {
                   const { present, total } = teamOn(d);
-                  const future = d > today || total === 0;
-                  const all = !future && present === total;
-                  const none = !future && present === 0;
+                  const future = d > today;
+                  // Before anyone was added: still open, so past days can be filled in.
+                  const empty = !future && total === 0;
+                  const all = !future && !empty && present === total;
+                  const none = !future && !empty && present === 0;
                   return (
                     <button
                       key={d}
@@ -323,15 +325,16 @@ export function StaffPage() {
                       className={clsx(
                         "relative flex aspect-square flex-col items-center justify-center rounded-xl text-[13px] font-semibold tabular-nums transition active:scale-95",
                         future && "text-ink-300",
+                        empty && "text-ink-400 ring-1 ring-ink-100 dark:ring-white/10",
                         all && "bg-emerald-500 text-white shadow-[0_6px_14px_-8px_rgba(16,185,129,0.9)]",
-                        !future && !all && !none && "bg-amber-100 text-amber-800 ring-1 ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-500/30",
+                        !future && !empty && !all && !none && "bg-amber-100 text-amber-800 ring-1 ring-amber-300 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-500/30",
                         none && d !== today && "bg-rose-50 text-rose-600 ring-1 ring-rose-200 dark:bg-rose-500/10 dark:ring-rose-500/30",
                         none && d === today && "bg-white text-tide-600 dark:bg-transparent",
                         d === today && "ring-2 ring-tide-500",
                       )}
                     >
                       {Number(d.slice(8))}
-                      {!future ? <span className="text-[9px] font-bold leading-none opacity-80">{present}/{total}</span> : null}
+                      {!future && !empty ? <span className="text-[9px] font-bold leading-none opacity-80">{present}/{total}</span> : null}
                     </button>
                   );
                 }
@@ -340,7 +343,7 @@ export function StaffPage() {
                   <button
                     key={d}
                     type="button"
-                    disabled={s === "FUTURE" || s === "BEFORE"}
+                    disabled={s === "FUTURE"}
                     onClick={() => person && setDayFor({ id: person.id, day: d })}
                     className={clsx(
                       "relative grid aspect-square place-items-center rounded-xl text-[13px] font-semibold tabular-nums transition active:scale-95",
@@ -348,7 +351,8 @@ export function StaffPage() {
                       s === "HALF" && "bg-[linear-gradient(135deg,#f59e0b_50%,#fde68a_50%)] text-white",
                       s === "ABSENT" && "bg-rose-50 text-rose-600 ring-1 ring-rose-200 dark:bg-rose-500/10 dark:ring-rose-500/30",
                       s === "OPEN" && "bg-white text-tide-600 ring-2 ring-tide-500 dark:bg-transparent",
-                      (s === "FUTURE" || s === "BEFORE") && "text-ink-300",
+                      s === "FUTURE" && "text-ink-300",
+                      s === "BEFORE" && "text-ink-400 ring-1 ring-ink-100 dark:ring-white/10",
                     )}
                   >
                     {Number(d.slice(8))}
@@ -386,7 +390,7 @@ export function StaffPage() {
             key={`team-${teamDay}`}
             day={teamDay}
             today={today}
-            staff={staff.filter((p) => statusFor(p, teamDay) !== "BEFORE")}
+            staff={staff}
             statusFor={statusFor}
             onClose={() => setTeamDay(null)}
             onPick={(id) => {
@@ -427,8 +431,6 @@ export function StaffPage() {
               setListOpen(false);
               setRemoveTarget(p);
             }}
-            today={today}
-            onChanged={() => void load()}
           />
         ) : null}
         {removeTarget ? (
@@ -450,7 +452,6 @@ export function StaffPage() {
         {adding ? (
           <AddStaffSheet
             key="add"
-            today={today}
             onClose={() => setAdding(false)}
             onSaved={() => {
               setAdding(false);
@@ -599,32 +600,13 @@ function StaffListSheet({
   onAdd,
   onMoney,
   onRemove,
-  today,
-  onChanged,
 }: {
   staff: StaffMember[];
   onClose: () => void;
   onAdd: () => void;
   onMoney: (id: string) => void;
   onRemove: (p: StaffMember) => void;
-  today: string;
-  onChanged: () => void;
 }) {
-  const [saving, setSaving] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  async function setJoined(p: StaffMember, day: string) {
-    if (!day || day === p.since) return;
-    setSaving(p.id);
-    setError(null);
-    try {
-      await api.updateStaff(p.id, { joinedOn: day });
-      onChanged();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save");
-    } finally {
-      setSaving(null);
-    }
-  }
   return (
     <Sheet title="Staff" subtitle={`${staff.length} ${staff.length === 1 ? "person" : "people"}`} onClose={onClose}>
       <ul className="space-y-2">
@@ -645,18 +627,6 @@ function StaffListSheet({
                   {came} day{came === 1 ? "" : "s"} marked · {formatINR(given)} given
                   {p.phone ? ` · ${p.phone}` : ""}
                 </p>
-                <label className="mt-1 inline-flex items-center gap-1.5 text-xs text-ink-500">
-                  Joined
-                  <input
-                    type="date"
-                    className="rounded-lg border border-ink-100 bg-transparent px-1.5 py-0.5 text-xs font-semibold text-ink-800 dark:border-white/10"
-                    value={p.since}
-                    max={today}
-                    disabled={saving === p.id}
-                    onChange={(e) => void setJoined(p, e.target.value)}
-                  />
-                  {saving === p.id ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                </label>
               </div>
               <button
                 type="button"
@@ -680,8 +650,6 @@ function StaffListSheet({
           );
         })}
       </ul>
-      {error ? <p className="mt-2 text-sm font-medium text-rose-600">{error}</p> : null}
-      <p className="mt-2 text-xs text-ink-500">Set the joining date to mark attendance for earlier days.</p>
       <button type="button" className="btn-primary mt-3 w-full" onClick={onAdd}>
         <UserPlus className="h-4 w-4" /> Add staff
       </button>
@@ -1412,9 +1380,8 @@ function AutoSalaryCard({ person, today, onChanged }: { person: StaffMember; tod
   );
 }
 
-function AddStaffSheet({ today, onClose, onSaved }: { today: string; onClose: () => void; onSaved: () => void }) {
+function AddStaffSheet({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState("");
-  const [joinedOn, setJoinedOn] = useState(today);
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -1422,7 +1389,7 @@ function AddStaffSheet({ today, onClose, onSaved }: { today: string; onClose: ()
     setBusy(true);
     setError(null);
     try {
-      await api.addStaff({ name: name.trim(), phone: phone.replace(/\D/g, ""), joinedOn: joinedOn || undefined });
+      await api.addStaff({ name: name.trim(), phone: phone.replace(/\D/g, "") });
       onSaved();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save");
@@ -1434,11 +1401,6 @@ function AddStaffSheet({ today, onClose, onSaved }: { today: string; onClose: ()
       <div className="space-y-3">
         <input className="field w-full" placeholder="Name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         <input className="field w-full" placeholder="Mobile (optional)" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
-        <label className="block">
-          <span className="mb-1 block text-xs font-semibold text-ink-500">Joined on</span>
-          <input type="date" className="field w-full" value={joinedOn} max={today} onChange={(e) => setJoinedOn(e.target.value)} />
-          <span className="mt-1 block text-xs text-ink-500">Pick an earlier date to fill attendance for past days.</span>
-        </label>
         {error ? <p className="text-sm font-medium text-rose-600">{error}</p> : null}
         <button type="button" className="btn-primary w-full" disabled={busy || name.trim().length < 2} onClick={() => void save()}>
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />} Add staff

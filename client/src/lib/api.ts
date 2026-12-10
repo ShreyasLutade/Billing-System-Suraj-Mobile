@@ -320,10 +320,8 @@ export const api = {
   /** Staff list with the month's attendance (and payments for admins). */
   staff: (month: string) =>
     request<{ data: { month: string; today: string; staff: StaffMember[] } }>(`/staff?month=${month}`),
-  addStaff: (body: { name: string; phone?: string; joinedOn?: string }) =>
+  addStaff: (body: { name: string; phone?: string }) =>
     request<{ data: { id: string } }>("/staff", { method: "POST", body: JSON.stringify(body) }),
-  updateStaff: (id: string, body: { name?: string; phone?: string; joinedOn?: string }) =>
-    request<{ data: unknown }>(`/staff/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   removeStaff: (id: string) => request<{ data: unknown }>(`/staff/${id}`, { method: "DELETE" }),
   markStaff: (
     id: string,
