@@ -1,3 +1,4 @@
+import { paymentThanksHindi, whatsappLink } from "../lib/paymentThanks";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
@@ -7,6 +8,7 @@ import {
   FileDown,
   CalendarDays,
   Check,
+  Share2,
   FilePlus2,
   Loader2,
   MapPin,
@@ -415,17 +417,19 @@ export function PaymentSheet({
   onClose,
   onSaved,
 }: {
-  customer: Pick<AccCustomerRow, "id" | "name" | "balance"> | null;
+  customer: Pick<AccCustomerRow, "id" | "name" | "balance" | "phone"> | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const [amount, setAmount] = useState("");
+  const [done, setDone] = useState<{ amount: number; balance: number } | null>(null);
   const [method, setMethod] = useState("CASH");
   const [date, setDate] = useState(todayInput());
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (customer) {
+      setDone(null);
       setAmount("");
       setMethod("CASH");
       setDate(todayInput());
@@ -440,13 +444,42 @@ export function PaymentSheet({
     setBusy(true);
     try {
       const { data } = await accApi.receivePayment(customer!.id, { amount: n, method, paidAt: date });
-      toast(`Received ${inr(n)} · balance ${inr(data.balance)}`);
-      onSaved();
+      setDone({ amount: n, balance: data.balance });
     } catch (err) {
       toast(errorText(err), { tone: "error" });
     } finally {
       setBusy(false);
     }
+  }
+
+  if (done) {
+    const message = paymentThanksHindi({ name: customer.name, amount: done.amount, balance: done.balance, shop: "Babu Mobile Accessories" });
+    return (
+      <Sheet
+        open
+        onClose={onSaved}
+        title="Payment received"
+        footer={
+          <div className="acc-paid-actions">
+            <a className="acc-btn is-primary is-big" href={whatsappLink(customer.phone, message)} target="_blank" rel="noreferrer">
+              <Share2 /> Share on WhatsApp
+            </a>
+            <button type="button" className="acc-btn is-big" onClick={onSaved}>
+              Done
+            </button>
+          </div>
+        }
+      >
+        <div className="acc-paid-done">
+          <span className="acc-bill-success-mark"><Check /></span>
+          <b>{inr(done.amount)}</b>
+          <span>received from {customer.name}</span>
+          <small className={done.balance > 0 ? "is-due" : "is-clear"}>
+            {done.balance > 0 ? `Balance ${inr(done.balance)}` : "All dues cleared"}
+          </small>
+        </div>
+      </Sheet>
+    );
   }
 
   return (

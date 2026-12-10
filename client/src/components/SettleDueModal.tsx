@@ -1,8 +1,10 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Banknote, Check, CreditCard, Smartphone, X } from "lucide-react";
+import { Banknote, Check, CreditCard, Share2, Smartphone, X } from "lucide-react";
 import clsx from "clsx";
 import { api, formatINR, round2 } from "../lib/api";
+import { paymentThanksHindi, whatsappLink } from "../lib/paymentThanks";
+import { BRAND_NAME_TEXT } from "./BrandName";
 
 type SettleMethod = "cash" | "online" | "card" | "na";
 type SettleMode = "full" | "custom";
@@ -11,6 +13,7 @@ type SettleTarget = {
   id: string;
   invoiceNumber: string;
   customerName: string;
+  customerPhone?: string | null;
   dueAmount: number;
 };
 
@@ -29,6 +32,7 @@ export function SettleDueModal({
   const [settleMethod, setSettleMethod] = useState<SettleMethod | null>(null);
   const [settling, setSettling] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [done, setDone] = useState<{ paid: number; remaining: number } | null>(null);
 
   const remainingAmount = useMemo(() => {
     if (settleMode === "full") return 0;
@@ -76,8 +80,8 @@ export function SettleDueModal({
         nextDueDate:
           settleMode === "custom" && paid < bill.dueAmount ? nextDueDate : null,
       });
+      setDone({ paid, remaining: round2(Math.max(bill.dueAmount - paid, 0)) });
       await onSettled();
-      onClose();
     } catch (err) {
       setModalError(err instanceof Error ? err.message : "Failed to mark as paid");
     } finally {
@@ -94,6 +98,56 @@ export function SettleDueModal({
         exit={{ opacity: 0 }}
         onClick={() => !settling && onClose()}
       >
+        {done ? (
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Payment received"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="w-full max-w-md rounded-3xl border border-white/70 bg-white p-5 text-center shadow-lift sm:p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-emerald-500 text-white shadow-[0_0_0_12px_rgba(16,185,129,0.12)]">
+              <Check className="h-7 w-7" />
+            </span>
+            <p className="mt-5 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-600">Payment received</p>
+            <h2 className="mt-1 font-display text-3xl font-semibold text-ink-900">{formatINR(done.paid)}</h2>
+            <p className="mt-1 text-sm text-ink-500">
+              {bill.customerName} · {bill.invoiceNumber}
+            </p>
+            <p
+              className={clsx(
+                "mx-auto mt-3 w-fit rounded-full px-3 py-1 text-xs font-bold",
+                done.remaining > 0 ? "bg-amber-50 text-amber-700" : "bg-emerald-50 text-emerald-700",
+              )}
+            >
+              {done.remaining > 0 ? `Balance ${formatINR(done.remaining)}` : "Fully paid"}
+            </p>
+            <div className="mt-5 grid grid-cols-[1fr_auto] gap-2">
+              <a
+                className="btn-primary w-full"
+                href={whatsappLink(
+                  bill.customerPhone,
+                  paymentThanksHindi({
+                    name: bill.customerName,
+                    amount: done.paid,
+                    balance: done.remaining,
+                    billNo: bill.invoiceNumber,
+                    shop: BRAND_NAME_TEXT,
+                  }),
+                )}
+                target="_blank"
+                rel="noreferrer"
+              >
+                <Share2 className="h-4 w-4" /> Share on WhatsApp
+              </a>
+              <button type="button" className="btn-secondary" onClick={onClose}>
+                Done
+              </button>
+            </div>
+          </motion.div>
+        ) : (
         <motion.div
           role="dialog"
           aria-modal="true"
@@ -237,6 +291,7 @@ export function SettleDueModal({
             {settling ? "Saving…" : "Confirm payment"}
           </button>
         </motion.div>
+        )}
       </motion.div>
     </AnimatePresence>
   );

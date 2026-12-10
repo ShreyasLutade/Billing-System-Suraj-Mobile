@@ -1067,12 +1067,13 @@ export function BillDetailPage() {
         </aside>
       </div>
 
-      {isAdmin && showSettle && hasDue ? (
+      {isAdmin && showSettle ? (
         <SettleDueModal
           bill={{
             id: bill.id,
             invoiceNumber: bill.invoiceNumber,
             customerName: bill.customerName,
+            customerPhone: bill.customerPhone,
             dueAmount: bill.dueAmount,
           }}
           onClose={() => setShowSettle(false)}
