@@ -1,4 +1,4 @@
-import { ApiError, api, fetchBackend } from "./api";
+import { ApiError, api, copyShareText, fetchBackend } from "./api";
 
 /**
  * Opens the native share sheet with the invoice PDF (WhatsApp, printer, etc.).
@@ -8,6 +8,7 @@ import { ApiError, api, fetchBackend } from "./api";
 export async function shareInvoicePdf(
   billId: string,
   invoiceNumber: string,
+  message?: string,
 ): Promise<void> {
   const response = await fetchBackend(api.printPdfUrl(billId));
   if (!response.ok) {
@@ -28,7 +29,7 @@ export async function shareInvoicePdf(
 
   const withFile: ShareData = {
     title: `Invoice ${label}`,
-    text: `Invoice ${label} — Babu Mobile NX`,
+    text: message || `Invoice ${label} — Babu Mobile NX`,
     files: [file],
   };
 
@@ -41,6 +42,7 @@ export async function shareInvoicePdf(
     );
   }
 
+  await copyShareText(withFile.text);
   await navigator.share(withFile);
 }
 

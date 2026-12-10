@@ -322,6 +322,25 @@ function toDateInputValue(value: string | Date) {
   }).format(date);
 }
 
+const rupee = (n: number) => `₹${Math.round(n * 100) / 100}`;
+
+/** The WhatsApp message sent with the bill PDF. */
+function billShareMessage(bill: Bill) {
+  const total = bill.withGst ? bill.grandTotal : (bill.payableAmount ?? bill.grandTotal);
+  const paid =
+    (bill.cashAmount || 0) + (bill.onlineAmount || 0) + (bill.cardAmount || 0) +
+    (bill.financeAmount || 0) + (bill.financeAmount2 || 0);
+  const due = bill.dueAmount || 0;
+  const name = (bill.customerName || "").trim();
+  return [
+    `Thank you${name ? ` ${name}` : ""} for purchasing from Babu Mobile NX!`,
+    `Your bill ${bill.invoiceNumber} is ${rupee(total)}.`,
+    `Paid: ${rupee(paid)}${due > 0 ? ` · Due: ${rupee(due)}` : ""}`,
+    due > 0 && bill.dueDate ? `Please pay by ${bill.dueDate.slice(0, 10).split("-").reverse().join("/")}.` : "",
+    "We appreciate your business.",
+  ].filter(Boolean).join("\n");
+}
+
 export function CreateBillPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -471,6 +490,7 @@ export function CreateBillPage() {
     charges: number;
   } | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [shareMessage, setShareMessage] = useState("");
   const [printing, setPrinting] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
 
@@ -504,6 +524,7 @@ export function CreateBillPage() {
         : null,
       charges: round2((bill.documentCharge || 0) + (bill.keyCharge || 0)),
     });
+    setShareMessage(billShareMessage(bill));
   }
 
   function validatePhone(value: string) {
@@ -2091,7 +2112,7 @@ export function CreateBillPage() {
       setSharing(true);
       setShareError(null);
       try {
-        await shareInvoicePdf(savedBillId, invoiceLabel);
+        await shareInvoicePdf(savedBillId, invoiceLabel, shareMessage);
       } catch (err) {
         if (isShareAbort(err)) return;
         setShareError(

@@ -128,7 +128,7 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
   const [editError, setEditError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<AccSale | null>(null);
-  const [savedAction, setSavedAction] = useState<"download" | null>(null);
+  const [savedAction, setSavedAction] = useState<"download" | "share" | null>(null);
   const [itemQuery, setItemQuery] = useState("");
   /** Item search: option picked with ↑ ↓ (results, then "Add to stock" last). */
   const [itemHi, setItemHi] = useState(-1);
@@ -487,13 +487,8 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
     }
   }
 
-  function shareSavedBill(sale: AccSale) {
+  async function shareSavedBill(sale: AccSale) {
     if (savedAction) return;
-    const phone = completePhone(sale.customerPhone);
-    if (!phone) {
-      toast("This customer does not have a valid WhatsApp number", { tone: "error" });
-      return;
-    }
     const paidAmount = sale.cashAmount + sale.onlineAmount;
     const message = [
       `Thank you ${sale.customerName} for purchasing with us!`,
@@ -503,7 +498,14 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
       sale.dueAmount > 0 && sale.dueDate ? `Please pay by ${shortDate(sale.dueDate)}.` : "",
       "We appreciate your business.",
     ].filter(Boolean).join("\n");
-    window.open(`https://wa.me/91${phone}?text=${encodeURIComponent(message)}`, "_blank", "noopener,noreferrer");
+    setSavedAction("share");
+    try {
+      await accApi.sharePdf.bill(sale.id, message);
+    } catch (error) {
+      if (!(error instanceof DOMException && error.name === "AbortError")) toast(errorText(error), { tone: "error" });
+    } finally {
+      setSavedAction(null);
+    }
   }
 
   async function downloadSavedBill(sale: AccSale) {
@@ -1030,10 +1032,10 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
                 <strong>View bill</strong>
                 <small>Open bill</small>
               </Link>
-              <button type="button" className="acc-bill-success-action is-share" disabled={savedAction === "download"} onClick={() => shareSavedBill(saved)}>
-                <Share2 />
-                <strong>Share</strong>
-                <small>WhatsApp</small>
+              <button type="button" className="acc-bill-success-action is-share" disabled={Boolean(savedAction)} onClick={() => void shareSavedBill(saved)}>
+                {savedAction === "share" ? <Loader2 className="acc-spin" /> : <Share2 />}
+                <strong>{savedAction === "share" ? "Preparing…" : "Share"}</strong>
+                <small>PDF + message</small>
               </button>
               <button type="button" className="acc-bill-success-action is-download" disabled={Boolean(savedAction)} onClick={() => void downloadSavedBill(saved)}>
                 {savedAction === "download" ? <Loader2 className="acc-spin" /> : <FileDown />}

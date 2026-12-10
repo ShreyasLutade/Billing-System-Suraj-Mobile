@@ -266,6 +266,19 @@ export async function downloadAuthed(path: string, fallbackName: string) {
   window.setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
+/**
+ * Put the share message on the clipboard too: WhatsApp sometimes drops the
+ * text sent with a PDF, so it can be pasted as the caption.
+ */
+export async function copyShareText(text?: string) {
+  if (!text) return;
+  try {
+    await navigator.clipboard?.writeText(text);
+  } catch {
+    /* clipboard blocked: the text still goes with the share */
+  }
+}
+
 /** GET an authenticated file and open the device's native share sheet. */
 export async function shareAuthed(path: string, fallbackName: string, title: string, text?: string) {
   if (typeof navigator.share !== "function") {
@@ -280,6 +293,7 @@ export async function shareAuthed(path: string, fallbackName: string, title: str
   if (typeof navigator.canShare === "function" && !navigator.canShare(data)) {
     throw new Error("This device can’t share this file. Download it, then share it from your device.");
   }
+  await copyShareText(text);
   await navigator.share(data);
 }
 
