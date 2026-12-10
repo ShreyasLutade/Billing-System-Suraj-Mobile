@@ -747,7 +747,15 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 /** Stock pill. `long` spells it out: "5 in stock", "3 left", "Out of stock". */
 export function StockBadge({ qty, low, long = false }: { qty: number; low: number; long?: boolean }) {
   // The trailing words sit in .acc-badge-unit so tight rows can hide them.
-  if (qty <= 0)
+  // Sold without stock: show how far below zero it is (e.g. "-3").
+  if (qty < 0)
+    return (
+      <span className="acc-badge is-red">
+        {qty}
+        {long ? <span className="acc-badge-unit">{"\u00a0"}in stock</span> : null}
+      </span>
+    );
+  if (qty === 0)
     return (
       <span className="acc-badge is-red">
         Out{long ? <span className="acc-badge-unit">{"\u00a0"}of stock</span> : null}
