@@ -10,6 +10,8 @@ export type AuthUser = {
   role: Role;
   /** Signed in with the demo number: uses the demo database. */
   demo?: boolean;
+  /** May edit GST invoices (admins, and the staff numbers allowed). */
+  canEditGst?: boolean;
 };
 
 declare global {

@@ -860,6 +860,8 @@ export type AuthUser = {
   role: "ADMIN" | "STAFF";
   /** Signed in with the demo number: separate demo data. */
   demo?: boolean;
+  /** May edit GST invoices (admins, and the staff numbers allowed). */
+  canEditGst?: boolean;
 };
 
 /** A login as the Manage users page sees it (admin only). */

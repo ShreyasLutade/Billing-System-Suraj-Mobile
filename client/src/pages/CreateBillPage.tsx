@@ -332,7 +332,7 @@ export function CreateBillPage() {
   const from = readFromState(location.state);
   const { id: editId } = useParams<{ id?: string }>();
   const isEdit = Boolean(editId);
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
 
   const [loadingBill, setLoadingBill] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -1067,7 +1067,7 @@ export function CreateBillPage() {
       try {
         const { data } = await api.getBill(editId);
         if (!active) return;
-        if (!data.withGst && !isAdmin) {
+        if (!isAdmin && (!data.withGst || !user?.canEditGst)) {
           navigate(`/bills/${editId}`, { replace: true, state: location.state });
           return;
         }
@@ -1092,7 +1092,7 @@ export function CreateBillPage() {
     return () => {
       active = false;
     };
-  }, [editId, isAdmin, navigate, location.state]);
+  }, [editId, isAdmin, user?.canEditGst, navigate, location.state]);
 
   function resetFinanceEntries() {
     setFinanceEntries([blankFinanceEntry()]);

@@ -35,6 +35,7 @@ import {
   totalExchangeValue,
 } from "../lib/exchangeItems";
 import { requireAdmin } from "../middleware/auth";
+import { canEditGstBills } from "../lib/gstEdit";
 import { binBill } from "../services/recycleBin";
 
 export const billsRouter = Router();
@@ -1136,9 +1137,13 @@ billsRouter.put("/:id", async (req, res, next) => {
       return;
     }
 
-    // Non-GST bills can only be edited by admins; GST invoices are editable by all staff.
+    // Non-GST bills: admins only. GST invoices: admins and the allowed staff.
     if (!existing.withGst && req.user?.role !== "ADMIN") {
       res.status(403).json({ error: "Only admins can edit non-GST bills" });
+      return;
+    }
+    if (existing.withGst && !canEditGstBills(req.user)) {
+      res.status(403).json({ error: "You can't edit GST invoices" });
       return;
     }
 

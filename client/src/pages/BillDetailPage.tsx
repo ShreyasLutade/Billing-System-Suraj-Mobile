@@ -105,7 +105,7 @@ export function BillDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = readFromState(location.state);
-  const { isAdmin } = useAuth();
+  const { isAdmin, user } = useAuth();
   const [bill, setBill] = useState<Bill | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -323,7 +323,7 @@ export function BillDetailPage() {
 
         <div className="flex w-full flex-col gap-2 sm:w-auto">
           <div className="flex w-full gap-1.5 sm:w-auto sm:flex-wrap sm:gap-2">
-            {isAdmin || bill.withGst ? (
+            {isAdmin || (bill.withGst && user?.canEditGst) ? (
               <Link
                 to={`/bills/${bill.id}/edit`}
                 state={location.state}

@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { canEditGstBills } from "../lib/gstEdit";
 import bcrypt from "bcryptjs";
 import { createHash, randomInt, timingSafeEqual } from "crypto";
 import { z } from "zod";
@@ -40,6 +41,7 @@ function publicUser(user: {
     phone: user.phone,
     name: user.name,
     role: user.role as Role,
+    canEditGst: canEditGstBills(user),
     // The demo database's users are demo users.
     ...(isDemoRequest() ? { demo: true } : {}),
   };
