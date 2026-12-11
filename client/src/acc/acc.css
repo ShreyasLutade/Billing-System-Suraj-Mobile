@@ -14033,3 +14033,7 @@ html.dark .acc {
 .acc-paid-done small.is-clear { background: color-mix(in srgb, #10b981 14%, var(--a-card)); color: #047857; }
 .acc-paid-actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; width: 100%; }
 .acc-paid-actions .acc-btn { justify-content: center; text-decoration: none; }
+
+/* Purchase: Edit + Delete side by side */
+.acc .acc-pe-edit-row { display: grid !important; grid-template-columns: 1fr auto; gap: 8px; }
+.acc .acc-pe-edit-row .acc-btn.is-danger-soft { width: auto; padding: 0 14px; border-color: color-mix(in srgb, #e11d48 30%, var(--a-line)); background: color-mix(in srgb, #e11d48 7%, var(--a-card)); color: #e11d48; }

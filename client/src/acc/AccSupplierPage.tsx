@@ -35,6 +35,27 @@ export function AccSupplierPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [delPurchase, setDelPurchase] = useState<AccSupplierDetail["purchases"][number] | null>(null);
+  const [delPurchaseBusy, setDelPurchaseBusy] = useState(false);
+  const [delPurchaseError, setDelPurchaseError] = useState<string | null>(null);
+
+  async function deletePurchase() {
+    if (!delPurchase || delPurchaseBusy) return;
+    setDelPurchaseBusy(true);
+    setDelPurchaseError(null);
+    try {
+      await accApi.deletePurchase(delPurchase.id);
+      toast(`Purchase of ${inr(delPurchase.total)} deleted`);
+      setDelPurchase(null);
+      setOpenPurchase(null);
+      void refreshCatalog();
+      await load();
+    } catch (err) {
+      setDelPurchaseError(errorText(err));
+    } finally {
+      setDelPurchaseBusy(false);
+    }
+  }
 
   async function deleteSupplier() {
     if (!data || deleting) return;
@@ -230,6 +251,16 @@ export function AccSupplierPage() {
                           <button type="button" className="acc-btn" onClick={() => navigate(`/acc/purchases/${p.id}/edit`)}>
                             <PencilLine /> Edit this purchase
                           </button>
+                          <button
+                            type="button"
+                            className="acc-btn is-danger-soft"
+                            onClick={() => {
+                              setDelPurchaseError(null);
+                              setDelPurchase(p);
+                            }}
+                          >
+                            <Trash2 /> Delete
+                          </button>
                         </li>
                       ) : null}
                     </ul>
@@ -308,6 +339,24 @@ export function AccSupplierPage() {
       ) : null}
 
       <AnimatePresence>
+        {delPurchase ? (
+          <DangerConfirmModal
+            key="del-purchase"
+            title="Delete this purchase?"
+            subtitle={`${shortDate(delPurchase.purchaseDate)} · ${inr(delPurchase.total)}`}
+            points={[
+              `${plural(delPurchase.items.reduce((a, i) => a + i.qty, 0), "pc")} of ${plural(delPurchase.items.length, "product")} come off stock.`,
+              `${data.name}'s balance goes down by ${inr(delPurchase.total)}.`,
+              "Any payment made with this bill stays under Payments.",
+            ]}
+            confirmLabel="Delete purchase"
+            cancelLabel="Keep"
+            working={delPurchaseBusy}
+            error={delPurchaseError}
+            onCancel={() => !delPurchaseBusy && setDelPurchase(null)}
+            onConfirm={() => void deletePurchase()}
+          />
+        ) : null}
         {confirmDelete ? (
           <DangerConfirmModal
             title="Delete supplier?"

@@ -651,6 +651,64 @@ accSuppliersRouter.get("/purchases/:id", async (req, res, next) => {
  * lines removed (left out or qty 0) and products added. Stock, godown,
  * average cost, stock history, the total and the supplier balance follow.
  */
+/**
+ * Delete a purchase: its pieces come off stock (and the godown if it went
+ * there), the cost price is worked back, and the supplier's balance drops by
+ * its total. A payment made with it stays under Payments.
+ */
+accSuppliersRouter.delete("/purchases/:id", requireAdmin, async (req, res, next) => {
+  try {
+    const purchase = await prisma.accPurchase.findUnique({ where: { id: req.params.id }, include: { items: true } });
+    if (!purchase) {
+      res.status(404).json({ error: "Purchase not found" });
+      return;
+    }
+    if (!purchase.items.length) {
+      res.status(400).json({ error: "Change the opening balance from the supplier page" });
+      return;
+    }
+    await prisma.$transaction(async (tx) => {
+      const moves = await tx.accStockMove.findMany({ where: { refId: purchase.id } });
+      const toGodown = moves.some((m) => m.note === "To godown");
+      const perProduct = new Map<string, { qty: number; value: number }>();
+      for (const line of purchase.items) {
+        const r = perProduct.get(line.productId) ?? { qty: 0, value: 0 };
+        r.qty += line.qty;
+        r.value += line.qty * line.unitCost;
+        perProduct.set(line.productId, r);
+      }
+      for (const [productId, r] of perProduct) {
+        const product = await tx.accProduct.findUnique({ where: { id: productId } });
+        if (!product) continue;
+        if (product.stockQty - r.qty < 0) {
+          throw Object.assign(new Error(`Only ${product.stockQty} of ${product.name} left in stock, can't take off ${r.qty}`), { status: 422 });
+        }
+        const newStock = product.stockQty - r.qty;
+        const cost =
+          newStock > 0 ? Math.max(0, round2((product.stockQty * product.purchasePrice - r.value) / newStock)) : product.purchasePrice;
+        await tx.accProduct.update({
+          where: { id: productId },
+          data: {
+            stockQty: { decrement: r.qty },
+            ...(toGodown ? { godownQty: Math.min(Math.max(product.godownQty - r.qty, 0), newStock) } : {}),
+            purchasePrice: cost,
+          },
+        });
+      }
+      await tx.accStockMove.deleteMany({ where: { refId: purchase.id } });
+      await tx.accPurchase.delete({ where: { id: purchase.id } });
+    });
+    res.json({ data: { deleted: true } });
+  } catch (error) {
+    const status = (error as { status?: number }).status;
+    if (status === 422) {
+      res.status(422).json({ error: (error as Error).message });
+      return;
+    }
+    next(error);
+  }
+});
+
 accSuppliersRouter.put("/purchases/:id", requireAdmin, async (req, res, next) => {
   try {
     const parsed = z
