@@ -1,3 +1,4 @@
+import { copyTextNow } from "../lib/api";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { textMatch } from "../lib/textMatch";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -498,9 +499,13 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
       sale.dueAmount > 0 && sale.dueDate ? `Please pay by ${shortDate(sale.dueDate)}.` : "",
       "We appreciate your business.",
     ].filter(Boolean).join("\n");
+    // Copy first, while it's still the tap: WhatsApp drops text sent with a PDF,
+    // so it can be pasted under the PDF.
+    const copied = copyTextNow(message);
     setSavedAction("share");
     try {
       await accApi.sharePdf.bill(sale.id, message);
+      if (copied) toast("Message copied · paste it in WhatsApp");
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) toast(errorText(error), { tone: "error" });
     } finally {

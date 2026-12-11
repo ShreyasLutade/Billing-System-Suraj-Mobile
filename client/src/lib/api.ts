@@ -267,6 +267,33 @@ export async function downloadAuthed(path: string, fallbackName: string) {
 }
 
 /**
+ * Copy text right away, inside the tap itself (iPhone Safari refuses a copy
+ * that happens after a download). Returns true when it worked.
+ */
+export function copyTextNow(text: string): boolean {
+  try {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px;";
+    document.body.appendChild(area);
+    area.select();
+    area.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    area.remove();
+    if (ok) return true;
+  } catch {
+    /* fall through */
+  }
+  try {
+    void navigator.clipboard?.writeText(text).catch(() => undefined);
+    return Boolean(navigator.clipboard);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Put the share message on the clipboard too: WhatsApp sometimes drops the
  * text sent with a PDF, so it can be pasted as the caption.
  */
