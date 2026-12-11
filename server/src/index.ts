@@ -1,3 +1,5 @@
+import { billLinkOk } from "./lib/billLink";
+import { accSalePdf } from "./routes/acc/sales";
 import "dotenv/config";
 import path from "path";
 import fs from "fs";
@@ -146,6 +148,31 @@ app.use(
 
 if (serveClient) {
   app.use(express.static(clientDist, { index: false }));
+}
+
+/** Public bill link sent on WhatsApp: opens the bill PDF, no login. */
+app.get("/b/:id", async (req, res, next) => {
+  try {
+    if (!billLinkOk(req.params.id, req.query.k)) {
+      res.status(404).send("This bill link is not valid.");
+      return;
+    }
+    const made = await accSalePdf(req.params.id);
+    if (!made) {
+      res.status(404).send("This bill was not found.");
+      return;
+    }
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `inline; filename="${made.number}.pdf"`);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Robots-Tag", "noindex");
+    res.send(made.pdf);
+  } catch (error) {
+    next(error);
+  }
+});
+
+if (serveClient) {
   app.get("*", (req, res, next) => {
     if (req.path.startsWith("/api")) {
       next();

@@ -546,6 +546,7 @@ export const accApi = {
   createSupplier: (body: AccSupplierInput & { openingBalance?: number }) => post<{ id: string }>("/acc/suppliers", body),
   updateSupplier: (id: string, body: AccSupplierInput) => put<{ id: string }>(`/acc/suppliers/${id}`, body),
   purchase: (id: string) => apiRequest<{ data: AccPurchaseForEdit }>(`/acc/purchases/${id}`),
+  saleLink: (id: string) => apiRequest<{ data: { url: string } }>(`/acc/sales/${id}/link`),
   deletePurchase: (id: string) => apiRequest<{ data: { deleted: boolean } }>(`/acc/purchases/${id}`, { method: "DELETE" }),
   updatePurchase: (
     id: string,

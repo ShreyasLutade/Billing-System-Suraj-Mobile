@@ -1,3 +1,4 @@
+import { billLinkUrl } from "../../lib/billLink";
 import { Router } from "express";
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
@@ -554,13 +555,10 @@ accSalesRouter.get("/sales/:id", async (req, res, next) => {
 });
 
 /** Bill PDF to share with the customer. */
-accSalesRouter.get("/sales/:id/pdf", async (req, res, next) => {
-  try {
-    const sale = await prisma.accSale.findUnique({ where: { id: req.params.id }, include: saleInclude });
-    if (!sale) {
-      res.status(404).json({ error: "Bill not found" });
-      return;
-    }
+/** The bill PDF (also used by the public bill link). */
+export async function accSalePdf(id: string) {
+    const sale = await prisma.accSale.findUnique({ where: { id }, include: saleInclude });
+    if (!sale) return null;
     const c = sale.customer;
     const pdf = await renderAccBillPdf({
       number: sale.number,
@@ -592,7 +590,31 @@ accSalesRouter.get("/sales/:id/pdf", async (req, res, next) => {
       dueAmount: sale.dueAmount,
       note: sale.note,
     });
-    sendPdf(res, pdf, `${sale.number}.pdf`);
+    return { pdf, number: sale.number };
+}
+
+accSalesRouter.get("/sales/:id/pdf", async (req, res, next) => {
+  try {
+    const made = await accSalePdf(req.params.id);
+    if (!made) {
+      res.status(404).json({ error: "Bill not found" });
+      return;
+    }
+    sendPdf(res, made.pdf, `${made.number}.pdf`);
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** A link the customer can open without logging in (see lib/billLink). */
+accSalesRouter.get("/sales/:id/link", async (req, res, next) => {
+  try {
+    const sale = await prisma.accSale.findUnique({ where: { id: req.params.id }, select: { id: true } });
+    if (!sale) {
+      res.status(404).json({ error: "Bill not found" });
+      return;
+    }
+    res.json({ data: { url: billLinkUrl(req, sale.id) } });
   } catch (error) {
     next(error);
   }

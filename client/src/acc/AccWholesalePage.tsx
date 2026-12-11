@@ -1,4 +1,4 @@
-import { copyTextNow } from "../lib/api";
+import { whatsappLink } from "../lib/paymentThanks";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { textMatch } from "../lib/textMatch";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -129,6 +129,20 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
   const [editError, setEditError] = useState("");
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<AccSale | null>(null);
+  // Bill link for WhatsApp, fetched when the "bill saved" screen opens so
+  // Share can open the chat straight from the tap.
+  const [savedLink, setSavedLink] = useState<{ id: string; url: string } | null>(null);
+  useEffect(() => {
+    if (!saved) return;
+    let live = true;
+    accApi
+      .saleLink(saved.id)
+      .then(({ data }) => live && setSavedLink({ id: saved.id, url: data.url }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [saved]);
   const [savedAction, setSavedAction] = useState<"download" | "share" | null>(null);
   const [itemQuery, setItemQuery] = useState("");
   /** Item search: option picked with ↑ ↓ (results, then "Add to stock" last). */
@@ -491,23 +505,34 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
   async function shareSavedBill(sale: AccSale) {
     if (savedAction) return;
     const paidAmount = sale.cashAmount + sale.onlineAmount;
-    const message = [
-      `Thank you ${sale.customerName} for purchasing with us!`,
-      `Your bill ${sale.number} is ₹${sale.total}.`,
-      sale.transportCharge > 0 ? `Transport charges: ₹${sale.transportCharge}` : "",
-      `Paid: ₹${paidAmount}${sale.dueAmount > 0 ? ` · Due: ₹${sale.dueAmount}` : ""}`,
-      sale.dueAmount > 0 && sale.dueDate ? `Please pay by ${shortDate(sale.dueDate)}.` : "",
-      "We appreciate your business.",
-    ].filter(Boolean).join("\n");
-    // Copy first, while it's still the tap: WhatsApp drops text sent with a PDF,
-    // so it can be pasted under the PDF.
-    const copied = copyTextNow(message);
+    const message = (url: string) =>
+      [
+        `Thank you ${sale.customerName} for purchasing with us!`,
+        `Your bill ${sale.number} is ₹${sale.total}.`,
+        sale.transportCharge > 0 ? `Transport charges: ₹${sale.transportCharge}` : null,
+        `Paid: ₹${paidAmount}${sale.dueAmount > 0 ? ` · Due: ₹${sale.dueAmount}` : ""}`,
+        sale.dueAmount > 0 && sale.dueDate ? `Please pay by ${shortDate(sale.dueDate)}.` : null,
+        "",
+        "View / download your bill:",
+        url,
+        "",
+        "We appreciate your business.",
+        "– Babu Mobile Accessories",
+      ]
+        .filter((line) => line !== null)
+        .join("\n");
+    // Link ready: open the chat right from the tap (no pop-up blocking).
+    if (savedLink?.id === sale.id) {
+      window.open(whatsappLink(sale.customerPhone, message(savedLink.url)), "_blank", "noopener,noreferrer");
+      return;
+    }
     setSavedAction("share");
     try {
-      await accApi.sharePdf.bill(sale.id, message);
-      if (copied) toast("Message copied · paste it in WhatsApp");
+      const { data } = await accApi.saleLink(sale.id);
+      setSavedLink({ id: sale.id, url: data.url });
+      window.location.href = whatsappLink(sale.customerPhone, message(data.url));
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) toast(errorText(error), { tone: "error" });
+      toast(errorText(error), { tone: "error" });
     } finally {
       setSavedAction(null);
     }
@@ -1040,7 +1065,7 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
               <button type="button" className="acc-bill-success-action is-share" disabled={Boolean(savedAction)} onClick={() => void shareSavedBill(saved)}>
                 {savedAction === "share" ? <Loader2 className="acc-spin" /> : <Share2 />}
                 <strong>{savedAction === "share" ? "Preparing…" : "Share"}</strong>
-                <small>PDF + message</small>
+                <small>WhatsApp</small>
               </button>
               <button type="button" className="acc-bill-success-action is-download" disabled={Boolean(savedAction)} onClick={() => void downloadSavedBill(saved)}>
                 {savedAction === "download" ? <Loader2 className="acc-spin" /> : <FileDown />}
