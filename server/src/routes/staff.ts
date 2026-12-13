@@ -79,6 +79,15 @@ export async function runAutoSalary(onlyId?: string) {
 
 /* ---------------- present by default ---------------- */
 
+/** Hour of the day (India time) staff are marked present. */
+export const AUTO_PRESENT_HOUR = 9;
+
+function prevDay(day: string) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() - 1);
+  return d.toISOString().slice(0, 10);
+}
+
 function addDay(day: string) {
   const d = new Date(`${day}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + 1);
@@ -92,7 +101,10 @@ function addDay(day: string) {
  * marked is left alone, and a mark removed later is not filled in again.
  */
 export async function runAutoPresent() {
-  const today = istDateString();
+  // A day is marked from 9 AM (India time); before that, up to yesterday.
+  const now = istDateString();
+  const istHour = new Date(Date.now() + 5.5 * 3600 * 1000).getUTCHours();
+  const today = istHour >= AUTO_PRESENT_HOUR ? now : prevDay(now);
   const staff = await prisma.staff.findMany({ where: { active: true, autoPresentUpTo: { lt: today } } });
   for (const s of staff) {
     const days: string[] = [];
@@ -149,7 +161,6 @@ staffRouter.put("/:id/salary", requireAdmin, async (req, res, next) => {
 staffRouter.get("/", async (req, res, next) => {
   try {
     await runAutoSalary().catch((err) => console.error("[staff] auto salary failed", err));
-    await runAutoPresent().catch((err) => console.error("[staff] auto present failed", err));
     const month = typeof req.query.month === "string" && MONTH.test(req.query.month) ? req.query.month : istDateString().slice(0, 7);
     const staff = await prisma.staff.findMany({
       where: { active: true },

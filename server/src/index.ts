@@ -12,7 +12,7 @@ import {
   seedFinanceCompanies,
 } from "./routes/financeCompanies";
 import { duesRouter } from "./routes/dues";
-import { runAutoPresent, staffRouter } from "./routes/staff";
+import { AUTO_PRESENT_HOUR, runAutoPresent, staffRouter } from "./routes/staff";
 import { authRouter, seedUsers } from "./routes/auth";
 import { reportsRouter, reportsCronRouter } from "./routes/reports";
 import { mobileCatalogRouter } from "./routes/mobileCatalog";
@@ -182,11 +182,21 @@ if (serveClient) {
   });
 }
 
-/** Staff are marked present by the server itself: at start, then every 30 min. */
+/**
+ * Staff are marked present every day at 9 AM (India time). On start it also
+ * fills any day missed while the server was down (a restart cancels the timer).
+ */
 function scheduleStaffAutoPresent() {
   const run = () => void runAutoPresent().catch((err) => console.error("[staff] auto present failed", err));
   run();
-  setInterval(run, 30 * 60 * 1000).unref();
+  const istNow = new Date(Date.now() + 5.5 * 3600 * 1000);
+  const next = new Date(istNow);
+  next.setUTCHours(AUTO_PRESENT_HOUR, 0, 5, 0);
+  if (next <= istNow) next.setUTCDate(next.getUTCDate() + 1);
+  setTimeout(() => {
+    run();
+    setInterval(run, 24 * 3600 * 1000).unref();
+  }, next.getTime() - istNow.getTime()).unref();
 }
 
 async function start() {
