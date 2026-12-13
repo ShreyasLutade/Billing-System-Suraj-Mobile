@@ -63,6 +63,9 @@ function nextColor(mains: AccGroup[]) {
 
 const collator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
+/** Phones/tablets: don't pop the keyboard up when the list opens. */
+const touchScreen = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
+
 /** Main groups A→Z, each with its sub groups A→Z. */
 export function groupTree(groups: AccGroup[]): GroupNode[] {
   const mains = groups.filter((g) => !g.parentId || !groups.some((p) => p.id === g.parentId));
@@ -183,7 +186,7 @@ export function GroupPicker({
       <Sheet open={open} onClose={() => setOpen(false)} title={filter ? "Show group" : "Choose group"}>
         <label className="acc-search is-in-card">
           <Search aria-hidden />
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search groups…" autoFocus />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search groups…" autoFocus={!touchScreen()} />
         </label>
         <p className="acc-gp-hint">Pick a main group, or one of its sub groups.</p>
         <ul className="acc-gp-list">
