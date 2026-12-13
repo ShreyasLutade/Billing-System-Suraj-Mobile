@@ -16,6 +16,7 @@ import {
   SquarePen,
   Trash2,
   UserRound,
+  Wrench,
 } from "lucide-react";
 import { Orb } from "../components/Orb";
 import { useAuth } from "../auth/AuthContext";
@@ -75,6 +76,8 @@ import { DueHistoryNote } from "../components/DueHistoryNote";
 type DraftItem = BillItem & {
   key: string;
   catalogMode: "mobile" | "other";
+  /** Admin, second-hand stock phone: total repairing cost (saved on the phone). */
+  repairText?: string;
 };
 
 const blankItem = (): DraftItem => ({
@@ -618,6 +621,13 @@ export function CreateBillPage() {
             productName: item.productName,
             mobileCatalogId: item.mobileCatalogId || null,
             stockItemId: item.stockItemId || null,
+            // Admin: the phone's repairing cost so far (from purchase history).
+            repairText: (() => {
+              const cost = bill.purchaseHistory?.find(
+                (row) => row.stockItemId && row.stockItemId === item.stockItemId,
+              )?.repairCost;
+              return cost ? String(cost) : "";
+            })(),
             platform: item.platform || null,
             color: item.color || "",
             storage: item.storage || "",
@@ -1405,6 +1415,7 @@ export function CreateBillPage() {
       serialNumber: stock.serialNumber || "",
       quantity: 1,
       includedAccessories: null,
+      repairText: stock.repairCost ? String(stock.repairCost) : "",
     });
   }
 
@@ -1836,6 +1847,14 @@ export function CreateBillPage() {
           item.catalogMode === "mobile" ? item.mobileCatalogId || null : null,
         stockItemId:
           item.catalogMode === "mobile" ? item.stockItemId || null : null,
+        // Admin only: repairing cost saved on the phone (lowers this sale's profit).
+        ...(isAdmin &&
+        item.catalogMode === "mobile" &&
+        item.stockItemId &&
+        item.condition === "USED" &&
+        item.repairText?.trim()
+          ? { repairCost: Math.max(Number(item.repairText) || 0, 0) }
+          : {}),
         platform:
           item.catalogMode === "other" ? null : item.platform || null,
         color: item.catalogMode === "other" ? null : item.color || null,
@@ -2733,6 +2752,33 @@ export function CreateBillPage() {
                       title="GST % (incl.)"
                     />
                   </div>
+                  {isAdmin &&
+                  item.catalogMode === "mobile" &&
+                  item.stockItemId &&
+                  item.condition === "USED" ? (
+                    <div className="col-span-full">
+                      <label className="label flex items-center gap-1.5" htmlFor={`repair-${item.key}`}>
+                        <Wrench className="h-3.5 w-3.5 text-orange-500" />
+                        Repairing cost (₹)
+                      </label>
+                      <input
+                        id={`repair-${item.key}`}
+                        className="field"
+                        type="number"
+                        inputMode="decimal"
+                        min={0}
+                        step="0.01"
+                        value={item.repairText ?? ""}
+                        onChange={(e) => updateItem(item.key, { repairText: e.target.value })}
+                        placeholder="0 · if you got it repaired"
+                      />
+                      <p className="mt-1 text-[11.5px] text-ink-500">
+                        {Number(item.repairText) > 0
+                          ? `Profit on this phone will be ${formatINR(Number(item.repairText))} less · only admins see this`
+                          : "Only admins see this · profit goes down by the repairing cost"}
+                      </p>
+                    </div>
+                  ) : null}
                   <div className="min-w-0 sm:col-span-2 lg:col-span-1">
                     <label className="label">IMEI</label>
                     <ScanFieldShell

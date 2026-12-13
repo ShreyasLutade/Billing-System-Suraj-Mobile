@@ -3,6 +3,8 @@ export type BillItem = {
   productName: string;
   mobileCatalogId?: string | null;
   stockItemId?: string | null;
+  /** Sent by admins on New Bill: the phone's repairing cost. */
+  repairCost?: number | null;
   platform?: "IOS" | "ANDROID" | "ACCESSORY" | null;
   color?: string | null;
   storage?: string | null;

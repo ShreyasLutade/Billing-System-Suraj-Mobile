@@ -23,6 +23,8 @@ export const billItemSchema = z
     productName: z.string().trim().min(1, "Product name is required"),
     mobileCatalogId: z.string().trim().optional().nullable(),
     stockItemId: z.string().trim().optional().nullable(),
+    /** Admin: repairing cost of this stock phone (saved on the phone). */
+    repairCost: z.coerce.number().min(0).max(10_000_000).optional().nullable(),
     platform: z.enum(["IOS", "ANDROID", "ACCESSORY"]).optional().nullable(),
     color: z.string().trim().optional().nullable(),
     storage: z.string().trim().optional().nullable(),

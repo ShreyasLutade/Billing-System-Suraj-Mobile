@@ -40,6 +40,25 @@ import { binBill } from "../services/recycleBin";
 
 export const billsRouter = Router();
 
+/**
+ * New Bill / edit (admin): repairing cost typed on a second-hand stock phone is
+ * saved on the phone, so this sale's profit is less by that much.
+ */
+async function saveRepairCosts(
+  items: Array<{ stockItemId?: string | null; repairCost?: number | null }>,
+  isAdmin: boolean,
+) {
+  if (!isAdmin) return;
+  for (const item of items) {
+    if (!item.stockItemId || item.repairCost === undefined || item.repairCost === null) continue;
+    const cost = Math.round(Math.max(item.repairCost, 0) * 100) / 100;
+    await prisma.stockItem.updateMany({
+      where: { id: item.stockItemId, kind: "MOBILE" },
+      data: { repairCost: cost, ...(cost > 0 ? {} : { repairNote: null }) },
+    });
+  }
+}
+
 function parseDateInput(value: string) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const [year, month, day] = value.split("-").map(Number);
@@ -1156,6 +1175,7 @@ billsRouter.post("/", async (req, res, next) => {
       return bill;
     });
 
+    await saveRepairCosts(input.items, req.user?.role === "ADMIN");
     res.status(201).json({ data: serializeBill(bill) });
   } catch (error) {
     if (error instanceof Error && error.message === "FINANCE_COMPANY_NOT_FOUND") {
@@ -1482,6 +1502,7 @@ billsRouter.put("/:id", async (req, res, next) => {
       return bill;
     });
 
+    await saveRepairCosts(input.items, req.user?.role === "ADMIN");
     res.json({ data: serializeBill(bill) });
   } catch (error) {
     if (error instanceof Error && error.message === "FINANCE_COMPANY_NOT_FOUND") {
