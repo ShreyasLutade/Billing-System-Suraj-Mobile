@@ -56,7 +56,7 @@ type BillItemRow = {
   quantity: number;
   rate: number;
   stockItemId: string | null;
-  stockItem: { purchasePrice: number } | null;
+  stockItem: { purchasePrice: number; repairCost?: number | null } | null;
 };
 
 type BillRow = {
@@ -132,7 +132,8 @@ function splitBillItems(items: BillItemRow[]) {
     const amount = round2(Number(item.rate || 0) * Number(item.quantity || 1));
     if (isStockMobile(item)) {
       mobileSales += amount;
-      cost += Number(item.stockItem?.purchasePrice || 0);
+      // Repair money spent on the phone is part of its cost.
+      cost += Number(item.stockItem?.purchasePrice || 0) + Number(item.stockItem?.repairCost || 0);
       if (item.productName) mobileNames.push(item.productName);
     } else {
       accessorySales += amount;
@@ -419,7 +420,7 @@ async function loadPeriodBills(
           quantity: true,
           rate: true,
           stockItemId: true,
-          stockItem: { select: { purchasePrice: true } },
+          stockItem: { select: { purchasePrice: true, repairCost: true } },
         },
       },
       duePayments: { select: { amount: true, method: true, chargePart: true } },

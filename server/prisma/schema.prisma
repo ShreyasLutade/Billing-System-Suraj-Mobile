@@ -277,6 +277,10 @@ model StockItem {
   /// Optional when imei is set; required for ACCESSORY
   serialNumber        String?        @unique
   purchasePrice       Float
+  /// Money spent getting this unit repaired (broken phones): added to its
+  /// cost, so the sale's profit is less by this much.
+  repairCost          Float          @default(0)
+  repairNote          String?
   /// Second hand: what came with the phone from the seller, "BOX,CHARGER,CABLE,BILL"
   receivedAccessories String?
   /// Legacy JSON string array of supplier names (kept for old rows)

@@ -17,7 +17,9 @@ import {
   Undo2,
   UserRound,
   X,
+  Wrench,
 } from "lucide-react";
+import { RepairCostSheet } from "../components/RepairCostSheet";
 import clsx from "clsx";
 import { PhotoStrip } from "../components/PhotoPicker";
 import { SettleDueModal } from "../components/SettleDueModal";
@@ -1233,6 +1235,10 @@ function PurchaseHistoryCard({
   multi: boolean;
 }) {
   const location = useLocation();
+  // Repairing cost can be added here (saved on the phone): cost goes up, profit down.
+  const [repair, setRepair] = useState({ cost: row.repairCost || 0, note: row.repairNote ?? null });
+  const [repairing, setRepairing] = useState(false);
+  const bought = row.purchasePrice ?? row.costPrice - (row.repairCost || 0);
   const phoneDigits = (row.supplier?.phone || "").replace(/\D/g, "");
   const unitId = row.imei
     ? row.imei
@@ -1318,8 +1324,52 @@ function PurchaseHistoryCard({
           label="Purchase date"
           value={format(new Date(row.purchaseDate), "dd MMM yyyy")}
         />
-        <Kv label="Cost price" value={formatINR(row.costPrice)} highlight />
+        {repair.cost > 0 ? (
+          <>
+            <Kv label="Purchase price" value={formatINR(bought)} />
+            <div>
+              <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#7A8699]">
+                Repairing
+              </p>
+              <p className="text-sm font-semibold tabular-nums text-orange-600 dark:text-orange-400">
+                + {formatINR(repair.cost)}
+              </p>
+              {repair.note ? <p className="truncate text-[11.5px] text-[#7A8699]">{repair.note}</p> : null}
+            </div>
+          </>
+        ) : null}
+        <Kv label="Cost price" value={formatINR(bought + repair.cost)} highlight />
+        {row.stockItemId ? (
+          <div className="flex items-end">
+            <button
+              type="button"
+              className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-orange-200 bg-orange-50 px-3 text-[12.5px] font-bold text-orange-700 transition hover:bg-orange-100 dark:border-orange-400/35 dark:bg-orange-500/15 dark:text-orange-300"
+              onClick={() => setRepairing(true)}
+            >
+              <Wrench className="h-3.5 w-3.5" />
+              {repair.cost > 0 ? "Edit repairing" : "Add repairing cost"}
+            </button>
+          </div>
+        ) : null}
       </div>
+      <AnimatePresence>
+        {repairing && row.stockItemId ? (
+          <RepairCostSheet
+            target={{
+              stockItemId: row.stockItemId,
+              name: row.productName,
+              purchasePrice: bought,
+              repairCost: repair.cost,
+              repairNote: repair.note,
+            }}
+            onClose={() => setRepairing(false)}
+            onSaved={(saved) => {
+              setRepair({ cost: saved.repairCost, note: saved.repairNote });
+              setRepairing(false);
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 }

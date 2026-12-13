@@ -545,6 +545,8 @@ async function enrichBillPurchaseHistory(
   const stockSelect = {
     id: true,
     purchasePrice: true,
+    repairCost: true,
+    repairNote: true,
     createdAt: true,
     imei: true,
     serialNumber: true,
@@ -578,6 +580,8 @@ async function enrichBillPurchaseHistory(
   type StockRow = {
     id: string;
     purchasePrice: number;
+    repairCost: number;
+    repairNote: string | null;
     createdAt: Date;
     imei: string | null;
     serialNumber: string | null;
@@ -687,7 +691,12 @@ async function enrichBillPurchaseHistory(
         purchaseDate: purchase?.purchaseDate
           ? purchase.purchaseDate.toISOString()
           : stock.createdAt.toISOString(),
-        costPrice: stock.purchasePrice,
+        stockItemId: stock.id,
+        purchasePrice: stock.purchasePrice,
+        repairCost: stock.repairCost,
+        repairNote: stock.repairNote,
+        // Repair money is part of what the phone cost.
+        costPrice: stock.purchasePrice + (stock.repairCost || 0),
       };
     })
     .filter((row): row is NonNullable<typeof row> => Boolean(row));
@@ -879,6 +888,8 @@ billsRouter.get("/:id", async (req, res, next) => {
                 imei: true,
                 serialNumber: true,
                 purchasePrice: true,
+                repairCost: true,
+                repairNote: true,
                 createdAt: true,
                 supplier: { select: { id: true, name: true, phone: true, isExchange: true } },
                 purchaseItem: {
@@ -904,7 +915,11 @@ billsRouter.get("/:id", async (req, res, next) => {
             serialNumber: unit.serialNumber,
             supplier: unit.supplier ?? purchase?.supplier ?? null,
             purchaseDate: (purchase?.purchaseDate ?? unit.createdAt).toISOString(),
-            costPrice: unit.purchasePrice,
+            stockItemId: unit.id,
+            purchasePrice: unit.purchasePrice,
+            repairCost: unit.repairCost,
+            repairNote: unit.repairNote,
+            costPrice: unit.purchasePrice + (unit.repairCost || 0),
             label: sentBack.get(unit.id) ?? "Given as replacement",
           });
         }

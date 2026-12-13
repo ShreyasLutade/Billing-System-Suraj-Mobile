@@ -15,12 +15,14 @@ import {
   Search,
   Smartphone,
   SquarePen,
+  Wrench,
   Trash2,
   Wallet,
 } from "lucide-react";
 import type { AddStockLocationState } from "./AddStockPage";
 import { useAuth } from "../auth/AuthContext";
 import { BackButton, EmptyState, LoadingBlock, PageHeader, SearchClearButton } from "../components/ui";
+import { RepairCostSheet } from "../components/RepairCostSheet";
 import { EditStockUnitModal } from "../components/EditStockUnitModal";
 import { AddStockFab } from "../components/AddStockFab";
 import { DangerConfirmModal, RECYCLE_BIN_DAYS } from "../components/RemoveConfirmModals";
@@ -249,6 +251,7 @@ export function StockPage() {
   const [pendingRemove, setPendingRemove] = useState<StockItem | null>(null);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [editingUnit, setEditingUnit] = useState<StockItem | null>(null);
+  const [repairUnit, setRepairUnit] = useState<StockItem | null>(null);
   /** Download icon → pick new / old mobiles, then save and share the PDF. */
   const [exportOpen, setExportOpen] = useState(false);
   const [selectedKey, setSelectedKeyState] = useState<string | null>(
@@ -463,6 +466,7 @@ export function StockPage() {
           isAdmin={isAdmin}
           onBack={() => setSelectedKey(null)}
           onEdit={setEditingUnit}
+          onRepair={setRepairUnit}
           onRemove={(unit) => {
             setRemoveError(null);
             setPendingRemove(unit);
@@ -492,6 +496,25 @@ export function StockPage() {
               error={removeError}
               onCancel={() => deletingId === null && setPendingRemove(null)}
               onConfirm={() => void removeItem(pendingRemove)}
+            />
+          ) : null}
+        </AnimatePresence>
+        <AnimatePresence>
+          {repairUnit && isAdmin ? (
+            <RepairCostSheet
+              target={{
+                stockItemId: repairUnit.id,
+                name: formatProductLabel({ ...repairUnit, productName: repairUnit.mobileName }),
+                purchasePrice: repairUnit.purchasePrice,
+                repairCost: repairUnit.repairCost || 0,
+                repairNote: repairUnit.repairNote,
+              }}
+              onClose={() => setRepairUnit(null)}
+              onSaved={(saved) => {
+                const id = repairUnit.id;
+                setItems((current) => current.map((row) => (row.id === id ? { ...row, ...saved } : row)));
+                setRepairUnit(null);
+              }}
             />
           ) : null}
         </AnimatePresence>
@@ -894,6 +917,7 @@ function StockProductDetail({
   isAdmin,
   onBack,
   onEdit,
+  onRepair,
   onRemove,
 }: {
   group: StockGroup;
@@ -903,6 +927,7 @@ function StockProductDetail({
   isAdmin: boolean;
   onBack: () => void;
   onEdit: (unit: StockItem) => void;
+  onRepair: (unit: StockItem) => void;
   onRemove: (unit: StockItem) => void;
 }) {
   const location = useLocation();
@@ -1022,6 +1047,11 @@ function StockProductDetail({
                   {isAdmin ? (
                     <td className="text-right tabular-nums text-ink-800">
                       {formatINR(unit.purchasePrice)}
+                      {unit.repairCost ? (
+                        <span className="block whitespace-nowrap text-[11px] font-semibold text-orange-600 dark:text-orange-400">
+                          + {formatINR(unit.repairCost)} repair
+                        </span>
+                      ) : null}
                     </td>
                   ) : null}
                   <td className="font-mono text-ink-800">
@@ -1041,6 +1071,16 @@ function StockProductDetail({
                         >
                           <SquarePen className="h-3 w-3" />
                           Edit
+                        </button>
+                      ) : null}
+                      {!isAccessory ? (
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded border border-orange-200 bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-700 hover:bg-orange-100 dark:border-orange-400/35 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/25"
+                          onClick={() => onRepair(unit)}
+                        >
+                          <Wrench className="h-3 w-3" />
+                          Repair
                         </button>
                       ) : null}
                       <button

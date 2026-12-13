@@ -240,6 +240,14 @@ export const api = {
     request<{
       data: Array<{ customerName: string; customerPhone: string; customerAddress: string | null }>;
     }>(`/bills/customer-search?q=${encodeURIComponent(q)}`, init),
+  /** Admin: total repairing cost of a phone (0 clears it). */
+  setRepairCost: (stockItemId: string, payload: { repairCost: number; repairNote?: string | null }) =>
+    request<{
+      data: { id: string; purchasePrice: number; repairCost: number; repairNote: string | null };
+    }>(`/stock/${encodeURIComponent(stockItemId)}/repair`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   lookupCustomerByPhone: (phone: string, init?: RequestInit) =>
     request<{
       data: {

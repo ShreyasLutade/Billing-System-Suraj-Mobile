@@ -93,7 +93,12 @@ export type BillPurchaseHistoryItem = {
     isExchange?: boolean;
   } | null;
   purchaseDate: string;
+  /** Purchase price + repairing cost. */
   costPrice: number;
+  stockItemId?: string;
+  purchasePrice?: number;
+  repairCost?: number;
+  repairNote?: string | null;
   /** "Given as replacement" / "Replaced · sent back to supplier" … */
   label?: string;
 };
@@ -438,6 +443,9 @@ export type PhoneModel = {
 
 export type StockItem = {
   id: string;
+  /** Money spent repairing this phone: part of its cost (admin). */
+  repairCost?: number;
+  repairNote?: string | null;
   kind?: "MOBILE" | "ACCESSORY" | string;
   condition: "NEW" | "USED";
   platform: "IOS" | "ANDROID" | "ACCESSORY" | string;

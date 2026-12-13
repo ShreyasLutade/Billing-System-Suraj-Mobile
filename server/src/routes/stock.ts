@@ -856,6 +856,45 @@ const updateStockSchema = z
     }
   });
 
+const repairSchema = z.object({
+  repairCost: z.coerce.number().min(0).max(10_000_000).finite(),
+  repairNote: z.string().trim().max(200).optional().nullable(),
+});
+
+/**
+ * Admin: money spent repairing this phone (set the total; 0 clears it). It is
+ * added to the phone's cost, so the profit on its sale is less by this much.
+ */
+stockRouter.patch("/:id/repair", requireAdmin, async (req, res, next) => {
+  try {
+    const parsed = repairSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: "Enter a valid repairing cost" });
+      return;
+    }
+    const unit = await prisma.stockItem.findUnique({
+      where: { id: req.params.id },
+      select: { id: true, kind: true },
+    });
+    if (!unit) {
+      res.status(404).json({ error: "Stock item not found" });
+      return;
+    }
+    const cost = Math.round(parsed.data.repairCost * 100) / 100;
+    const updated = await prisma.stockItem.update({
+      where: { id: unit.id },
+      data: {
+        repairCost: cost,
+        repairNote: cost > 0 ? parsed.data.repairNote?.trim() || null : null,
+      },
+      select: { id: true, purchasePrice: true, repairCost: true, repairNote: true },
+    });
+    res.json({ data: updated });
+  } catch (error) {
+    next(error);
+  }
+});
+
 stockRouter.patch("/:id", requireAdmin, async (req, res, next) => {
   try {
     const existing = await prisma.stockItem.findUnique({
