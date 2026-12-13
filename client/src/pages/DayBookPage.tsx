@@ -22,7 +22,6 @@ import {
   Receipt,
   Smartphone,
   TriangleAlert,
-  UserRound,
   X,
 } from "lucide-react";
 import { BackButton, LoadingBlock } from "../components/ui";
@@ -197,7 +196,6 @@ export function DayBookPage() {
           <motion.div key={data.date} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <Hero data={data} />
             <Holders data={data} fromHere={fromState(location)} />
-            <Sales data={data} fromHere={fromState(location)} />
             <People data={data} />
             <Timeline data={data} fromHere={fromState(location)} />
           </motion.div>
@@ -470,101 +468,6 @@ function HolderSheet({
       </motion.div>
     </motion.div>,
     document.body,
-  );
-}
-
-/* ---------- Every mobile sold ---------- */
-function Sales({ data, fromHere }: { data: DayBook; fromHere: unknown }) {
-  return (
-    <>
-      <SectionTitle title="Mobiles sold" hint={`${data.sales.length} bill${data.sales.length === 1 ? "" : "s"}`} />
-      {data.sales.length === 0 ? (
-        <Empty text="No bills this day." />
-      ) : (
-        <div className="space-y-2.5">
-          {data.sales.map((s, i) => (
-            <motion.div key={s.id} variants={rise} initial="hidden" animate="show" custom={i + 3}>
-              <Link
-                to={`/bills/${s.id}`}
-                state={fromHere}
-                className="block overflow-hidden rounded-[20px] border border-ink-100 bg-white shadow-soft transition active:scale-[0.99] dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated"
-              >
-                <div className="flex items-start gap-3 px-3.5 pb-2.5 pt-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#1E293B] to-[#0F172A] text-white">
-                    {s.withGst ? <FileText className="h-[18px] w-[18px]" /> : <Smartphone className="h-[18px] w-[18px]" />}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    {s.items.map((item, k) => (
-                      <p key={k} className="truncate text-[14px] font-bold leading-snug text-ink-900">
-                        {item.label}
-                        {item.id ? <span className="ml-1.5 font-mono text-[11px] font-medium text-ink-400">{item.id}</span> : null}
-                      </p>
-                    ))}
-                    <p className="mt-0.5 truncate text-[12px] text-ink-500">
-                      {s.customerName} · <span className="font-mono text-tide-600">{s.invoiceNumber}</span>
-                    </p>
-                  </div>
-                  <span className="shrink-0 text-right">
-                    <span className="block text-[15px] font-bold tabular-nums text-ink-900">{formatRupees(s.total)}</span>
-                    <span className="block text-[11px] font-semibold text-ink-400">{time(s.at)}</span>
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5 border-t border-[#EEF1F5] bg-ink-900/[0.015] px-3.5 py-2 dark:border-[rgb(var(--color-line))]">
-                  {s.withGst ? <Chip tone="slate">GST invoice</Chip> : null}
-                  {s.cash > 0 ? (
-                    <span className="inline-flex items-center overflow-hidden rounded-full text-[11.5px] font-bold">
-                      <span className="bg-emerald-600 px-2 py-0.5 text-white">Cash {formatRupees(s.cash)}</span>
-                      <span
-                        className={clsx(
-                          "px-2 py-0.5",
-                          s.cashHolder === "Not written"
-                            ? "bg-amber-400/25 text-amber-800 dark:text-amber-300"
-                            : "bg-emerald-500/15 text-emerald-800 dark:text-emerald-300",
-                        )}
-                      >
-                        with {s.cashHolder}
-                      </span>
-                    </span>
-                  ) : null}
-                  {s.online > 0 ? <Chip tone="blue">Online {formatRupees(s.online)}</Chip> : null}
-                  {s.card > 0 ? <Chip tone="violet">Card {formatRupees(s.card)}</Chip> : null}
-                  {s.finance > 0 ? (
-                    <Chip tone="violet">
-                      Finance {formatRupees(s.finance)}
-                      {s.financeCompany ? ` · ${s.financeCompany}` : ""}
-                    </Chip>
-                  ) : null}
-                  {s.due > 0 ? <Chip tone="rose">Due {formatRupees(s.due)}</Chip> : null}
-                  {s.exchange ? <Chip tone="amber">Exchange · {s.exchange}</Chip> : null}
-                  {s.exchangeCash > 0 ? <Chip tone="rose">Cash paid {formatRupees(s.exchangeCash)}</Chip> : null}
-                  <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold text-ink-400">
-                    <UserRound className="h-3 w-3" />
-                    {s.createdByName || "—"}
-                  </span>
-                </div>
-              </Link>
-            </motion.div>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
-
-function Chip({ tone, children }: { tone: "blue" | "violet" | "rose" | "amber" | "slate"; children: React.ReactNode }) {
-  return (
-    <span
-      className={clsx(
-        "rounded-full px-2 py-0.5 text-[11.5px] font-bold",
-        tone === "blue" && "bg-blue-500/10 text-blue-700 dark:text-blue-300",
-        tone === "violet" && "bg-violet-500/10 text-violet-700 dark:text-violet-300",
-        tone === "rose" && "bg-rose-500/10 text-rose-700 dark:text-rose-300",
-        tone === "amber" && "bg-amber-400/20 text-amber-800 dark:text-amber-300",
-        tone === "slate" && "bg-slate-500/10 text-slate-700 dark:text-slate-300",
-      )}
-    >
-      {children}
-    </span>
   );
 }
 
