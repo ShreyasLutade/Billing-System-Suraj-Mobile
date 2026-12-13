@@ -806,6 +806,8 @@ model Staff {
   lastAutoMonth String            @default("")
   /// Not used any more; kept so the live database doesn't lose the column on deploy
   joinedOn      String            @default("")
+  /// yyyy-mm-dd up to which days were filled in as present automatically
+  autoPresentUpTo String          @default("")
   createdAt     DateTime          @default(now())
   attendance    StaffAttendance[]
   payments      StaffPayment[]
@@ -817,8 +819,10 @@ model StaffAttendance {
   staffId      String
   /// yyyy-mm-dd (India time)
   day          String
-  /// FULL | HALF
+  /// FULL | HALF | ABSENT
   kind         String
+  /// Filled in as present automatically (every day by default)
+  auto         Boolean  @default(false)
   /// Small JPEG (data URL) taken when marking; admins can view it.
   photo        String?
   /// Marked for a past day (or changed) with the admin password.

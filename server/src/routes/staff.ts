@@ -77,6 +77,42 @@ export async function runAutoSalary(onlyId?: string) {
   }
 }
 
+/* ---------------- present by default ---------------- */
+
+function addDay(day: string) {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Every day counts as a full day unless the admin marks it otherwise: each
+ * active staff member gets an automatic FULL mark for every day from where
+ * this last ran up to today (starting today for anyone new). A day already
+ * marked is left alone, and a mark removed later is not filled in again.
+ */
+export async function runAutoPresent() {
+  const today = istDateString();
+  const staff = await prisma.staff.findMany({ where: { active: true, autoPresentUpTo: { lt: today } } });
+  for (const s of staff) {
+    const days: string[] = [];
+    let day = s.autoPresentUpTo ? addDay(s.autoPresentUpTo) : today;
+    while (day <= today && days.length < 400) {
+      days.push(day);
+      day = addDay(day);
+    }
+    const taken = new Set(
+      (await prisma.staffAttendance.findMany({ where: { staffId: s.id, day: { in: days } }, select: { day: true } })).map((a) => a.day),
+    );
+    await prisma.$transaction([
+      ...days
+        .filter((d) => !taken.has(d))
+        .map((d) => prisma.staffAttendance.create({ data: { staffId: s.id, day: d, kind: "FULL", auto: true, markedByName: "Auto" } })),
+      prisma.staff.update({ where: { id: s.id }, data: { autoPresentUpTo: today } }),
+    ]);
+  }
+}
+
 staffRouter.put("/:id/salary", requireAdmin, async (req, res, next) => {
   try {
     const parsed = z
@@ -113,6 +149,7 @@ staffRouter.put("/:id/salary", requireAdmin, async (req, res, next) => {
 staffRouter.get("/", async (req, res, next) => {
   try {
     await runAutoSalary().catch((err) => console.error("[staff] auto salary failed", err));
+    await runAutoPresent().catch((err) => console.error("[staff] auto present failed", err));
     const month = typeof req.query.month === "string" && MONTH.test(req.query.month) ? req.query.month : istDateString().slice(0, 7);
     const staff = await prisma.staff.findMany({
       where: { active: true },
@@ -120,7 +157,7 @@ staffRouter.get("/", async (req, res, next) => {
       include: {
         attendance: {
           where: { day: { startsWith: month } },
-          select: { id: true, day: true, kind: true, byAdmin: true, markedByName: true, createdAt: true },
+          select: { id: true, day: true, kind: true, auto: true, byAdmin: true, markedByName: true, createdAt: true },
           orderBy: { day: "asc" },
         },
         payments: isAdmin(req)
@@ -198,7 +235,7 @@ staffRouter.delete("/:id", requireAdmin, async (req, res, next) => {
 
 const markSchema = z.object({
   day: z.string().regex(DAY),
-  kind: z.enum(["FULL", "HALF", "CLEAR"]),
+  kind: z.enum(["FULL", "HALF", "ABSENT", "CLEAR"]),
   photo: z.string().startsWith("data:image/").max(MAX_PHOTO).optional().nullable(),
   adminPassword: z.string().max(100).optional(),
 });
@@ -216,7 +253,9 @@ staffRouter.post("/:id/attendance", async (req, res, next) => {
     // Today, first mark: anyone. Past day, a change, or clearing: admin password.
     // Staff mark their own day from their account; an admin marking (any
     // day), a past day, a change or clearing needs the admin password.
-    const needsAdmin = day !== today || Boolean(existing) || kind === "CLEAR" || isAdmin(req);
+    // An automatic "present" mark for today can still be marked by the staff member.
+    const needsAdmin =
+      day !== today || Boolean(existing && !existing.auto) || kind === "CLEAR" || kind === "ABSENT" || isAdmin(req);
     if (needsAdmin && !(await adminPasswordOk(adminPassword || ""))) {
       return void res.status(403).json({ error: "Wrong admin password", code: "ADMIN_PASSWORD" });
     }
@@ -224,7 +263,7 @@ staffRouter.post("/:id/attendance", async (req, res, next) => {
       if (existing) await prisma.staffAttendance.delete({ where: { id: existing.id } });
       return void res.json({ data: null });
     }
-    const data = { kind, byAdmin: needsAdmin, markedByName: req.user?.name || null, ...(photo ? { photo } : {}) };
+    const data = { kind, auto: false, byAdmin: needsAdmin, markedByName: req.user?.name || null, ...(photo ? { photo } : {}) };
     const saved = existing
       ? await prisma.staffAttendance.update({ where: { id: existing.id }, data })
       : await prisma.staffAttendance.create({ data: { ...data, staffId: staff.id, day } });

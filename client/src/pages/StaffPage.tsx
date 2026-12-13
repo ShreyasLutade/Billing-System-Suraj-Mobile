@@ -139,7 +139,7 @@ export function StaffPage() {
 
   function statusFor(p: StaffMember | null, day: string): Status {
     const mark = p?.attendance.find((a) => a.day === day);
-    if (mark) return mark.kind;
+    if (mark) return mark.kind === "ABSENT" ? "ABSENT" : mark.kind;
     if (day > today) return "FUTURE";
     if (p && day < p.since) return "BEFORE";
     return day === today ? "OPEN" : "ABSENT";
@@ -268,7 +268,7 @@ export function StaffPage() {
                     : "border-ink-100 bg-white/90 text-ink-700 dark:bg-surface-elevated",
                 )}
               >
-                <Avatar name={s.name} dot={!t ? "bg-ink-200" : t.kind === "FULL" ? "bg-emerald-500" : "bg-amber-500"} />
+                <Avatar name={s.name} dot={!t ? "bg-ink-200" : t.kind === "FULL" ? "bg-emerald-500" : t.kind === "HALF" ? "bg-amber-500" : "bg-rose-500"} />
                 <span className="capitalize">{s.name}</span>
               </button>
             );
@@ -612,7 +612,7 @@ function StaffListSheet({
       <ul className="space-y-2">
         {staff.map((p, index) => {
           const given = p.payments.reduce((a, x) => a + x.amount, 0);
-          const came = p.attendance.length;
+          const came = p.attendance.filter((a) => a.kind !== "ABSENT").length;
           return (
             <motion.li
               key={p.id}
@@ -728,7 +728,7 @@ function DaySheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const [kind, setKind] = useState<"FULL" | "HALF">(mark?.kind ?? "FULL");
+  const [kind, setKind] = useState<"FULL" | "HALF" | "ABSENT">(mark?.kind ?? "FULL");
   // Today is marked from the staff account; an admin adds it only on purpose.
   const [editing, setEditing] = useState(!mark && !(isAdmin && day === today));
   const [zoom, setZoom] = useState(false);
@@ -736,7 +736,8 @@ function DaySheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null | undefined>(undefined);
-  const needsAdmin = day !== today || Boolean(mark) || isAdmin;
+  // Today's automatic "present" can still be marked by the staff member.
+  const needsAdmin = day !== today || Boolean(mark && !mark.auto) || isAdmin || kind === "ABSENT";
 
   useEffect(() => {
     if (!isAdmin || !mark?.hasPhoto) return;
@@ -746,7 +747,7 @@ function DaySheet({
       .catch(() => setPhoto(null));
   }, [isAdmin, mark]);
 
-  async function submit(next: "FULL" | "HALF" | "CLEAR") {
+  async function submit(next: "FULL" | "HALF" | "ABSENT" | "CLEAR") {
     if (needsAdmin && !password) {
       setError("Enter the admin password");
       return;
@@ -755,7 +756,7 @@ function DaySheet({
     setError(null);
     try {
       // Photo only when the staff member marks their own day.
-      const shot = next === "CLEAR" || day !== today || isAdmin ? null : await quietSelfie();
+      const shot = next === "CLEAR" || next === "ABSENT" || day !== today || isAdmin ? null : await quietSelfie();
       await api.markStaff(person.id, { day, kind: next, photo: shot, adminPassword: needsAdmin ? password : undefined });
       onSaved();
     } catch (err) {
@@ -786,17 +787,26 @@ function DaySheet({
           <motion.div
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
-            className={clsx("flex items-center gap-3 rounded-2xl p-3", mark.kind === "FULL" ? "bg-emerald-50 dark:bg-emerald-500/10" : "bg-amber-50 dark:bg-amber-500/10")}
+            className={clsx(
+              "flex items-center gap-3 rounded-2xl p-3",
+              mark.kind === "FULL" ? "bg-emerald-50 dark:bg-emerald-500/10" : mark.kind === "HALF" ? "bg-amber-50 dark:bg-amber-500/10" : "bg-rose-50 dark:bg-rose-500/10",
+            )}
           >
-            <span className={clsx("grid h-10 w-10 place-items-center rounded-xl text-white", mark.kind === "FULL" ? "bg-emerald-500" : "bg-amber-500")}>
-              <Check className="h-5 w-5" />
+            <span
+              className={clsx(
+                "grid h-10 w-10 place-items-center rounded-xl text-white",
+                mark.kind === "FULL" ? "bg-emerald-500" : mark.kind === "HALF" ? "bg-amber-500" : "bg-rose-500",
+              )}
+            >
+              {mark.kind === "ABSENT" ? <X className="h-5 w-5" /> : <Check className="h-5 w-5" />}
             </span>
             <div className="min-w-0 text-sm">
-              <p className="font-semibold text-ink-900">{mark.kind === "FULL" ? "Full day" : "Half day"}</p>
+              <p className="font-semibold text-ink-900">{mark.kind === "FULL" ? "Full day" : mark.kind === "HALF" ? "Half day" : "Absent"}</p>
               <p className="text-ink-500">
-                {new Date(mark.createdAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}
-                {mark.markedByName ? ` · ${mark.markedByName}` : ""}
-                {mark.byAdmin ? " · admin" : ""}
+                {mark.auto ? "Present by default · change it if they didn’t come" : null}
+                {mark.auto ? null : new Date(mark.createdAt).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}
+                {!mark.auto && mark.markedByName ? ` · ${mark.markedByName}` : ""}
+                {!mark.auto && mark.byAdmin ? " · admin" : ""}
               </p>
             </div>
             {isAdmin ? (
@@ -831,24 +841,31 @@ function DaySheet({
               Marked absent. The admin can add the attendance for this day.
             </p>
           ) : null}
-          <div className="grid grid-cols-2 gap-2">
-            {(["FULL", "HALF"] as const).map((k) => (
+          <div className="grid grid-cols-3 gap-2">
+            {(["FULL", "HALF", "ABSENT"] as const).map((k) => (
               <button
                 key={k}
                 type="button"
                 onClick={() => setKind(k)}
                 className={clsx(
-                  "rounded-2xl border-2 p-4 text-left transition",
+                  "rounded-2xl border-2 p-3 text-left transition",
                   kind === k
                     ? k === "FULL"
                       ? "border-emerald-500 bg-emerald-50 dark:bg-emerald-500/10"
-                      : "border-amber-500 bg-amber-50 dark:bg-amber-500/10"
+                      : k === "HALF"
+                        ? "border-amber-500 bg-amber-50 dark:bg-amber-500/10"
+                        : "border-rose-500 bg-rose-50 dark:bg-rose-500/10"
                     : "border-ink-100",
                 )}
               >
-                <span className={clsx("mb-2 block h-7 w-7 rounded-full", k === "FULL" ? "bg-emerald-500" : "bg-[linear-gradient(90deg,#f59e0b_50%,#fde68a_50%)]")} />
-                <span className="block font-semibold text-ink-900">{k === "FULL" ? "Full day" : "Half day"}</span>
-                <span className="text-xs text-ink-500">{k === "FULL" ? "Counts as 1 day" : "Counts as ½ day"}</span>
+                <span
+                  className={clsx(
+                    "mb-2 block h-6 w-6 rounded-full",
+                    k === "FULL" ? "bg-emerald-500" : k === "HALF" ? "bg-[linear-gradient(90deg,#f59e0b_50%,#fde68a_50%)]" : "bg-rose-500",
+                  )}
+                />
+                <span className="block text-sm font-semibold text-ink-900">{k === "FULL" ? "Full day" : k === "HALF" ? "Half day" : "Absent"}</span>
+                <span className="text-[11px] text-ink-500">{k === "FULL" ? "1 day" : k === "HALF" ? "½ day" : "0 days"}</span>
               </button>
             ))}
           </div>
@@ -862,7 +879,7 @@ function DaySheet({
           ) : null}
           {error ? <p className="text-sm font-medium text-rose-600">{error}</p> : null}
           <button type="button" className="btn-primary w-full" disabled={busy} onClick={() => void submit(kind)}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} Submit attendance
+            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} {kind === "ABSENT" ? "Mark absent" : "Submit attendance"}
           </button>
           {mark ? (
             <button type="button" className="w-full py-1 text-sm font-semibold text-rose-600" disabled={busy} onClick={() => void submit("CLEAR")}>

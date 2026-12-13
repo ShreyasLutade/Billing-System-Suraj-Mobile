@@ -327,7 +327,9 @@ export async function shareAuthed(path: string, fallbackName: string, title: str
 export type StaffMark = {
   id: string;
   day: string;
-  kind: "FULL" | "HALF";
+  kind: "FULL" | "HALF" | "ABSENT";
+  /** Filled in as present automatically. */
+  auto?: boolean;
   byAdmin: boolean;
   markedByName: string | null;
   createdAt: string;
@@ -366,7 +368,7 @@ export const api = {
   removeStaff: (id: string) => request<{ data: unknown }>(`/staff/${id}`, { method: "DELETE" }),
   markStaff: (
     id: string,
-    body: { day: string; kind: "FULL" | "HALF" | "CLEAR"; photo?: string | null; adminPassword?: string },
+    body: { day: string; kind: "FULL" | "HALF" | "ABSENT" | "CLEAR"; photo?: string | null; adminPassword?: string },
   ) => request<{ data: unknown }>(`/staff/${id}/attendance`, { method: "POST", body: JSON.stringify(body) }),
   staffPhoto: (attendanceId: string) =>
     request<{ data: { photo: string | null } }>(`/staff/attendance/${attendanceId}/photo`),
