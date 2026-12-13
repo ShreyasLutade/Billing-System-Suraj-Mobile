@@ -357,12 +357,18 @@ export function CreateBillPage() {
   const customerLookupAbortRef = useRef<AbortController | null>(null);
   const lastCustomerLookupPhoneRef = useRef("");
   const [notes, setNotes] = useState("");
+  /** Admin: "Phone was repaired" switch above Save; shows the repairing cost box. */
+  const [repaired, setRepaired] = useState(false);
   const [withGst, setWithGst] = useState(false);
   const [useCompanyCashback, setUseCompanyCashback] = useState(false);
   const [companyDiscount, setCompanyDiscount] = useState<number | "">("");
   const [useCustomBillDate, setUseCustomBillDate] = useState(false);
   const [customBillDate, setCustomBillDate] = useState(todayDateInput());
   const [items, setItems] = useState<DraftItem[]>([blankItem()]);
+  /** Second-hand phones from stock on this bill: they can have a repairing cost. */
+  const repairRows = items.filter(
+    (item) => item.catalogMode === "mobile" && item.stockItemId && item.condition === "USED",
+  );
   const [isExchange, setIsExchange] = useState(false);
   /** New Bill → "Lease mobile": the page turns into the lease form. */
   const [leaseMode, setLeaseMode] = useState(false);
@@ -559,6 +565,7 @@ export function CreateBillPage() {
     setPhoneError(null);
     setCustomerAddress("");
     setNotes("");
+    setRepaired(false);
     setWithGst(false);
     setUseCompanyCashback(false);
     setCompanyDiscount("");
@@ -601,6 +608,13 @@ export function CreateBillPage() {
       .slice(0, 10);
     setCustomerAddress(bill.customerAddress || "");
     setNotes(bill.notes || "");
+    setRepaired(
+      Boolean(
+        bill.purchaseHistory?.some(
+          (row) => (row.repairCost || 0) > 0 && bill.items.some((item) => item.stockItemId === row.stockItemId),
+        ),
+      ),
+    );
     setWithGst(Boolean(bill.withGst));
     setUseCompanyCashback(
       !bill.withGst && Boolean(bill.companyDiscount && bill.companyDiscount > 0),
@@ -1417,6 +1431,7 @@ export function CreateBillPage() {
       includedAccessories: null,
       repairText: stock.repairCost ? String(stock.repairCost) : "",
     });
+    if (stock.repairCost && stock.condition === "USED") setRepaired(true);
   }
 
   function cancelStockImeiLookup() {
@@ -1853,7 +1868,8 @@ export function CreateBillPage() {
         item.stockItemId &&
         item.condition === "USED" &&
         item.repairText?.trim()
-          ? { repairCost: Math.max(Number(item.repairText) || 0, 0) }
+          ? // Switch off = not repaired: clears a cost typed or saved before.
+            { repairCost: repaired ? Math.max(Number(item.repairText) || 0, 0) : 0 }
           : {}),
         platform:
           item.catalogMode === "other" ? null : item.platform || null,
@@ -2752,33 +2768,6 @@ export function CreateBillPage() {
                       title="GST % (incl.)"
                     />
                   </div>
-                  {isAdmin &&
-                  item.catalogMode === "mobile" &&
-                  item.stockItemId &&
-                  item.condition === "USED" ? (
-                    <div className="col-span-full">
-                      <label className="label flex items-center gap-1.5" htmlFor={`repair-${item.key}`}>
-                        <Wrench className="h-3.5 w-3.5 text-orange-500" />
-                        Repairing cost (₹)
-                      </label>
-                      <input
-                        id={`repair-${item.key}`}
-                        className="field"
-                        type="number"
-                        inputMode="decimal"
-                        min={0}
-                        step="0.01"
-                        value={item.repairText ?? ""}
-                        onChange={(e) => updateItem(item.key, { repairText: e.target.value })}
-                        placeholder="0 · if you got it repaired"
-                      />
-                      <p className="mt-1 text-[11.5px] text-ink-500">
-                        {Number(item.repairText) > 0
-                          ? `Profit on this phone will be ${formatINR(Number(item.repairText))} less · only admins see this`
-                          : "Only admins see this · profit goes down by the repairing cost"}
-                      </p>
-                    </div>
-                  ) : null}
                   <div className="min-w-0 sm:col-span-2 lg:col-span-1">
                     <label className="label">IMEI</label>
                     <ScanFieldShell
@@ -3280,6 +3269,15 @@ export function CreateBillPage() {
                       </div>
                     ) : null}
                   </div>
+                ) : null}
+
+                {isAdmin && repairRows.length > 0 ? (
+                  <RepairSwitch
+                    on={repaired}
+                    onToggle={setRepaired}
+                    rows={repairRows}
+                    onCost={(key, value) => updateItem(key, { repairText: value })}
+                  />
                 ) : null}
 
                 <div className="mt-4 border-t border-ink-100 pt-4">
@@ -4059,6 +4057,82 @@ function CashHolderField({
               </button>
             );
           })}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Admin, above Save: "Phone was repaired?" switch; on shows a repairing cost box per second-hand phone. */
+function RepairSwitch({
+  on,
+  onToggle,
+  rows,
+  onCost,
+}: {
+  on: boolean;
+  onToggle: (next: boolean) => void;
+  rows: DraftItem[];
+  onCost: (key: string, value: string) => void;
+}) {
+  const total = rows.reduce((sum, row) => sum + (Number(row.repairText) || 0), 0);
+  return (
+    <div
+      className={clsx(
+        "mt-4 overflow-hidden rounded-xl border transition",
+        on
+          ? "border-orange-300 bg-orange-50/70 ring-1 ring-orange-200 dark:border-orange-400/40 dark:bg-orange-500/10 dark:ring-orange-400/20"
+          : "border-ink-100 bg-white dark:bg-surface-elevated",
+      )}
+    >
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        className="flex w-full items-center gap-3 px-3.5 py-3 text-left"
+        onClick={() => onToggle(!on)}
+      >
+        <span
+          className={clsx(
+            "grid h-5 w-5 shrink-0 place-items-center rounded-full border-2 transition",
+            on ? "border-orange-500" : "border-ink-300",
+          )}
+        >
+          <span className={clsx("h-2.5 w-2.5 rounded-full bg-orange-500 transition", on ? "scale-100" : "scale-0")} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5 text-sm font-semibold text-ink-900">
+            <Wrench className="h-3.5 w-3.5 text-orange-500" />
+            Phone was repaired
+          </span>
+          <span className="block text-[11.5px] text-ink-500">
+            {on && total > 0
+              ? `Profit will be ${formatINR(total)} less · only admins see this`
+              : "Second-hand phone · add what you spent on repairing"}
+          </span>
+        </span>
+      </button>
+      {on ? (
+        <div className="space-y-2.5 border-t border-orange-200/70 px-3.5 pb-3.5 pt-3 dark:border-orange-400/20">
+          {rows.map((row) => (
+            <div key={row.key}>
+              <label className="label" htmlFor={`repair-${row.key}`}>
+                Repairing cost (₹){rows.length > 1 ? ` · ${row.productName}` : ""}
+              </label>
+              <input
+                id={`repair-${row.key}`}
+                className="field"
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step="0.01"
+                value={row.repairText ?? ""}
+                onChange={(e) => onCost(row.key, e.target.value)}
+                placeholder="0"
+                autoFocus={rows.length === 1 && !row.repairText}
+              />
+            </div>
+          ))}
         </div>
       ) : null}
     </div>
