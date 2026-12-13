@@ -14097,3 +14097,73 @@ html.dark .acc {
 /* Sell sheet: Add to cart beside Sell */
 .acc-sell-cart { position: relative; padding: 0 14px; }
 .acc-sell-cart .acc-sell-cart-plus { width: 13px !important; height: 13px !important; margin-left: -4px; stroke-width: 3; }
+
+/* Cart list header: small Empty at top right */
+.acc-cartbar-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 4px; }
+.acc-cartbar-head > span { color: var(--a-muted); font-size: 11.5px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; }
+.acc-cartbar-head .acc-cartbar-clear { margin: 0; padding: 4px 8px; border-radius: 8px; background: color-mix(in srgb, #e11d48 7%, var(--a-card)); font-size: 12px; }
+
+/* Counter checkout: Due */
+.acc-due-pick {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; margin-top: 10px;
+  border: 1.5px dashed color-mix(in srgb, #f59e0b 55%, var(--a-line)); border-radius: 14px;
+  background: color-mix(in srgb, #f59e0b 7%, var(--a-card)); color: #b45309; font-size: 14px; font-weight: 700; cursor: pointer;
+}
+.acc-due-pick svg { width: 17px; height: 17px; }
+.acc-due-chosen, .acc-due-hits button, .acc-due-card {
+  display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
+}
+.acc-due-chosen {
+  margin-top: 10px; padding: 10px 12px; border: 1.5px solid color-mix(in srgb, #f59e0b 45%, var(--a-line)); border-radius: 14px;
+  background: color-mix(in srgb, #f59e0b 6%, var(--a-card)); color: var(--a-ink); cursor: pointer;
+}
+.acc-due-chosen i, .acc-due-hits i, .acc-due-card > i {
+  display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 12px;
+  color: #fff; font-style: normal; font-weight: 800; font-size: 16px;
+}
+.acc-due-chosen span, .acc-due-hits span { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.acc-due-chosen strong, .acc-due-hits strong, .acc-due-card strong { overflow: hidden; font-size: 14.5px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.acc-due-chosen small, .acc-due-hits small, .acc-due-card small { overflow: hidden; color: var(--a-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.acc-due-chosen em { color: #b45309; font-size: 12px; font-style: normal; font-weight: 700; white-space: nowrap; }
+
+.acc-due-shop { display: grid; gap: 12px; }
+.acc-due-search {
+  display: flex; align-items: center; gap: 8px; height: 50px; padding: 0 12px;
+  border: 1.5px solid var(--a-line); border-radius: 14px; background: var(--a-card);
+}
+.acc-due-search:focus-within { border-color: var(--a-accent, #2563eb); box-shadow: 0 0 0 3px color-mix(in srgb, var(--a-accent, #2563eb) 15%, transparent); }
+.acc-due-search > svg { width: 18px; height: 18px; color: var(--a-muted); flex: none; }
+.acc-due-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--a-ink); font-size: 16px; font-weight: 600; }
+.acc-due-search button { display: grid; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: var(--a-field); color: var(--a-muted); }
+.acc-due-search button svg { width: 15px; height: 15px; }
+.acc-due-hits { margin: 0; padding: 4px; border: 1px solid var(--a-line); border-radius: 14px; list-style: none; background: var(--a-card); }
+.acc-due-hits button { padding: 8px; border: 0; border-radius: 10px; background: transparent; color: var(--a-ink); cursor: pointer; }
+.acc-due-hits button:hover, .acc-due-hits button:active { background: var(--a-field); }
+.acc-due-hits em {
+  max-width: 40%; overflow: hidden; padding: 3px 8px; border-radius: 999px; background: var(--a-field);
+  color: var(--a-muted); font-size: 11px; font-style: normal; font-weight: 700; text-overflow: ellipsis; white-space: nowrap;
+}
+.acc-due-card {
+  padding: 14px; border: 1px solid color-mix(in srgb, #10b981 35%, var(--a-line)); border-radius: 16px;
+  background: color-mix(in srgb, #10b981 6%, var(--a-card));
+}
+.acc-due-card > i { width: 46px; height: 46px; font-size: 19px; }
+.acc-due-card > div:not(.acc-due-bal) { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 2px; }
+.acc-due-group { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; color: var(--a-ink); font-size: 12.5px; font-weight: 700; }
+.acc-due-group b { width: 9px; height: 9px; border-radius: 50%; }
+.acc-due-bal { display: flex; flex-direction: column; align-items: flex-end; }
+.acc-due-bal b { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.acc-due-bal b.is-due { color: #dc2626; }
+.acc-due-new { display: grid; gap: 10px; padding: 14px; border: 1px solid var(--a-line); border-radius: 16px; background: var(--a-field); }
+.acc-due-new-tag { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--a-accent, #2563eb); font-size: 13px; font-weight: 700; }
+.acc-due-new-tag svg { width: 15px; height: 15px; }
+.acc-due-new-tag b { color: var(--a-ink); }
+.acc-due-new .acc-field input { font-size: 16px; }
+.acc-due-hint { margin: 4px 2px; color: var(--a-muted); font-size: 13px; }
+.acc-due-search input { width: 100%; height: auto !important; min-height: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; background: transparent !important; }
+.acc-due-hits button.acc-due-addnew { justify-content: center; gap: 6px; margin-top: 2px; border-top: 1px dashed var(--a-line); border-radius: 0 0 10px 10px; color: var(--a-accent, #2563eb); font-size: 13px; font-weight: 700; }
+.acc-due-hits button.acc-due-addnew svg { width: 15px; height: 15px; flex: none; }
+.acc-due-card .acc-due-group { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-due-shop { grid-template-columns: minmax(0, 1fr); }
+.acc-due-hits li, .acc-due-hits button { min-width: 0; }
+.acc-due-hits em { flex: 0 1 auto; max-width: 38%; }

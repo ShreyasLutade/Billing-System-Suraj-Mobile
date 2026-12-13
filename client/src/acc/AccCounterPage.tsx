@@ -5,7 +5,8 @@ import clsx from "clsx";
 import { Check, ChevronRight, ChevronUp, Loader2, Minus, Plus, Search, ShoppingCart, Star, Trash2, X } from "lucide-react";
 import { BackButton, SearchClearButton } from "../components/ui";
 import { ApiError } from "../lib/api";
-import { accApi, type AccProduct, type AccSalesSummary } from "./accApi";
+import { accApi, type AccCustomerInput, type AccCustomerRow, type AccProduct, type AccSalesSummary } from "./accApi";
+import { GroupPicker, groupLabel, useGroups } from "./AccGroups";
 import {
   CategoryIcon,
   Empty,
@@ -377,6 +378,21 @@ export function AccCounterPage() {
         <div className={clsx("acc-cartbar is-panel", cartOpen && "is-open")}>
           {cartOpen ? (
             <div className="acc-cartbar-list">
+              <div className="acc-cartbar-head">
+                <span>Cart</span>
+                <button
+                  type="button"
+                  className="acc-cartbar-clear"
+                  onClick={() => {
+                    if (window.confirm("Empty the cart?")) {
+                      setCart([]);
+                      setCartOpen(false);
+                    }
+                  }}
+                >
+                  <Trash2 /> Empty
+                </button>
+              </div>
               <ul>
                 {cart.map((line, i) => (
                   <li key={`${line.productId}-${line.model || ""}-${i}`}>
@@ -393,18 +409,6 @@ export function AccCounterPage() {
                   </li>
                 ))}
               </ul>
-              <button
-                type="button"
-                className="acc-cartbar-clear"
-                onClick={() => {
-                  if (window.confirm("Empty the cart?")) {
-                    setCart([]);
-                    setCartOpen(false);
-                  }
-                }}
-              >
-                <Trash2 /> Empty cart
-              </button>
             </div>
           ) : null}
           <div className="acc-cartbar-row">
@@ -722,8 +726,9 @@ function CheckoutSheet({
   onSold: () => void;
 }) {
   const [discount, setDiscount] = useState("");
-  const [split, setSplit] = useState(false);
-  const [cashPart, setCashPart] = useState("");
+  const [onDue, setOnDue] = useState(false);
+  const [dueTo, setDueTo] = useState<DueCustomer | null>(null);
+  const [pickingDue, setPickingDue] = useState(false);
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
@@ -736,8 +741,8 @@ function CheckoutSheet({
   const subtotal = lines.reduce((a, l) => a + l.qty * l.rate, 0);
   const disc = Math.min(Number(discount) || 0, subtotal);
   const total = Math.round((subtotal - disc) * 100) / 100;
-  const cash = split ? Math.min(Number(cashPart) || 0, total) : payMode === "CASH" ? total : 0;
-  const online = Math.round((total - cash) * 100) / 100;
+  const cash = onDue ? 0 : payMode === "CASH" ? total : 0;
+  const online = onDue ? 0 : Math.round((total - cash) * 100) / 100;
 
   function update(index: number, patch: Partial<CartLine>) {
     onChange(lines.map((l, i) => (i === index ? { ...l, ...patch } : l)));
@@ -745,28 +750,48 @@ function CheckoutSheet({
 
   async function submit(allowOutOfStock = false) {
     if (busy || !lines.length) return;
+    if (onDue && !dueTo) {
+      setPickingDue(true);
+      return;
+    }
     setBusy(true);
     try {
-      const { data } = await accApi.createSale({
-        kind: "RETAIL",
-        clientRef: refId.current,
-        items: lines.map((l) => ({ productId: l.productId, qty: l.qty, rate: l.rate, ...(l.model ? { model: l.model } : {}) })),
-        discount: disc,
-        cashAmount: cash,
-        onlineAmount: online,
-        customerName: name.trim(),
-        customerPhone: phone.trim(),
-        allowOutOfStock,
-      });
-      toast(`Sold · ${inr(data.total)}`, {
+      const items = lines.map((l) => ({ productId: l.productId, qty: l.qty, rate: l.rate, ...(l.model ? { model: l.model } : {}) }));
+      // Due: billed to the shop's account (a wholesale bill), nothing paid now.
+      const { data } = await accApi.createSale(
+        onDue && dueTo
+          ? {
+              kind: "WHOLESALE",
+              clientRef: refId.current,
+              items,
+              discount: disc,
+              cashAmount: 0,
+              onlineAmount: 0,
+              ...(dueTo.id ? { customerId: dueTo.id } : { customer: dueTo.input }),
+              note: "From counter",
+              allowOutOfStock,
+            }
+          : {
+              kind: "RETAIL",
+              clientRef: refId.current,
+              items,
+              discount: disc,
+              cashAmount: cash,
+              onlineAmount: online,
+              customerName: name.trim(),
+              customerPhone: phone.trim(),
+              allowOutOfStock,
+            },
+      );
+      toast(onDue && dueTo ? `${inr(data.total)} added to ${dueTo.shopName}'s due` : `Sold · ${inr(data.total)}`, {
         tone: "success",
         action: { label: "Undo", run: () => void undoSale(data.id) },
       });
       setDiscount("");
       setName("");
       setPhone("");
-      setSplit(false);
-      setCashPart("");
+      setOnDue(false);
+      setDueTo(null);
       onSold();
     } catch (err) {
       if (err instanceof ApiError && err.status === 409 && !allowOutOfStock) {
@@ -792,7 +817,7 @@ function CheckoutSheet({
       footer={
         <button type="button" className="acc-btn is-primary is-big is-block" onClick={() => void submit()} disabled={busy || !lines.length}>
           {busy ? <Loader2 className="acc-spin" /> : null}
-          Sell {inr(total)}
+          {onDue ? `Add ${inr(total)} to due` : `Sell ${inr(total)}`}
         </button>
       }
     >
@@ -844,33 +869,42 @@ function CheckoutSheet({
       </div>
       <Segmented
         className="is-pay"
-        value={split ? "SPLIT" : payMode}
+        value={onDue ? "DUE" : payMode}
         onChange={(v) => {
-          if (v === "SPLIT") setSplit(true);
-          else {
-            setSplit(false);
+          if (v === "DUE") {
+            setOnDue(true);
+            if (!dueTo) setPickingDue(true);
+          } else {
+            setOnDue(false);
             onPayMode(v as PayMode);
           }
         }}
         options={[
           { value: "CASH", label: "Cash" },
           { value: "ONLINE", label: "UPI" },
-          { value: "SPLIT", label: "Split" },
+          { value: "DUE", label: "Due" },
         ]}
       />
-      {split ? (
-        <div className="acc-form-grid">
-          <label className="acc-field">
-            <span>Cash ₹</span>
-            <input type="number" inputMode="decimal" value={cashPart} onChange={(e) => setCashPart(e.target.value)} />
-          </label>
-          <div className="acc-field">
-            <span>UPI</span>
-            <b>{inr(online)}</b>
-          </div>
-        </div>
+      {onDue ? (
+        dueTo ? (
+          <button type="button" className="acc-due-chosen" onClick={() => setPickingDue(true)}>
+            <i style={{ background: dueTo.groupColor || "#94a3b8" }}>{dueTo.shopName.slice(0, 1).toUpperCase()}</i>
+            <span>
+              <strong>{dueTo.shopName}</strong>
+              <small>
+                {dueTo.name} · {dueTo.phone}
+                {dueTo.groupName ? ` · ${dueTo.groupName}` : ""}
+              </small>
+            </span>
+            <em>{dueTo.id ? "Change" : "New · Change"}</em>
+          </button>
+        ) : (
+          <button type="button" className="acc-due-pick" onClick={() => setPickingDue(true)}>
+            <Search /> Choose the shop for this due
+          </button>
+        )
       ) : null}
-      <details className="acc-more">
+      <details className="acc-more" hidden={onDue}>
         <summary>Customer name / phone (optional)</summary>
         <div className="acc-form-grid">
           <label className="acc-field">
@@ -883,6 +917,231 @@ function CheckoutSheet({
           </label>
         </div>
       </details>
+      <DueShopSheet
+        open={pickingDue}
+        onClose={() => {
+          setPickingDue(false);
+          if (!dueTo) setOnDue(false);
+        }}
+        onPick={(c) => {
+          setDueTo(c);
+          setOnDue(true);
+          setPickingDue(false);
+        }}
+      />
+    </Sheet>
+  );
+}
+
+/** The shop a counter sale is put on due to: an existing customer, or a new one. */
+type DueCustomer = {
+  id?: string;
+  input?: AccCustomerInput;
+  shopName: string;
+  name: string;
+  phone: string;
+  groupName?: string;
+  groupColor?: string;
+};
+
+/**
+ * "Due to which shop?": type the shop name, pick from the suggestions (its
+ * group comes with it), or add a new shop with a group.
+ */
+function DueShopSheet({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (c: DueCustomer) => void }) {
+  const groups = useGroups();
+  const [all, setAll] = useState<AccCustomerRow[] | null>(null);
+  const [shop, setShop] = useState("");
+  const [picked, setPicked] = useState<AccCustomerRow | null>(null);
+  const [name, setName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [groupId, setGroupId] = useState<string | null>(null);
+  const [addNew, setAddNew] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setAddNew(false);
+    setShop("");
+    setPicked(null);
+    setName("");
+    setPhone("");
+    setGroupId(null);
+    accApi
+      .customers({ sort: "name", limit: 2000 })
+      .then(({ data }) => setAll(data))
+      .catch(() => setAll([]));
+  }, [open]);
+
+  const q = shop.trim().toLowerCase();
+  const hits = useMemo(() => {
+    if (!all || !q || picked) return [];
+    return all
+      .filter((c) => textMatch(`${c.shopName} ${c.name} ${c.phone} ${c.city}`, q))
+      .sort((a, b) => Number(b.shopName.toLowerCase().startsWith(q)) - Number(a.shopName.toLowerCase().startsWith(q)))
+      .slice(0, 6);
+  }, [all, q, picked]);
+  const exact = Boolean(all?.some((c) => c.shopName.trim().toLowerCase() === q));
+  const isNew = !picked && q.length >= 2 && (addNew || !hits.length);
+  const groupColor = (id: string | null | undefined) => {
+    const g = groups.find((x) => x.id === id);
+    if (!g) return undefined;
+    return g.parentId ? groups.find((x) => x.id === g.parentId)?.color : g.color;
+  };
+  const digits = phone.replace(/\D/g, "").slice(-10);
+  const newOk = isNew && name.trim().length >= 2 && /^[6-9]\d{9}$/.test(digits);
+
+  function useNew() {
+    if (!newOk) {
+      toast(name.trim().length < 2 ? "Enter the owner's name" : "Enter a valid 10-digit mobile", { tone: "error" });
+      return;
+    }
+    onPick({
+      input: { shopName: shop.trim(), name: name.trim(), phone: digits, groupId },
+      shopName: shop.trim(),
+      name: name.trim(),
+      phone: digits,
+      groupName: groupId ? groupLabel(groups, groupId) : undefined,
+      groupColor: groupColor(groupId),
+    });
+  }
+
+  return (
+    <Sheet
+      open={open}
+      onClose={onClose}
+      title="Due to which shop?"
+      subtitle="The amount goes on this shop's account"
+      footer={
+        picked ? (
+          <button
+            type="button"
+            className="acc-btn is-primary is-big is-block"
+            onClick={() =>
+              onPick({
+                id: picked.id,
+                shopName: picked.shopName || picked.name,
+                name: picked.name,
+                phone: picked.phone,
+                groupName: picked.group ? groupLabel(groups, picked.group.id) : undefined,
+                groupColor: picked.group ? groupColor(picked.group.id) || picked.group.color : undefined,
+              })
+            }
+          >
+            <Check /> Use {picked.shopName || picked.name}
+          </button>
+        ) : isNew ? (
+          <button type="button" className="acc-btn is-primary is-big is-block" onClick={useNew} disabled={!newOk}>
+            <Plus /> Add new shop &amp; use
+          </button>
+        ) : null
+      }
+    >
+      <div className="acc-due-shop">
+        <label className="acc-due-search">
+          <Search aria-hidden />
+          <input
+            value={picked ? picked.shopName || picked.name : shop}
+            onChange={(e) => {
+              setPicked(null);
+              setAddNew(false);
+              setShop(e.target.value);
+            }}
+            placeholder="Type shop name…"
+            autoComplete="off"
+            autoFocus
+            aria-label="Shop name"
+          />
+          {shop || picked ? (
+            <button
+              type="button"
+              aria-label="Clear"
+              onClick={() => {
+                setPicked(null);
+                setShop("");
+              }}
+            >
+              <X />
+            </button>
+          ) : null}
+        </label>
+
+        {hits.length && !addNew ? (
+          <ul className="acc-due-hits">
+            {hits.map((c) => (
+              <li key={c.id}>
+                <button type="button" onClick={() => setPicked(c)}>
+                  <i style={{ background: c.group ? groupColor(c.group.id) || c.group.color : "#94a3b8" }}>
+                    {(c.shopName || c.name).slice(0, 1).toUpperCase()}
+                  </i>
+                  <span>
+                    <strong>{c.shopName || c.name}</strong>
+                    <small>
+                      {c.name} · {c.phone}
+                    </small>
+                  </span>
+                  {c.group ? <em>{groupLabel(groups, c.group.id)}</em> : null}
+                </button>
+              </li>
+            ))}
+            {!exact ? (
+              <li>
+                <button type="button" className="acc-due-addnew" onClick={() => setAddNew(true)}>
+                  <Plus /> Not in the list? Add “{shop.trim()}” as a new shop
+                </button>
+              </li>
+            ) : null}
+          </ul>
+        ) : null}
+
+        {picked ? (
+          <div className="acc-due-card">
+            <i style={{ background: picked.group ? groupColor(picked.group.id) || picked.group.color : "#94a3b8" }}>
+              {(picked.shopName || picked.name).slice(0, 1).toUpperCase()}
+            </i>
+            <div>
+              <strong>{picked.shopName || picked.name}</strong>
+              <small>
+                {picked.name} · {picked.phone}
+              </small>
+              <span className="acc-due-group">
+                {picked.group ? (
+                  <>
+                    <b style={{ background: groupColor(picked.group.id) || picked.group.color }} /> {groupLabel(groups, picked.group.id)}
+                  </>
+                ) : (
+                  "No group"
+                )}
+              </span>
+            </div>
+            <div className="acc-due-bal">
+              <small>Due now</small>
+              <b className={picked.balance > 0 ? "is-due" : undefined}>{inr(picked.balance)}</b>
+            </div>
+          </div>
+        ) : isNew && !exact ? (
+          <div className="acc-due-new">
+            <p className="acc-due-new-tag">
+              <Plus /> New shop: <b>{shop.trim()}</b>
+            </p>
+            <div className="acc-form-grid">
+              <label className="acc-field">
+                <span>Owner name *</span>
+                <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
+              </label>
+              <label className="acc-field">
+                <span>Mobile *</span>
+                <input inputMode="tel" maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" />
+              </label>
+            </div>
+            <div className="acc-field">
+              <span>Group</span>
+              <GroupPicker value={groupId} onChange={setGroupId} />
+            </div>
+          </div>
+        ) : !q ? (
+          <p className="acc-due-hint">Start typing the shop name. Pick it from the list, or add it as a new shop.</p>
+        ) : null}
+      </div>
     </Sheet>
   );
 }
