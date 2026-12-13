@@ -508,10 +508,14 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
     const message = (url: string) =>
       [
         `Thank you ${sale.customerName} for purchasing with us!`,
-        `Your bill ${sale.number} is ₹${sale.total}.`,
-        sale.transportCharge > 0 ? `Transport charges: ₹${sale.transportCharge}` : null,
-        `Paid: ₹${paidAmount}${sale.dueAmount > 0 ? ` · Due: ₹${sale.dueAmount}` : ""}`,
-        sale.dueAmount > 0 && sale.dueDate ? `Please pay by ${shortDate(sale.dueDate)}.` : null,
+        "",
+        `Bill ${sale.number} · ${shortDate(sale.saleDate)}`,
+        ...sale.items.map((i) => `${i.qty} × ${i.name} @ ${i.rate}`),
+        sale.discount > 0 ? `Discount: ₹${sale.discount}` : null,
+        sale.transportCharge > 0 ? `Transport: ₹${sale.transportCharge}` : null,
+        `Total: ₹${sale.total}`,
+        `Paid: ₹${paidAmount}`,
+        sale.dueAmount > 0 ? `Due: ₹${sale.dueAmount}${sale.dueDate ? ` by ${shortDate(sale.dueDate)}` : ""}` : null,
         "",
         "View / download your bill:",
         url,
