@@ -92,6 +92,8 @@ export const createBillSchema = z
     useCard: z.boolean().default(false),
     useFinance: z.boolean().default(false),
     cashAmount: z.number().nonnegative().default(0),
+    /** Who has the cash (required on New Bill when cash is taken). */
+    cashHolder: z.string().trim().max(60).optional().nullable(),
     onlineAmount: z.number().nonnegative().default(0),
     cardAmount: z.number().nonnegative().default(0),
     financeAmount: z.number().nonnegative().default(0),

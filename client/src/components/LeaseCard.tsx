@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ChevronRight, CircleSlash, KeyRound } from "lucide-react";
+import { BookOpenText, ChevronRight, CircleSlash, KeyRound } from "lucide-react";
+import { formatRupees } from "../lib/dueStatus";
 import { api } from "../lib/api";
 
 /**
@@ -69,6 +70,41 @@ export function LeaseCard() {
           </span>
         </span>
         <ChevronRight className="h-5 w-5 shrink-0 text-white/90" />
+      </Link>
+    </motion.div>
+  );
+}
+
+/** Analytics: today's Day book (business, cash, who has it); opens the page. */
+export function DayBookCard() {
+  const [info, setInfo] = useState<{ total: number; bills: number; cash: number; holders: number } | null>(null);
+  useEffect(() => {
+    api
+      .dayBook()
+      .then(({ data }) =>
+        setInfo({ total: data.totals.total, bills: data.totals.bills, cash: data.cashFlow.net, holders: data.holders.length }),
+      )
+      .catch(() => setInfo(null));
+  }, []);
+  return (
+    <motion.div whileTap={{ scale: 0.98 }} className="mb-4">
+      <Link
+        to="/analytics/day-book"
+        className="fx-sheen relative flex items-center gap-3 overflow-hidden rounded-[20px] bg-gradient-to-br from-[#FCD34D] via-[#F59E0B] to-[#D97706] px-4 py-3.5 text-white shadow-[0_14px_30px_-16px_rgba(217,119,6,0.9)]"
+      >
+        <span className="pointer-events-none absolute -right-8 -top-10 h-32 w-32 rounded-full bg-white/25 blur-2xl" />
+        <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/20">
+          <BookOpenText className="h-5 w-5" strokeWidth={2.3} />
+        </span>
+        <span className="relative min-w-0 flex-1">
+          <span className="block font-display text-[16px] font-bold">Day book · today</span>
+          <span className="block truncate text-[12.5px] text-white/90">
+            {info
+              ? `${formatRupees(info.total)} · ${info.bills} bill${info.bills === 1 ? "" : "s"} · cash ${formatRupees(info.cash)}`
+              : "Business, cash and who has it"}
+          </span>
+        </span>
+        <ChevronRight className="relative h-5 w-5 shrink-0 text-white/90" />
       </Link>
     </motion.div>
   );

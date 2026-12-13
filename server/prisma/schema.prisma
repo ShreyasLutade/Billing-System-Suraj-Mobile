@@ -61,6 +61,8 @@ model Bill {
   /// Brand/company cashback — not charged to customer; lifts profit selling price.
   companyDiscount         Float           @default(0)
   cashAmount              Float           @default(0)
+  /// Who has this bill's cash (written on New Bill when paid in cash).
+  cashHolder              String?
   onlineAmount            Float           @default(0)
   cardAmount              Float           @default(0)
   financeAmount           Float           @default(0)

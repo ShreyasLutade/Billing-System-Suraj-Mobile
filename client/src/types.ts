@@ -113,6 +113,8 @@ export type Bill = {
   payableAmount: number;
   companyDiscount?: number;
   cashAmount: number;
+  /** Who has this bill's cash. */
+  cashHolder?: string | null;
   onlineAmount: number;
   cardAmount?: number;
   financeAmount: number;
@@ -827,6 +829,8 @@ export type CreateBillPayload = {
   useCard: boolean;
   useFinance: boolean;
   cashAmount: number;
+  /** Who has the cash (required when cash is taken). */
+  cashHolder?: string | null;
   onlineAmount: number;
   cardAmount: number;
   financeAmount: number;
@@ -1002,4 +1006,62 @@ export type Lease = {
     condition: string;
     purchasePrice: number | null;
   } | null;
+};
+
+/* ---- Analytics → Day book: one day of the shop ---- */
+export type DayBook = {
+  date: string;
+  isToday: boolean;
+  totals: {
+    bills: number;
+    gstInvoices: number;
+    mobiles: number;
+    total: number;
+    cash: number;
+    online: number;
+    card: number;
+    finance: number;
+    due: number;
+  };
+  cashFlow: {
+    sales: number;
+    dues: number;
+    cashBookIn: number;
+    exchangePaid: number;
+    expenses: number;
+    net: number;
+    duesOnline: number;
+  };
+  holders: Array<{ name: string; amount: number; bills: number }>;
+  sales: Array<{
+    id: string;
+    invoiceNumber: string;
+    at: string;
+    customerName: string;
+    customerPhone: string;
+    withGst: boolean;
+    total: number;
+    cash: number;
+    cashHolder: string | null;
+    online: number;
+    card: number;
+    finance: number;
+    financeCompany: string | null;
+    due: number;
+    exchangeCash: number;
+    exchange: string | null;
+    createdByName: string | null;
+    items: Array<{ label: string; id: string | null; accessory: boolean; amount: number }>;
+  }>;
+  people: Array<{ name: string; bills: number; sold: number; cash: number; stock: number; leases: number }>;
+  events: Array<{
+    id: string;
+    at: string;
+    type: string;
+    who: string | null;
+    title: string;
+    detail: string;
+    amount: number | null;
+    link: string | null;
+  }>;
 };

@@ -1,4 +1,5 @@
 import type {
+  DayBook,
   Lease,
   StaffSalesSummary,
   MonthlyTrend,
@@ -554,6 +555,9 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(payload),
     }),
+  /** Analytics → Day book: one day (YYYY-MM-DD, IST; default today). */
+  dayBook: (date?: string) =>
+    request<{ data: DayBook }>(`/day-book${date ? `?date=${encodeURIComponent(date)}` : ""}`),
   listLeases: (status: "ACTIVE" | "RETURNED" | "ALL" = "ACTIVE") =>
     request<{ data: { leases: Lease[]; active: number; returned: number } }>(
       `/leases?status=${status}`,

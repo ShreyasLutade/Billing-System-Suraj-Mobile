@@ -57,7 +57,7 @@ import {
 import { MIX, mixSurface } from "../lib/analyticsMix";
 import { motion } from "framer-motion";
 import { MoneyButtons } from "../components/money/MoneyButtons";
-import { LeaseCard, NaRow } from "../components/LeaseCard";
+import { DayBookCard, LeaseCard, NaRow } from "../components/LeaseCard";
 import { AnimatedNumber } from "../components/AnimatedNumber";
 import { TrendCard } from "../components/TrendCard";
 import { HeroSparkles } from "../components/AnalyticsBackdrop";
@@ -677,6 +677,9 @@ export function AnalyticsPage() {
                   </div>
                 </div>
               </motion.section>
+
+              {/* Today's Day book: business, cash, who has it */}
+              <DayBookCard />
 
               {/* Money books: Cash · Online · Expense */}
               <MoneyButtons />

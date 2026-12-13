@@ -965,6 +965,8 @@ billsRouter.post("/", async (req, res, next) => {
           payableAmount: totals.payableAmount,
           companyDiscount: companyDiscountForPersist(input),
           cashAmount: totals.cashAmount,
+          // Who has the cash: written on New Bill (the biller if left blank).
+          cashHolder: totals.cashAmount > 0 ? input.cashHolder?.trim() || req.user?.name || null : null,
           onlineAmount: totals.onlineAmount,
           cardAmount: totals.cardAmount,
           financeAmount: totals.financeAmount,
@@ -1266,6 +1268,8 @@ billsRouter.put("/:id", async (req, res, next) => {
           payableAmount: totals.payableAmount,
           companyDiscount: companyDiscountForPersist(input),
           cashAmount: totals.cashAmount,
+          // Who has the cash: written on New Bill (the biller if left blank).
+          cashHolder: totals.cashAmount > 0 ? input.cashHolder?.trim() || existing.cashHolder || existing.createdByName || null : null,
           onlineAmount: totals.onlineAmount,
           cardAmount: totals.cardAmount,
           financeAmount: totals.financeAmount,
