@@ -12,7 +12,7 @@ import {
   seedFinanceCompanies,
 } from "./routes/financeCompanies";
 import { duesRouter } from "./routes/dues";
-import { staffRouter } from "./routes/staff";
+import { runAutoPresent, staffRouter } from "./routes/staff";
 import { authRouter, seedUsers } from "./routes/auth";
 import { reportsRouter, reportsCronRouter } from "./routes/reports";
 import { mobileCatalogRouter } from "./routes/mobileCatalog";
@@ -182,7 +182,15 @@ if (serveClient) {
   });
 }
 
+/** Staff are marked present by the server itself: at start, then every 30 min. */
+function scheduleStaffAutoPresent() {
+  const run = () => void runAutoPresent().catch((err) => console.error("[staff] auto present failed", err));
+  run();
+  setInterval(run, 30 * 60 * 1000).unref();
+}
+
 async function start() {
+  scheduleStaffAutoPresent();
   await seedFinanceCompanies();
   await seedUsers();
   // Main repair desk numbers become BMR-NX-…; must run before any new job is saved.
