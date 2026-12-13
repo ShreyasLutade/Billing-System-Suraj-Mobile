@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { textMatch } from "../lib/textMatch";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { ChevronRight, Loader2, Minus, Plus, Search, ShoppingCart, Star, Trash2, X } from "lucide-react";
+import { Check, ChevronRight, ChevronUp, Loader2, Minus, Plus, Search, ShoppingCart, Star, Trash2, X } from "lucide-react";
 import { BackButton, SearchClearButton } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { accApi, type AccProduct, type AccSalesSummary } from "./accApi";
@@ -99,13 +99,21 @@ export function AccCounterPage() {
   const [selling, setSelling] = useState<AccProduct | null>(null);
   /** Phone model picked from the cover search (pre-selected in the sell popup). */
   const [sellModel, setSellModel] = useState("");
-  const [cart, setCart] = useState<CartLine[]>(() => readLocal(CART_KEY, [], sessionStorage));
+  const [cart, setCart] = useState<CartLine[]>(() => readLocal(CART_KEY, [], localStorage));
   const [checkout, setCheckout] = useState(false);
   const [today, setToday] = useState<AccSalesSummary | null>(null);
 
   useEffect(() => writeLocal(SHOW_ALL_KEY, showAll), [showAll]);
   useEffect(() => writeLocal(PAY_KEY, payMode), [payMode]);
-  useEffect(() => writeLocal(CART_KEY, cart, sessionStorage), [cart]);
+  useEffect(() => writeLocal(CART_KEY, cart, localStorage), [cart]);
+  const [cartOpen, setCartOpen] = useState(false);
+  function addToCart(line: CartLine) {
+    setCart((current) => {
+      const at = current.findIndex((l) => l.productId === line.productId && (l.model || "") === (line.model || "") && l.rate === line.rate);
+      if (at < 0) return [...current, line];
+      return current.map((l, i) => (i === at ? { ...l, qty: l.qty + line.qty } : l));
+    });
+  }
 
   const loadToday = () =>
     accApi
@@ -366,18 +374,55 @@ export function AccCounterPage() {
       )}
 
       {cart.length ? (
-        <div className="acc-cartbar">
-          <button type="button" className="acc-cartbar-btn" onClick={() => setCheckout(true)}>
-            <ShoppingCart />
-            <span>
-              {cartCount} item{cartCount === 1 ? "" : "s"}
-            </span>
-            <b>{inr(cartTotal)}</b>
-            <em>Checkout</em>
-          </button>
-          <button type="button" className="acc-icon-btn" onClick={() => setCart([])} aria-label="Clear cart">
-            <X />
-          </button>
+        <div className={clsx("acc-cartbar is-panel", cartOpen && "is-open")}>
+          {cartOpen ? (
+            <div className="acc-cartbar-list">
+              <ul>
+                {cart.map((line, i) => (
+                  <li key={`${line.productId}-${line.model || ""}-${i}`}>
+                    <span>
+                      <strong>{line.name}</strong>
+                      <small>
+                        {line.qty} × {inr(line.rate)}
+                      </small>
+                    </span>
+                    <b>{inr(line.qty * line.rate)}</b>
+                    <button type="button" onClick={() => setCart(cart.filter((_, x) => x !== i))} aria-label={`Remove ${line.name}`}>
+                      <X />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button
+                type="button"
+                className="acc-cartbar-clear"
+                onClick={() => {
+                  if (window.confirm("Empty the cart?")) {
+                    setCart([]);
+                    setCartOpen(false);
+                  }
+                }}
+              >
+                <Trash2 /> Empty cart
+              </button>
+            </div>
+          ) : null}
+          <div className="acc-cartbar-row">
+            <button type="button" className="acc-cartbar-toggle" onClick={() => setCartOpen((v) => !v)} aria-label={cartOpen ? "Hide cart" : "Show cart"}>
+              <ChevronUp />
+            </button>
+            <button type="button" className="acc-cartbar-sum" onClick={() => setCartOpen((v) => !v)}>
+              <ShoppingCart />
+              <span>
+                {cartCount} item{cartCount === 1 ? "" : "s"}
+                <small>{cart.length} product{cart.length === 1 ? "" : "s"}</small>
+              </span>
+              <b>{inr(cartTotal)}</b>
+            </button>
+            <button type="button" className="acc-cartbar-go" onClick={() => setCheckout(true)} aria-label="Sell cart">
+              <Check />
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -388,6 +433,12 @@ export function AccCounterPage() {
         payMode={payMode}
         onPayMode={setPayMode}
         onClose={() => setSelling(null)}
+        onAddToCart={(line) => {
+          addToCart(line);
+          setSelling(null);
+          setQuery("");
+          toast(`Added to cart · ${line.qty} × ${line.name}`, { tone: "success" });
+        }}
         onSold={() => {
           setSelling(null);
           setQuery("");
@@ -406,6 +457,7 @@ export function AccCounterPage() {
         onClose={() => setCheckout(false)}
         onSold={() => {
           setCart([]);
+          setCartOpen(false);
           setCheckout(false);
           void refreshCatalog();
           void loadToday();
@@ -446,6 +498,7 @@ function SellSheet({
   onPayMode,
   onClose,
   onSold,
+  onAddToCart,
   presetModel = "",
 }: {
   product: AccProduct | null;
@@ -455,6 +508,7 @@ function SellSheet({
   onPayMode: (mode: PayMode) => void;
   onClose: () => void;
   onSold: () => void;
+  onAddToCart: (line: CartLine) => void;
 }) {
   const [price, setPrice] = useState("");
   const [qty, setQty] = useState(1);
@@ -529,6 +583,25 @@ function SellSheet({
       }
       footer={
         <div className="acc-sell-ft">
+          <button
+            type="button"
+            className="acc-sell-more acc-sell-cart"
+            disabled={busy || rate <= 0}
+            onClick={() =>
+              onAddToCart({
+                productId: product.id,
+                name: model ? `${product.name} · ${model}` : product.name,
+                ...(model ? { model } : {}),
+                qty,
+                rate,
+                stockQty: product.stockQty,
+                cost: product.purchasePrice,
+              })
+            }
+            aria-label="Add to cart"
+          >
+            <ShoppingCart /> <Plus className="acc-sell-cart-plus" />
+          </button>
           <button type="button" className="acc-sell-go" onClick={() => void sell()} disabled={busy || rate <= 0}>
             {busy ? <Loader2 className="acc-spin" /> : null}
             Sell <span>{inr(rate * qty)}</span>
@@ -714,12 +787,12 @@ function CheckoutSheet({
     <Sheet
       open={open}
       onClose={onClose}
-      title="Checkout"
-      subtitle={`${lines.length} product${lines.length === 1 ? "" : "s"}`}
+      title="Selling from cart"
+      subtitle={`${lines.reduce((a, l) => a + l.qty, 0)} items · ${lines.length} product${lines.length === 1 ? "" : "s"}`}
       footer={
         <button type="button" className="acc-btn is-primary is-big is-block" onClick={() => void submit()} disabled={busy || !lines.length}>
           {busy ? <Loader2 className="acc-spin" /> : null}
-          Complete sale {inr(total)}
+          Sell {inr(total)}
         </button>
       }
     >
