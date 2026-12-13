@@ -14197,3 +14197,9 @@ html.dark .acc {
 .acc-cartbar-no { background: var(--a-field); color: var(--a-ink); }
 .acc-cartbar-yes { background: #e11d48; color: #fff; }
 .acc-cartbar-yes svg { width: 16px; height: 16px; }
+/* Add to cart: right of Sell, its own colour */
+.acc-sell-ft .acc-sell-cart {
+  border: 0; background: #f59e0b; color: #fff;
+  box-shadow: 0 8px 18px -10px rgba(245, 158, 11, 0.9);
+}
+.acc-sell-ft .acc-sell-cart:hover:not(:disabled) { background: #d97706; }

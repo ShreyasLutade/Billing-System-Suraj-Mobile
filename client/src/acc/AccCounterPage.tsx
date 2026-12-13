@@ -605,6 +605,10 @@ function SellSheet({
       }
       footer={
         <div className="acc-sell-ft">
+          <button type="button" className="acc-sell-go" onClick={() => void sell()} disabled={busy || rate <= 0}>
+            {busy ? <Loader2 className="acc-spin" /> : null}
+            Sell <span>{inr(rate * qty)}</span>
+          </button>
           <button
             type="button"
             className="acc-sell-more acc-sell-cart"
@@ -623,10 +627,6 @@ function SellSheet({
             aria-label="Add to cart"
           >
             <ShoppingCart /> <Plus className="acc-sell-cart-plus" />
-          </button>
-          <button type="button" className="acc-sell-go" onClick={() => void sell()} disabled={busy || rate <= 0}>
-            {busy ? <Loader2 className="acc-spin" /> : null}
-            Sell <span>{inr(rate * qty)}</span>
           </button>
         </div>
       }
