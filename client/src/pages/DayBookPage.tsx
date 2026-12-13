@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { BackButton, LoadingBlock } from "../components/ui";
 import { AnimatedNumber } from "../components/AnimatedNumber";
+import { ActivateDayBook, TurnOffDayBook } from "../components/DayBookSwitch";
 import { HeroSparkles } from "../components/AnalyticsBackdrop";
 import { api } from "../lib/api";
 import { formatRupees, initials } from "../lib/dueStatus";
@@ -82,9 +83,18 @@ export function DayBookPage() {
   const [data, setData] = useState<DayBook | null>(null);
   const [error, setError] = useState<string | null>(null);
   const pickerRef = useRef<HTMLInputElement | null>(null);
+  /** Off until an admin activates it (null while checking). */
+  const [on, setOn] = useState<boolean | null>(null);
+  useEffect(() => {
+    api
+      .dayBookSetting()
+      .then(({ data: setting }) => setOn(setting.on))
+      .catch((err) => setError(err instanceof Error ? err.message : "Could not load the Day book"));
+  }, []);
 
   const load = useCallback(
     (quiet = false) => {
+      if (on !== true) return;
       if (!quiet) setData(null);
       api
         .dayBook(day)
@@ -94,13 +104,13 @@ export function DayBookPage() {
         })
         .catch((err) => setError(err instanceof Error ? err.message : "Could not load the day"));
     },
-    [day],
+    [day, on],
   );
   useEffect(() => load(), [load]);
 
   // Today stays live: refresh every minute while the page is open.
   useEffect(() => {
-    if (day !== IST_TODAY()) return;
+    if (on !== true || day !== IST_TODAY()) return;
     const timer = window.setInterval(() => load(true), 60_000);
     return () => window.clearInterval(timer);
   }, [day, load]);
@@ -112,6 +122,18 @@ export function DayBookPage() {
       : day === shiftDay(today, -1)
         ? `Yesterday · ${format(new Date(`${day}T12:00:00`), "d MMM")}`
         : format(new Date(`${day}T12:00:00`), "EEE, d MMM yyyy");
+
+  if (on !== true) {
+    return (
+      <div className="mx-auto max-w-2xl pb-8">
+        <BackButton className="mb-3" onClick={() => navigate("/analytics")}>
+          Analytics
+        </BackButton>
+        {error ? <p className="mb-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p> : null}
+        {on === null ? <LoadingBlock label="Opening the Day book…" /> : <ActivateDayBook onDone={() => setOn(true)} />}
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-2xl pb-8">
@@ -198,6 +220,7 @@ export function DayBookPage() {
             <Holders data={data} fromHere={fromState(location)} />
             <People data={data} />
             <Timeline data={data} fromHere={fromState(location)} />
+            <TurnOffDayBook onOff={() => setOn(false)} />
           </motion.div>
         </AnimatePresence>
       )}

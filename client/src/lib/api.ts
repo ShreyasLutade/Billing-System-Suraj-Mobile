@@ -240,6 +240,13 @@ export const api = {
     request<{
       data: Array<{ customerName: string; customerPhone: string; customerAddress: string | null }>;
     }>(`/bills/customer-search?q=${encodeURIComponent(q)}`, init),
+  /** Day book switch (off by default): New Bill asks "Cash with" only while it's on. */
+  dayBookSetting: () => request<{ data: { on: boolean } }>(`/settings/day-book`),
+  setDayBookSetting: (on: boolean) =>
+    request<{ data: { on: boolean } }>(`/settings/day-book`, {
+      method: "PUT",
+      body: JSON.stringify({ on }),
+    }),
   /** Admin: total repairing cost of a phone (0 clears it). */
   setRepairCost: (stockItemId: string, payload: { repairCost: number; repairNote?: string | null }) =>
     request<{

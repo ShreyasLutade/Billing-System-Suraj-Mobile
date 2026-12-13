@@ -528,3 +528,11 @@ model Lease {
   @@index([stockItemId])
   @@index([customerPhone])
 }
+
+/// Shop-wide switches set by an admin (key → value), e.g. "dayBook" = "on".
+model AppSetting {
+  key       String   @id
+  value     String
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}

@@ -11,6 +11,7 @@ import {
 } from "./routes/financeCompanies";
 import { duesRouter } from "./routes/dues";
 import { dayBookRouter } from "./routes/dayBook";
+import { settingsRouter } from "./routes/settings";
 import { duePersonRouter } from "./routes/duePerson";
 import { authRouter, seedUsers } from "./routes/auth";
 import { tenantMiddleware } from "./middleware/tenant";
@@ -95,6 +96,7 @@ app.use("/api/reports/cron", reportsCronRouter);
 
 app.use("/api/auth", authRouter);
 app.use("/api/bills", requireAuth, billsRouter);
+app.use("/api/settings", requireAuth, settingsRouter);
 app.use("/api/day-book", requireAuth, requireAdmin, dayBookRouter);
 app.use("/api/analytics", requireAuth, requireAdmin, analyticsRouter);
 app.use("/api/finance-companies", requireAuth, financeCompaniesRouter);

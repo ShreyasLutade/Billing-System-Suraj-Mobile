@@ -462,6 +462,18 @@ export function CreateBillPage() {
   const [cashAmount, setCashAmount] = useState(0);
   /** Who has this bill's cash (asked whenever cash is taken). */
   const [cashHolder, setCashHolder] = useState("");
+  /** "Cash with" is asked only while the Day book is turned on (Analytics). */
+  const [dayBookOn, setDayBookOn] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    api
+      .dayBookSetting()
+      .then(({ data }) => alive && setDayBookOn(data.on))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
   const cashHolderRef = useRef<HTMLInputElement | null>(null);
   const [recentHolders] = useState(readRecentHolders);
   const [onlineAmount, setOnlineAmount] = useState(0);
@@ -1732,7 +1744,7 @@ export function CreateBillPage() {
     let financeAmount = 0;
     let financeAmount2 = 0;
 
-    if (useCash && cashAmount > 0) {
+    if (dayBookOn && useCash && cashAmount > 0) {
       if (!cashHolder.trim()) {
         cashHolderRef.current?.focus();
         cashHolderRef.current?.classList.add("field-invalid");
@@ -1804,7 +1816,7 @@ export function CreateBillPage() {
       useCard,
       useFinance,
       cashAmount: useCash ? cashAmount : 0,
-      cashHolder: useCash && cashAmount > 0 ? cashHolder.trim() : null,
+      cashHolder: dayBookOn && useCash && cashAmount > 0 ? cashHolder.trim() || null : null,
       onlineAmount: useOnline ? onlineAmount : 0,
       cardAmount: useCard ? cardAmount : 0,
       financeAmount: useFinance ? financeAmount : 0,
@@ -3383,12 +3395,14 @@ export function CreateBillPage() {
                       }}
                       onAmount={setCashAmount}
                     >
-                      <CashHolderField
-                        inputRef={cashHolderRef}
-                        value={cashHolder}
-                        onChange={setCashHolder}
-                        suggestions={[user?.name ?? "", ...recentHolders]}
-                      />
+                      {dayBookOn ? (
+                        <CashHolderField
+                          inputRef={cashHolderRef}
+                          value={cashHolder}
+                          onChange={setCashHolder}
+                          suggestions={[user?.name ?? "", ...recentHolders]}
+                        />
+                      ) : null}
                     </PaymentToggle>
                     <PaymentToggle
                       label="Online"

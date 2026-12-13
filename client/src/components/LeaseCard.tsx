@@ -78,14 +78,51 @@ export function LeaseCard() {
 /** Analytics: today's Day book (business, cash, who has it); opens the page. */
 export function DayBookCard() {
   const [info, setInfo] = useState<{ total: number; bills: number; cash: number; holders: number } | null>(null);
+  /** null while checking; the Day book is off until an admin activates it. */
+  const [on, setOn] = useState<boolean | null>(null);
   useEffect(() => {
+    let alive = true;
     api
-      .dayBook()
-      .then(({ data }) =>
-        setInfo({ total: data.totals.total, bills: data.totals.bills, cash: data.cashFlow.net, holders: data.holders.length }),
-      )
+      .dayBookSetting()
+      .then(({ data: setting }) => {
+        if (!alive) return;
+        setOn(setting.on);
+        if (!setting.on) return;
+        return api.dayBook().then(({ data }) => {
+          if (alive) {
+            setInfo({ total: data.totals.total, bills: data.totals.bills, cash: data.cashFlow.net, holders: data.holders.length });
+          }
+        });
+      })
       .catch(() => setInfo(null));
+    return () => {
+      alive = false;
+    };
   }, []);
+  if (on === false) {
+    return (
+      <motion.div whileTap={{ scale: 0.98 }} className="mb-4">
+        <Link
+          to="/analytics/day-book"
+          className="relative flex items-center gap-3 overflow-hidden rounded-[20px] border border-dashed border-amber-300 bg-white/80 px-4 py-3.5 shadow-soft dark:border-amber-400/40 dark:bg-surface-elevated/80"
+        >
+          <span className="relative grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400">
+            <BookOpenText className="h-5 w-5" strokeWidth={2.3} />
+          </span>
+          <span className="relative min-w-0 flex-1">
+            <span className="flex items-center gap-2 font-display text-[16px] font-bold text-ink-900">
+              Day book
+              <span className="rounded-full bg-ink-900/[0.06] px-2 py-px text-[10.5px] font-bold uppercase tracking-wide text-ink-500 dark:bg-white/10">
+                Off
+              </span>
+            </span>
+            <span className="block truncate text-[12.5px] text-ink-500">Tap to activate · track cash and staff</span>
+          </span>
+          <ChevronRight className="relative h-5 w-5 shrink-0 text-ink-400" />
+        </Link>
+      </motion.div>
+    );
+  }
   return (
     <motion.div whileTap={{ scale: 0.98 }} className="mb-4">
       <Link
