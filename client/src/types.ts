@@ -98,6 +98,8 @@ export type BillPurchaseHistoryItem = {
   /** Purchase price + repairing cost. */
   costPrice: number;
   stockItemId?: string;
+  /** NEW | USED: repairing cost is only for second-hand phones. */
+  condition?: string;
   purchasePrice?: number;
   repairCost?: number;
   repairNote?: string | null;

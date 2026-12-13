@@ -1339,7 +1339,7 @@ function PurchaseHistoryCard({
           </>
         ) : null}
         <Kv label="Cost price" value={formatINR(bought + repair.cost)} highlight />
-        {row.stockItemId ? (
+        {row.stockItemId && (row.condition === "USED" || repair.cost > 0) ? (
           <div className="flex items-end">
             <button
               type="button"

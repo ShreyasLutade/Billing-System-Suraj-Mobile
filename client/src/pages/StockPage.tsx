@@ -1073,7 +1073,7 @@ function StockProductDetail({
                           Edit
                         </button>
                       ) : null}
-                      {!isAccessory ? (
+                      {isUsed ? (
                         <button
                           type="button"
                           className="inline-flex items-center gap-1 rounded border border-orange-200 bg-orange-50 px-2 py-0.5 text-xs font-semibold text-orange-700 hover:bg-orange-100 dark:border-orange-400/35 dark:bg-orange-500/15 dark:text-orange-300 dark:hover:bg-orange-500/25"

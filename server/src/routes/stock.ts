@@ -874,10 +874,15 @@ stockRouter.patch("/:id/repair", requireAdmin, async (req, res, next) => {
     }
     const unit = await prisma.stockItem.findUnique({
       where: { id: req.params.id },
-      select: { id: true, kind: true },
+      select: { id: true, kind: true, condition: true, repairCost: true },
     });
     if (!unit) {
       res.status(404).json({ error: "Stock item not found" });
+      return;
+    }
+    // Only second-hand phones are repaired (clearing an old value is allowed).
+    if ((unit.kind !== "MOBILE" || unit.condition !== "USED") && parsed.data.repairCost > 0) {
+      res.status(400).json({ error: "Repairing cost is only for second-hand phones" });
       return;
     }
     const cost = Math.round(parsed.data.repairCost * 100) / 100;

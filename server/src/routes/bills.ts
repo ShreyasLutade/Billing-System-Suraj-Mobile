@@ -53,7 +53,7 @@ async function saveRepairCosts(
     if (!item.stockItemId || item.repairCost === undefined || item.repairCost === null) continue;
     const cost = Math.round(Math.max(item.repairCost, 0) * 100) / 100;
     await prisma.stockItem.updateMany({
-      where: { id: item.stockItemId, kind: "MOBILE" },
+      where: { id: item.stockItemId, kind: "MOBILE", condition: "USED" },
       data: { repairCost: cost, ...(cost > 0 ? {} : { repairNote: null }) },
     });
   }
@@ -563,6 +563,7 @@ async function enrichBillPurchaseHistory(
 
   const stockSelect = {
     id: true,
+    condition: true,
     purchasePrice: true,
     repairCost: true,
     repairNote: true,
@@ -598,6 +599,7 @@ async function enrichBillPurchaseHistory(
 
   type StockRow = {
     id: string;
+    condition: string;
     purchasePrice: number;
     repairCost: number;
     repairNote: string | null;
@@ -711,6 +713,7 @@ async function enrichBillPurchaseHistory(
           ? purchase.purchaseDate.toISOString()
           : stock.createdAt.toISOString(),
         stockItemId: stock.id,
+        condition: stock.condition,
         purchasePrice: stock.purchasePrice,
         repairCost: stock.repairCost,
         repairNote: stock.repairNote,
@@ -906,6 +909,7 @@ billsRouter.get("/:id", async (req, res, next) => {
                 platform: true,
                 imei: true,
                 serialNumber: true,
+                condition: true,
                 purchasePrice: true,
                 repairCost: true,
                 repairNote: true,
@@ -935,6 +939,7 @@ billsRouter.get("/:id", async (req, res, next) => {
             supplier: unit.supplier ?? purchase?.supplier ?? null,
             purchaseDate: (purchase?.purchaseDate ?? unit.createdAt).toISOString(),
             stockItemId: unit.id,
+            condition: unit.condition,
             purchasePrice: unit.purchasePrice,
             repairCost: unit.repairCost,
             repairNote: unit.repairNote,
