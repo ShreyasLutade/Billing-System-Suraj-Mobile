@@ -891,10 +891,7 @@ function CheckoutSheet({
             <i style={{ background: dueTo.groupColor || "#94a3b8" }}>{dueTo.shopName.slice(0, 1).toUpperCase()}</i>
             <span>
               <strong>{dueTo.shopName}</strong>
-              <small>
-                {dueTo.name} · {dueTo.phone}
-                {dueTo.groupName ? ` · ${dueTo.groupName}` : ""}
-              </small>
+              <small>{[dueTo.name !== dueTo.shopName ? dueTo.name : "", dueTo.phone, dueTo.groupName].filter(Boolean).join(" · ") || "New shop"}</small>
             </span>
             <em>{dueTo.id ? "Change" : "New · Change"}</em>
           </button>
@@ -988,15 +985,17 @@ function DueShopSheet({ open, onClose, onPick }: { open: boolean; onClose: () =>
     return g.parentId ? groups.find((x) => x.id === g.parentId)?.color : g.color;
   };
   const digits = phone.replace(/\D/g, "").slice(-10);
-  const newOk = isNew && name.trim().length >= 2 && /^[6-9]\d{9}$/.test(digits);
+  // Quick: only the shop name is needed; mobile, if typed, must be valid.
+  const phoneOk = digits === "" || /^[6-9]\d{9}$/.test(digits);
+  const newOk = isNew && phoneOk;
 
   function useNew() {
     if (!newOk) {
-      toast(name.trim().length < 2 ? "Enter the owner's name" : "Enter a valid 10-digit mobile", { tone: "error" });
+      toast("Mobile number should be 10 digits (or leave it empty)", { tone: "error" });
       return;
     }
     onPick({
-      input: { shopName: shop.trim(), name: name.trim(), phone: digits, groupId },
+      input: { shopName: shop.trim(), name: name.trim() || shop.trim(), phone: digits, groupId },
       shopName: shop.trim(),
       name: name.trim(),
       phone: digits,
@@ -1075,9 +1074,7 @@ function DueShopSheet({ open, onClose, onPick }: { open: boolean; onClose: () =>
                   </i>
                   <span>
                     <strong>{c.shopName || c.name}</strong>
-                    <small>
-                      {c.name} · {c.phone}
-                    </small>
+                    <small>{[c.name !== c.shopName ? c.name : "", c.phone, c.city].filter(Boolean).join(" · ") || "—"}</small>
                   </span>
                   {c.group ? <em>{groupLabel(groups, c.group.id)}</em> : null}
                 </button>
@@ -1100,9 +1097,7 @@ function DueShopSheet({ open, onClose, onPick }: { open: boolean; onClose: () =>
             </i>
             <div>
               <strong>{picked.shopName || picked.name}</strong>
-              <small>
-                {picked.name} · {picked.phone}
-              </small>
+              <small>{[picked.name !== picked.shopName ? picked.name : "", picked.phone].filter(Boolean).join(" · ") || "No mobile saved"}</small>
               <span className="acc-due-group">
                 {picked.group ? (
                   <>
@@ -1125,11 +1120,11 @@ function DueShopSheet({ open, onClose, onPick }: { open: boolean; onClose: () =>
             </p>
             <div className="acc-form-grid">
               <label className="acc-field">
-                <span>Owner name *</span>
+                <span>Owner name <i className="acc-opt">optional</i></span>
                 <input value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" />
               </label>
               <label className="acc-field">
-                <span>Mobile *</span>
+                <span>Mobile <i className="acc-opt">optional</i></span>
                 <input inputMode="tel" maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" />
               </label>
             </div>

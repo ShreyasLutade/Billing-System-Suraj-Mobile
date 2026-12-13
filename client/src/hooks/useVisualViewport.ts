@@ -17,11 +17,28 @@ export function useVisualViewportStyle(active: boolean): CSSProperties | undefin
       setBox(null);
       return;
     }
-    const update = () => setBox({ top: vv.offsetTop, height: vv.height });
-    update();
+    // One update per frame (iOS fires many while the keyboard slides), and a
+    // last one once it has settled.
+    let frame = 0;
+    let settle = 0;
+    const measure = () => {
+      frame = 0;
+      setBox((cur) => {
+        const next = { top: Math.round(vv.offsetTop), height: Math.round(vv.height) };
+        return cur && cur.top === next.top && cur.height === next.height ? cur : next;
+      });
+    };
+    const update = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+      window.clearTimeout(settle);
+      settle = window.setTimeout(measure, 300);
+    };
+    measure();
     vv.addEventListener("resize", update);
     vv.addEventListener("scroll", update);
     return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(settle);
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
     };

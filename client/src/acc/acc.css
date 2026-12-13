@@ -14167,3 +14167,16 @@ html.dark .acc {
 .acc-due-shop { grid-template-columns: minmax(0, 1fr); }
 .acc-due-hits li, .acc-due-hits button { min-width: 0; }
 .acc-due-hits em { flex: 0 1 auto; max-width: 38%; }
+.acc-opt { margin-left: 4px; color: var(--a-muted); font-size: 10.5px; font-style: normal; font-weight: 600; opacity: 0.8; }
+
+/* Pop-ups with the keyboard open: compact head and foot so the fields fit */
+.keyboard-open .acc-sheet-head { padding: 10px 14px 4px; }
+.keyboard-open .acc-sheet-title p { display: none; }
+.keyboard-open .acc-sheet-title h2 { font-size: 17px; }
+.keyboard-open .acc-sheet-head .acc-icon-btn { width: 34px; height: 34px; }
+.keyboard-open .acc-sheet-foot { padding-top: 8px; }
+.keyboard-open .acc-sheet-foot .acc-btn.is-big { min-height: 44px; }
+.acc-sheet-body { overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.keyboard-open .acc-due-shop { gap: 8px; }
+.keyboard-open .acc-due-new { padding: 10px 12px; gap: 8px; }
+.keyboard-open .acc-due-hint { display: none; }

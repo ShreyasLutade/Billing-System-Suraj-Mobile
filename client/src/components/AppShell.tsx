@@ -93,7 +93,17 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
       const el = document.activeElement;
       if (!isField(el)) return;
       // Inside a pop-up only its own list should move, and only if needed.
-      if (el.closest(".acc-sheet")) el.scrollIntoView({ block: "nearest" });
+      // (scrolling just the pop-up's body: scrollIntoView would also move the
+      // page behind it, which makes the pop-up jump on iPhone)
+      const body = el.closest(".acc-sheet-body") as HTMLElement | null;
+      if (body) {
+        const r = el.getBoundingClientRect();
+        const b = body.getBoundingClientRect();
+        if (r.bottom > b.bottom - 8) body.scrollTop += r.bottom - b.bottom + 14;
+        else if (r.top < b.top + 8) body.scrollTop -= b.top - r.top + 14;
+        return;
+      }
+      if (el.closest(".acc-sheet")) return;
       else el.scrollIntoView({ block: "center", behavior: "smooth" });
     };
     let wasOpen = false;

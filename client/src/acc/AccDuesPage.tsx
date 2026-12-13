@@ -278,7 +278,7 @@ export function AccDuesPage() {
                     <a href={`tel:${c.phone}`}>
                       <Phone /> Call
                     </a>
-                    <a href={`https://wa.me/91${c.phone}?text=${encodeURIComponent(dueReminder(c))}`} target="_blank" rel="noreferrer">
+                    <a href={whatsappLink(c.phone, dueReminder(c))} target="_blank" rel="noreferrer">
                       <MessageCircle /> Remind
                     </a>
                     <button type="button" className="is-primary" onClick={() => setPaying(c)}>
@@ -612,7 +612,7 @@ export function AccCustomerPage() {
             className="acc-btn is-ghost"
             target="_blank"
             rel="noreferrer"
-            href={`https://wa.me/91${data.phone}?text=${encodeURIComponent(reminder)}`}
+            href={whatsappLink(data.phone, reminder)}
             aria-label="WhatsApp reminder"
           >
             <MessageCircle /> WhatsApp

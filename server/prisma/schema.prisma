@@ -607,7 +607,8 @@ model AccCustomerGroup {
 model AccCustomer {
   id          String            @id @default(cuid())
   name        String
-  phone       String            @unique
+  /// 10-digit mobile, or "" when not known (several shops can have none)
+  phone       String            @default("")
   shopName    String            @default("")
   address     String            @default("")
   city        String            @default("")
@@ -624,6 +625,8 @@ model AccCustomer {
 
   @@index([groupId])
   @@index([name])
+
+  @@index([phone])
 }
 
 model AccSale {

@@ -11,13 +11,17 @@ import { money } from "../../services/pdf";
 
 export const accCustomersRouter = Router();
 
+/** 10-digit mobile, or empty (a quick shop added from the counter). */
 const phoneField = z
   .string()
+  .default("")
   .transform((v) => v.replace(/\D/g, "").slice(-10))
-  .pipe(z.string().length(10, "Enter a valid 10-digit mobile number"));
+  .pipe(z.string().refine((v) => v === "" || v.length === 10, "Enter a valid 10-digit mobile number"));
 
-export const customerInputSchema = z.object({
-  name: z.string().trim().min(2, "Enter the customer name").max(100),
+export const customerInputSchema = z
+  .object({
+  /** Owner name; the shop name is used when it's left empty. */
+  name: z.string().trim().max(100).default(""),
   phone: phoneField,
   shopName: z.string().trim().max(100).default(""),
   address: z.string().trim().max(250).default(""),
@@ -28,7 +32,9 @@ export const customerInputSchema = z.object({
   groupName: z.string().trim().max(40).optional(),
   creditLimit: z.coerce.number().min(0).max(100_000_000).default(0),
   note: z.string().trim().max(300).default(""),
-});
+})
+  .refine((c) => c.name.length >= 2 || c.shopName.length >= 2, { message: "Enter the shop or customer name", path: ["name"] })
+  .transform((c) => ({ ...c, name: c.name.length >= 2 ? c.name : c.shopName }));
 
 export type CustomerInput = z.infer<typeof customerInputSchema>;
 
@@ -48,11 +54,10 @@ async function resolveGroupId(tx: Prisma.TransactionClient, input: CustomerInput
 export async function upsertCustomer(tx: Prisma.TransactionClient, input: CustomerInput) {
   const groupId = await resolveGroupId(tx, input);
   const { groupName: _g, groupId: _id, ...data } = input;
-  return tx.accCustomer.upsert({
-    where: { phone: input.phone },
-    create: { ...data, groupId },
-    update: { ...data, groupId },
-  });
+  // Same phone = same customer; without a phone it's always a new shop.
+  const existing = input.phone ? await tx.accCustomer.findFirst({ where: { phone: input.phone } }) : null;
+  if (existing) return tx.accCustomer.update({ where: { id: existing.id }, data: { ...data, groupId } });
+  return tx.accCustomer.create({ data: { ...data, groupId } });
 }
 
 function badRequest(res: import("express").Response, error: z.ZodError) {
@@ -196,7 +201,7 @@ accCustomersRouter.post("/customers", async (req, res, next) => {
   try {
     const parsed = customerInputSchema.safeParse(req.body);
     if (!parsed.success) return badRequest(res, parsed.error);
-    const existing = await prisma.accCustomer.findUnique({ where: { phone: parsed.data.phone } });
+    const existing = parsed.data.phone ? await prisma.accCustomer.findFirst({ where: { phone: parsed.data.phone } }) : null;
     if (existing) {
       res.status(409).json({ error: `${parsed.data.phone} is already saved as ${existing.name}` });
       return;
@@ -212,9 +217,9 @@ accCustomersRouter.put("/customers/:id", async (req, res, next) => {
   try {
     const parsed = customerInputSchema.safeParse(req.body);
     if (!parsed.success) return badRequest(res, parsed.error);
-    const clash = await prisma.accCustomer.findFirst({
-      where: { phone: parsed.data.phone, NOT: { id: req.params.id } },
-    });
+    const clash = parsed.data.phone
+      ? await prisma.accCustomer.findFirst({ where: { phone: parsed.data.phone, NOT: { id: req.params.id } } })
+      : null;
     if (clash) {
       res.status(409).json({ error: `${parsed.data.phone} belongs to ${clash.name}` });
       return;
@@ -690,7 +695,7 @@ accCustomersRouter.post("/customers/opening-due", async (req, res, next) => {
     }
     const total = round2(amount);
     const sale = await prisma.$transaction(async (tx) => {
-      let customer = await tx.accCustomer.findUnique({ where: { phone } });
+      let customer = phone ? await tx.accCustomer.findFirst({ where: { phone } }) : null;
       if (!customer) {
         customer = await tx.accCustomer.create({ data: { name, phone, shopName, address, groupId } });
       } else if (shopName || address || groupId) {
