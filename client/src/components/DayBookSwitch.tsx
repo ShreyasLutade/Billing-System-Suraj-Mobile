@@ -6,7 +6,7 @@ import { api } from "../lib/api";
 
 const SPARKS = Array.from({ length: 18 }, (_, i) => {
   const angle = (i / 18) * Math.PI * 2;
-  const dist = 120 + (i % 3) * 28;
+  const dist = 85 + (i % 3) * 22;
   return { x: Math.cos(angle) * dist, y: Math.sin(angle) * dist, size: 5 + (i % 4) * 2, delay: (i % 5) * 0.03 };
 });
 
@@ -35,7 +35,7 @@ export function ActivateDayBook({ onDone }: { onDone: () => void }) {
   const burst = phase === "burst";
 
   return (
-    <div className="relative flex min-h-[70vh] flex-col items-center justify-center overflow-hidden rounded-[28px] px-5 py-10 text-center">
+    <div className="relative flex min-h-[calc(100dvh-15rem)] flex-col items-center justify-center overflow-hidden rounded-[28px] px-4 py-1 text-center">
       {/* Background glow, flashes on activation */}
       <motion.div
         aria-hidden
@@ -44,11 +44,11 @@ export function ActivateDayBook({ onDone }: { onDone: () => void }) {
         transition={burst ? { duration: 0.9 } : { duration: 3.2, repeat: Infinity, ease: "easeInOut" }}
       />
 
-      <div className="relative grid h-[220px] w-[220px] place-items-center">
+      <div className="relative grid h-[128px] w-[128px] place-items-center">
         {/* Slow dashed orbit while off */}
         <motion.span
           aria-hidden
-          className="absolute inset-3 rounded-full border-2 border-dashed border-amber-400/50"
+          className="absolute inset-0 rounded-full border-2 border-dashed border-amber-400/50"
           animate={{ rotate: 360, opacity: burst ? 0 : 1 }}
           transition={{ rotate: { duration: 18, repeat: Infinity, ease: "linear" }, opacity: { duration: 0.3 } }}
         />
@@ -58,7 +58,7 @@ export function ActivateDayBook({ onDone }: { onDone: () => void }) {
               <motion.span
                 key={delay}
                 aria-hidden
-                className="absolute h-28 w-28 rounded-full border-[3px] border-amber-400"
+                className="absolute h-20 w-20 rounded-full border-[3px] border-amber-400"
                 initial={{ scale: 0.6, opacity: 0.9 }}
                 animate={{ scale: 3.2, opacity: 0 }}
                 transition={{ duration: 1.1, delay, ease: "easeOut" }}
@@ -82,7 +82,7 @@ export function ActivateDayBook({ onDone }: { onDone: () => void }) {
 
         {/* The orb */}
         <motion.div
-          className="relative grid h-32 w-32 place-items-center rounded-full bg-gradient-to-br from-[#FDE68A] via-[#F59E0B] to-[#B45309] text-white shadow-[0_24px_60px_-18px_rgba(217,119,6,0.95)]"
+          className="relative grid h-[84px] w-[84px] place-items-center rounded-full bg-gradient-to-br from-[#FDE68A] via-[#F59E0B] to-[#B45309] text-white shadow-[0_24px_60px_-18px_rgba(217,119,6,0.95)]"
           animate={
             burst
               ? { scale: [1, 1.22, 1], rotateY: [0, 180, 360] }
@@ -109,11 +109,11 @@ export function ActivateDayBook({ onDone }: { onDone: () => void }) {
                 animate={{ scale: 1, rotate: 0 }}
                 transition={{ delay: 0.55, type: "spring", stiffness: 320, damping: 14 }}
               >
-                <Check className="h-14 w-14" strokeWidth={3.2} />
+                <Check className="h-10 w-10" strokeWidth={3.2} />
               </motion.span>
             ) : (
               <motion.span key="book" exit={{ scale: 0, opacity: 0 }} transition={{ duration: 0.25 }}>
-                <BookOpenText className="h-14 w-14" strokeWidth={2.2} />
+                <BookOpenText className="h-10 w-10" strokeWidth={2.2} />
               </motion.span>
             )}
           </AnimatePresence>
@@ -137,37 +137,34 @@ export function ActivateDayBook({ onDone }: { onDone: () => void }) {
         ) : (
           <motion.div key="off" className="relative mt-2 w-full max-w-sm" exit={{ opacity: 0, y: -10 }}>
             <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-amber-600 dark:text-amber-400">Day book is off</p>
-            <h2 className="mt-1 font-display text-[24px] font-bold leading-tight text-ink-900">Track every rupee of the day</h2>
-            <ul className="mt-4 space-y-2 text-left">
+            <h2 className="mt-1 font-display text-[21px] font-bold leading-tight text-ink-900">Track every rupee of the day</h2>
+            <ul className="mt-3 grid grid-cols-3 gap-2">
               {[
-                { icon: Wallet, text: "Who has the cash from every bill" },
-                { icon: ReceiptText, text: "Today's business: cash, online, card" },
-                { icon: UsersRound, text: "Everything each staff did, minute by minute" },
+                { icon: Wallet, text: "Who has the cash" },
+                { icon: ReceiptText, text: "Today's business" },
+                { icon: UsersRound, text: "Staff timeline" },
               ].map(({ icon: Icon, text }, i) => (
                 <motion.li
                   key={text}
-                  initial={{ opacity: 0, x: -12 }}
-                  animate={{ opacity: 1, x: 0 }}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.1 + i * 0.08 }}
-                  className="flex items-center gap-2.5 rounded-2xl border border-ink-100 bg-white/80 px-3 py-2.5 text-[13px] font-semibold text-ink-800 backdrop-blur dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated/80"
+                  className="flex flex-col items-center gap-1.5 rounded-2xl border border-ink-100 bg-white/80 px-1.5 py-2.5 text-[12px] font-semibold leading-tight text-ink-800 backdrop-blur dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated/80"
                 >
-                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400">
-                    <Icon className="h-4 w-4" />
+                  <span className="grid h-9 w-9 place-items-center rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400">
+                    <Icon className="h-[18px] w-[18px]" />
                   </span>
                   {text}
                 </motion.li>
               ))}
             </ul>
-            <p className="mt-3 text-[11.5px] text-ink-500">
-              While it's on, New Bill asks who has the cash when cash is taken.
-            </p>
             {error ? <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p> : null}
             <motion.button
               type="button"
               whileTap={{ scale: 0.97 }}
               disabled={phase === "saving"}
               onClick={() => void activate()}
-              className="fx-sheen relative mt-5 inline-flex h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-[#F59E0B] via-[#F97316] to-[#D97706] text-[16px] font-bold text-white shadow-[0_18px_36px_-14px_rgba(234,88,12,0.95)] disabled:opacity-70"
+              className="fx-sheen relative mt-4 inline-flex h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-2xl bg-gradient-to-r from-[#F59E0B] via-[#F97316] to-[#D97706] text-[16px] font-bold text-white shadow-[0_18px_36px_-14px_rgba(234,88,12,0.95)] disabled:opacity-70"
             >
               <Power className="h-5 w-5" strokeWidth={2.6} />
               {phase === "saving" ? "Activating…" : "Activate Day book"}
