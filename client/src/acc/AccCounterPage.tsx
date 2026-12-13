@@ -108,6 +108,13 @@ export function AccCounterPage() {
   useEffect(() => writeLocal(PAY_KEY, payMode), [payMode]);
   useEffect(() => writeLocal(CART_KEY, cart, localStorage), [cart]);
   const [cartOpen, setCartOpen] = useState(false);
+  // Short in-bar confirm for emptying the cart (goes back by itself).
+  const [confirmEmpty, setConfirmEmpty] = useState(false);
+  useEffect(() => {
+    if (!confirmEmpty) return;
+    const t = window.setTimeout(() => setConfirmEmpty(false), 4000);
+    return () => window.clearTimeout(t);
+  }, [confirmEmpty]);
   function addToCart(line: CartLine) {
     setCart((current) => {
       const at = current.findIndex((l) => l.productId === line.productId && (l.model || "") === (line.model || "") && l.rate === line.rate);
@@ -380,18 +387,6 @@ export function AccCounterPage() {
             <div className="acc-cartbar-list">
               <div className="acc-cartbar-head">
                 <span>Cart</span>
-                <button
-                  type="button"
-                  className="acc-cartbar-clear"
-                  onClick={() => {
-                    if (window.confirm("Empty the cart?")) {
-                      setCart([]);
-                      setCartOpen(false);
-                    }
-                  }}
-                >
-                  <Trash2 /> Empty
-                </button>
               </div>
               <ul>
                 {cart.map((line, i) => (
@@ -411,6 +406,25 @@ export function AccCounterPage() {
               </ul>
             </div>
           ) : null}
+          {confirmEmpty ? (
+            <div className="acc-cartbar-row is-confirm">
+              <span>Empty the cart?</span>
+              <button type="button" className="acc-cartbar-no" onClick={() => setConfirmEmpty(false)}>
+                No
+              </button>
+              <button
+                type="button"
+                className="acc-cartbar-yes"
+                onClick={() => {
+                  setCart([]);
+                  setCartOpen(false);
+                  setConfirmEmpty(false);
+                }}
+              >
+                <Trash2 /> Empty
+              </button>
+            </div>
+          ) : (
           <div className="acc-cartbar-row">
             <button type="button" className="acc-cartbar-toggle" onClick={() => setCartOpen((v) => !v)} aria-label={cartOpen ? "Hide cart" : "Show cart"}>
               <ChevronUp />
@@ -423,10 +437,14 @@ export function AccCounterPage() {
               </span>
               <b>{inr(cartTotal)}</b>
             </button>
+            <button type="button" className="acc-cartbar-del" onClick={() => setConfirmEmpty(true)} aria-label="Empty cart">
+              <Trash2 />
+            </button>
             <button type="button" className="acc-cartbar-go" onClick={() => setCheckout(true)} aria-label="Sell cart">
               <Check />
             </button>
           </div>
+          )}
         </div>
       ) : null}
 

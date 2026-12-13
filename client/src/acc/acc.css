@@ -14180,3 +14180,20 @@ html.dark .acc {
 .keyboard-open .acc-due-shop { gap: 8px; }
 .keyboard-open .acc-due-new { padding: 10px 12px; gap: 8px; }
 .keyboard-open .acc-due-hint { display: none; }
+
+/* Cart bar: red delete circle beside the tick, short in-bar confirm */
+.acc-cartbar-del {
+  display: grid; place-items: center; width: 40px; height: 40px; flex: none;
+  border: 1px solid color-mix(in srgb, #e11d48 30%, var(--a-line)); border-radius: 50%;
+  background: color-mix(in srgb, #e11d48 8%, var(--a-card)); color: #e11d48; cursor: pointer;
+}
+.acc-cartbar-del svg { width: 18px; height: 18px; }
+.acc-cartbar-row.is-confirm { min-height: 46px; padding: 0 4px 0 10px; }
+.acc-cartbar-row.is-confirm > span { flex: 1; color: var(--a-ink); font-size: 14.5px; font-weight: 800; }
+.acc-cartbar-no, .acc-cartbar-yes {
+  display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 16px;
+  border: 0; border-radius: 12px; font-size: 14px; font-weight: 800; cursor: pointer;
+}
+.acc-cartbar-no { background: var(--a-field); color: var(--a-ink); }
+.acc-cartbar-yes { background: #e11d48; color: #fff; }
+.acc-cartbar-yes svg { width: 16px; height: 16px; }
