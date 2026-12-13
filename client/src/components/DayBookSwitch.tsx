@@ -222,7 +222,7 @@ export function TurnOffDayBook({ onOff }: { onOff: () => void }) {
                 Turn off the Day book?
               </h2>
               <p className="mt-1 text-[13px] text-ink-500">
-                New Bill stops asking who has the cash. You can turn it on again anytime.
+                The Day book will be hidden. Your bills and data stay safe, and you can turn it on again anytime.
               </p>
               {error ? <p className="mt-3 w-full rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p> : null}
               <div className="mt-5 grid w-full grid-cols-2 gap-2">
