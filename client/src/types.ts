@@ -662,7 +662,7 @@ export type SupplierLedger = {
   totalPurchased: number;
   purchaseCount: number;
   undoPaymentId: string | null;
-  /** The newest "You got" (money from the supplier): can be edited / undone. */
+  /** The newest purchase added by amount on Dues: can be edited / undone. */
   undoGotId: string | null;
   entries: Array<{
     key: string;

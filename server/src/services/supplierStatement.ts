@@ -149,12 +149,11 @@ export async function loadSupplierLedger(supplierId: string) {
     paidOnPurchases += p.paidAt ? total : Math.min(p.paidAmount || 0, total);
     const got = readSupplierGot(p.note);
     if (got) {
-      // Money the supplier gave you: what you owe goes up.
+      // Purchase added by amount + note on Dues (no stock items).
       entries.push({
         date: p.purchaseDate,
         kind: "got",
-        particulars:
-          got.method === "cash" ? "You got · Cash" : got.method === "online" ? "You got · Online" : "You got",
+        particulars: "Purchase",
         detail: got.note,
         qty: null,
         credit: total,

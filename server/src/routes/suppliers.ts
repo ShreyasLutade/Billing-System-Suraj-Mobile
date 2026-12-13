@@ -22,7 +22,6 @@ import {
   NOT_SUPPLIER_GOT,
   SUPPLIER_GOT_PREFIX,
   SupplierMoveError,
-  isSupplierGot,
   readSupplierGot,
   recordSupplierGot,
   recordSupplierPayment,
@@ -75,13 +74,11 @@ async function supplierLedgerStats(supplierId: string) {
     ]);
 
   let totalPurchased = 0;
-  let totalGot = 0;
   let totalPaid = 0;
   for (const purchase of purchases) {
     const amount = purchase.totalAmount || 0;
-    // "You got" (money from the supplier) is owed like a purchase, not stock bought.
-    if (isSupplierGot(purchase.note)) totalGot += amount;
-    else totalPurchased += amount;
+    // Purchases added by amount on Dues (no stock) count like any purchase.
+    totalPurchased += amount;
     totalPaid += purchase.paidAt
       ? amount
       : Math.min(purchase.paidAmount || 0, amount);
@@ -92,13 +89,13 @@ async function supplierLedgerStats(supplierId: string) {
   const totalReturned = round2(returns.reduce((s, r) => s + r.amount, 0));
   const creditApplied = round2(returns.reduce((s, r) => s + r.creditApplied, 0));
   const creditUnapplied = round2(Math.max(totalReturned - creditApplied, 0));
-  const owedOnPurchases = round2(Math.max(totalPurchased + totalGot - totalPaid, 0));
+  const owedOnPurchases = round2(Math.max(totalPurchased - totalPaid, 0));
   /** Paid more than was pending, not yet used on a purchase. */
   const advance = round2(advanceSum._sum.unapplied ?? 0);
 
   totalPurchased = round2(totalPurchased);
   return {
-    purchaseCount: purchases.filter((p) => !isSupplierGot(p.note)).length,
+    purchaseCount: purchases.length,
     totalPurchased,
     totalPaid: round2(Math.max(totalPaid - creditApplied, 0)),
     totalReturned,
@@ -371,7 +368,7 @@ async function supplierDueDetail(supplierId: string) {
       method: e.method ?? null,
       paymentId: e.paymentId ?? null,
       purchaseId: e.purchaseId ?? null,
-      /** "You got" rows: the entry id (for Edit / Undo). */
+      /** Purchases added by amount: the entry id (for Edit / Undo). */
       gotId: e.gotId ?? null,
       balanceAfter: balance,
     };
@@ -389,7 +386,7 @@ async function supplierDueDetail(supplierId: string) {
     /** The newest payment, when it can be undone (made from Dues). */
     undoPaymentId:
       latest && latest.appliedJson !== null && !latest.purchaseId ? latest.id : null,
-    /** The newest "You got", which can be edited or undone. */
+    /** The newest purchase added by amount, which can be edited or undone. */
     undoGotId: latestGot?.id ?? null,
     entries,
   };
@@ -772,7 +769,7 @@ suppliersRouter.put("/:id/payments/:paymentId", requireAdmin, async (req, res, n
   });
 });
 
-/** Admin: money the supplier gave you (what you owe goes up). */
+/** Admin: a purchase added by amount + note on Dues (no stock): what you owe goes up. */
 suppliersRouter.post("/:id/got", requireAdmin, async (req, res, next) => {
   const input = parseMove(req.body, res);
   if (!input) return;
@@ -792,14 +789,14 @@ suppliersRouter.post("/:id/got", requireAdmin, async (req, res, next) => {
   );
 });
 
-/** Admin: undo the latest "You got". */
+/** Admin: undo the latest purchase added by amount. */
 suppliersRouter.delete("/:id/got/:gotId", requireAdmin, async (req, res, next) => {
   await supplierMove(req, res, next, (tx, supplierId) =>
     undoSupplierGot(tx, supplierId, req.params.gotId),
   );
 });
 
-/** Admin: edit the latest "You got". */
+/** Admin: edit the latest purchase added by amount. */
 suppliersRouter.put("/:id/got/:gotId", requireAdmin, async (req, res, next) => {
   const input = parseMove(req.body, res);
   if (!input) return;

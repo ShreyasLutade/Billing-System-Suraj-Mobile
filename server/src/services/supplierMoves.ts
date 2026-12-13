@@ -7,9 +7,9 @@ type Tx = Prisma.TransactionClient;
 const toPaise = (value: number) => Math.round((value || 0) * 100);
 
 /**
- * "You got" from a supplier (money they gave you) is kept as a purchase with
- * no items and this note prefix, so it raises what you owe and later payments
- * clear it like any purchase. Note: `SUPPLIER_GOT:<method>:<note>`.
+ * A purchase added on Dues by amount + note (no stock items) is kept as a
+ * purchase with this note prefix: it raises what you owe and payments clear
+ * it like any purchase. Note: `SUPPLIER_GOT:<method>:<note>`.
  */
 export const SUPPLIER_GOT_PREFIX = "SUPPLIER_GOT:";
 
@@ -122,7 +122,7 @@ export async function undoSupplierPayment(tx: Tx, supplierId: string, paymentId:
   return latest;
 }
 
-/** Money the supplier gave you: what you owe goes up (advance is used first). */
+/** Purchase by amount: what you owe goes up (advance is used first). */
 export async function recordSupplierGot(
   tx: Tx,
   supplierId: string,
@@ -145,19 +145,19 @@ export async function recordSupplierGot(
       createdByName: input.userName ?? null,
     },
   });
-  // Advance you had with them is what they gave back first.
+  // Advance paid to them is used on it first, like on new stock.
   await applyPendingAdvances(tx, supplierId);
   return got;
 }
 
-/** Remove the newest "You got"; payments that cleared it become advance again. */
+/** Remove the newest purchase by amount; payments that cleared it become advance again. */
 export async function undoSupplierGot(tx: Tx, supplierId: string, gotId: string) {
   const latest = await tx.purchase.findFirst({
     where: { supplierId, note: { startsWith: SUPPLIER_GOT_PREFIX } },
     orderBy: [{ purchaseDate: "desc" }, { createdAt: "desc" }],
   });
   if (!latest || latest.id !== gotId) {
-    throw new SupplierMoveError(400, "Only the latest You got can be changed");
+    throw new SupplierMoveError(400, "Only the latest purchase added here can be changed");
   }
   const totalPaise = toPaise(latest.totalAmount);
   const paidPaise = latest.paidAt ? totalPaise : Math.min(toPaise(latest.paidAmount), totalPaise);

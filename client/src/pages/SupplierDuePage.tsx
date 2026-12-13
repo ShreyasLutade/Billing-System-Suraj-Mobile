@@ -17,7 +17,7 @@ import { CalcAmount, CalcKeypad, evalAmount } from "../components/CalcAmount";
 
 type Entry = SupplierLedger["entries"][number];
 type Method = "cash" | "online" | "na";
-/** Pay (you gave) or You got, new or editing the latest one. */
+/** Pay, or a purchase by amount + note ("got"), new or editing the latest one. */
 type Move = { kind: "pay" | "got"; entry?: Entry };
 
 const METHODS: Array<{ value: Method; label: string }> = [
@@ -35,8 +35,8 @@ function balanceText(balance: number) {
 
 /**
  * Dues → Supplier → one supplier: what you owe, every purchase (you got) and
- * payment / returned unit (you gave). Pay (you gave) or You got (money the
- * supplier gave you). Paying more than pending is kept as advance.
+ * payment / returned unit (you gave). PURCHASE ₹ adds a purchase by amount +
+ * note (no stock); PAY ₹ takes it off. Paying more than pending is advance.
  */
 export function SupplierDuePage() {
   const { id } = useParams<{ id: string }>();
@@ -95,9 +95,8 @@ export function SupplierDuePage() {
   const owe = data.outstanding > 0.005;
   const advance = data.outstanding < -0.005 ? round2(-data.outstanding) : 0;
   const newestFirst = [...data.entries].reverse();
-  const purchases = data.entries.filter((e) => e.kind === "purchase").length;
+  const purchases = data.entries.filter((e) => e.kind === "purchase" || e.kind === "got").length;
   const paymentsCount = data.entries.filter((e) => e.kind === "payment").length;
-  const gotCount = data.entries.filter((e) => e.kind === "got").length;
   const returns = data.entries.filter((e) => e.kind === "return").length;
   const accent = owe ? "#E5484D" : advance > 0 ? "#34D399" : "#C9D0DB";
 
@@ -113,7 +112,7 @@ export function SupplierDuePage() {
     }
   }
 
-  /** Only the newest payment / You got can be edited or undone. */
+  /** Only the newest payment / purchase by amount can be edited or undone. */
   function latestMove(entry: Entry) {
     if (!data) return false;
     return Boolean(
@@ -213,7 +212,6 @@ export function SupplierDuePage() {
           {[
             `${purchases} purchase${purchases === 1 ? "" : "s"}`,
             `${paymentsCount} payment${paymentsCount === 1 ? "" : "s"}`,
-            gotCount ? `${gotCount} got` : null,
             returns ? `${returns} returned` : null,
           ]
             .filter(Boolean)
@@ -227,8 +225,8 @@ export function SupplierDuePage() {
         <div className="due-card overflow-hidden !p-0">
           <div className="grid grid-cols-[minmax(0,1fr)_84px_84px] border-b border-[#EEF1F5] bg-ink-900/[0.025] text-[10px] font-bold uppercase tracking-[0.08em] text-ink-400 dark:border-[rgb(var(--color-line))] dark:bg-white/[0.03]">
             <span className="px-3 py-2">Entry</span>
-            <span className="px-3 py-2 text-right">You got</span>
-            <span className="px-3 py-2 text-right">You gave</span>
+            <span className="px-3 py-2 text-right">Purchased</span>
+            <span className="px-3 py-2 text-right">Paid</span>
           </div>
           <ol>
             {newestFirst.map((entry) => (
@@ -277,17 +275,17 @@ export function SupplierDuePage() {
             >
               <button
                 type="button"
+                className="h-11 rounded-xl bg-[#0B1F33] text-[14.5px] font-bold tracking-wide text-[#FFB21A] shadow-[0_8px_18px_-10px_rgba(11,31,51,0.9)] transition hover:bg-[#13304D]"
+                onClick={() => setMoving({ kind: "got" })}
+              >
+                PURCHASE ₹
+              </button>
+              <button
+                type="button"
                 className="h-11 rounded-xl bg-[#D93A3F] text-[14.5px] font-bold tracking-wide text-white shadow-[0_8px_18px_-10px_rgba(217,58,63,0.9)] transition hover:bg-[#C5333A]"
                 onClick={() => setMoving({ kind: "pay" })}
               >
                 PAY ₹
-              </button>
-              <button
-                type="button"
-                className="h-11 rounded-xl bg-[#0E9E76] text-[14.5px] font-bold tracking-wide text-white shadow-[0_8px_18px_-10px_rgba(14,158,118,0.9)] transition hover:bg-[#0C8C69]"
-                onClick={() => setMoving({ kind: "got" })}
-              >
-                YOU GOT ₹
               </button>
             </div>,
             document.body,
@@ -364,7 +362,7 @@ function SupplierEntryRow({
       <div className="min-w-0 px-3 py-2">
         <p className="flex items-center gap-1 text-[12.5px] font-semibold text-ink-900">
           <span className="shrink-0 text-ink-500">{shortDate(entry.date)} ·</span>
-          <span className={clsx("truncate", purchase && "font-bold")}>{title}</span>
+          <span className={clsx("truncate", (purchase || entry.kind === "got") && "font-bold")}>{title}</span>
           {purchase ? (
             <ChevronRight className="h-3.5 w-3.5 shrink-0 text-tide-600 dark:text-tide-400" strokeWidth={2.6} />
           ) : null}
@@ -449,7 +447,7 @@ function ownNote(entry: Entry) {
 }
 
 /**
- * Pay the supplier (extra is kept as advance) or You got (money they gave
+ * Pay the supplier (extra is kept as advance) or add a purchase by amount (what
  * you: what you owe goes up). With `move.entry` it edits that latest entry.
  */
 function PaySupplierSheet({
@@ -485,24 +483,33 @@ function PaySupplierSheet({
 
   async function save() {
     if (value === null || !Number.isFinite(value) || value <= 0) {
-      setError(got ? "Enter the amount you got" : "Enter the amount you paid");
+      setError(got ? "Enter the purchase amount" : "Enter the amount you paid");
       return;
     }
-    if (!method) {
+    if (got && !note.trim()) {
+      setError("Write what you purchased");
+      return;
+    }
+    if (!got && !method) {
       setError("Select Cash, Online or N/A");
       return;
     }
     setSaving(true);
     setError(null);
     try {
-      const payload = { amount: round2(value), method, paidAt: paidOn, note: note.trim() || null };
+      const payload = {
+        amount: round2(value),
+        ...(method ? { method } : {}),
+        paidAt: paidOn,
+        note: note.trim() || null,
+      };
       if (got) {
         await api.supplierMove(ledger.id, "got", editing?.gotId ?? null, payload);
       } else if (editing?.paymentId) {
         await api.supplierMove(ledger.id, "payments", editing.paymentId, payload);
       } else {
         await api.paySupplier(ledger.id, payload.amount, {
-          method,
+          method: method ?? "na",
           paidAt: paidOn,
           note: payload.note,
         });
@@ -514,20 +521,18 @@ function PaySupplierSheet({
     }
   }
 
-  const accentText = got ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400";
-  const accentPick = got
-    ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-    : "border-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400";
+  const accentText = got ? "text-[#0B1F33] dark:text-amber-300" : "text-rose-600 dark:text-rose-400";
+  const accentPick = "border-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400";
 
   return (
     <Sheet labelledBy="pay-supplier-title" busy={saving} onClose={onClose} place="top">
       <div className="mb-2.5 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <p className={clsx("text-[10.5px] font-bold uppercase tracking-[0.14em]", accentText)}>
-            {editing ? (got ? "Edit You got" : "Edit payment") : got ? "You got" : "Payment"}
+            {editing ? (got ? "Edit purchase" : "Edit payment") : got ? "Purchase" : "Payment"}
           </p>
           <h2 id="pay-supplier-title" className="truncate font-display text-[17px] font-bold leading-tight text-ink-900">
-            {got ? `From ${ledger.name}` : `Pay ${ledger.name}`}
+            {got ? ledger.name : `Pay ${ledger.name}`}
             <span className="ml-1.5 text-[13px] font-semibold text-ink-400">
               · To pay{" "}
               <span className="tabular-nums text-ink-700 dark:text-ink-800">{balanceText(base)}</span>
@@ -550,7 +555,7 @@ function PaySupplierSheet({
         tone={tone}
         placeholder={!got && base > 0 ? String(round2(base)) : "0"}
         trailing={
-          <EntryDateIcon value={paidOn} onChange={setPaidOn} prefix={got ? "Got on" : "Paid on"} tone={tone} />
+          <EntryDateIcon value={paidOn} onChange={setPaidOn} prefix={got ? "Purchased on" : "Paid on"} tone={tone} />
         }
         onChange={(next) => {
           setAmount(next);
@@ -583,7 +588,7 @@ function PaySupplierSheet({
           setError(null);
         }}
       />
-      <div className="mt-1 grid grid-cols-3 gap-2">
+      <div className={clsx("mt-1 grid grid-cols-3 gap-2", got && "hidden")}>
         {METHODS.map((option) => (
           <button
             key={option.value}
@@ -607,7 +612,7 @@ function PaySupplierSheet({
         className="field sheet-field mt-2"
         autoComplete="off"
         maxLength={200}
-        placeholder="Note (optional)"
+        placeholder={got ? "What did you purchase? e.g. 5 × Oppo A6c" : "Note (optional)"}
         value={note}
         onChange={(event) => setNote(event.target.value)}
       />
@@ -616,7 +621,7 @@ function PaySupplierSheet({
         type="button"
         className={clsx(
           "mt-3 h-12 w-full rounded-2xl text-[15px] font-bold text-white transition disabled:opacity-60",
-          got ? "bg-[#0E9E76] hover:bg-[#0C8C69]" : "bg-[#D93A3F] hover:bg-[#C5333A]",
+          got ? "bg-[#0B1F33] hover:bg-[#13304D]" : "bg-[#D93A3F] hover:bg-[#C5333A]",
         )}
         disabled={saving}
         onClick={() => void save()}
@@ -671,11 +676,11 @@ function UndoSupplierPaymentSheet({
         </div>
         <div className="min-w-0">
           <h2 id="undo-supplier-title" className="font-display text-lg font-bold text-ink-900">
-            {got ? "Undo this You got?" : "Undo this payment?"}
+            {got ? "Undo this purchase?" : "Undo this payment?"}
           </h2>
           <p className="mt-0.5 text-sm text-ink-500">
             {got
-              ? `${formatRupees(entry.got)} got from ${ledger.name} on ${formatDate(entry.date)}`
+              ? `${formatRupees(entry.got)} purchased from ${ledger.name} on ${formatDate(entry.date)}`
               : `${formatRupees(entry.gave)} paid to ${ledger.name} on ${formatDate(entry.date)}`}
           </p>
         </div>
