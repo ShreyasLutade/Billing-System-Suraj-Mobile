@@ -460,22 +460,6 @@ export function CreateBillPage() {
   const [duePrivate, setDuePrivate] = useState(false);
   const [dueFollowsRemaining, setDueFollowsRemaining] = useState(true);
   const [cashAmount, setCashAmount] = useState(0);
-  /** Who has this bill's cash (asked whenever cash is taken). */
-  const [cashHolder, setCashHolder] = useState("");
-  /** "Cash with" is asked only while the Day book is turned on (Analytics). */
-  const [dayBookOn, setDayBookOn] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    api
-      .dayBookSetting()
-      .then(({ data }) => alive && setDayBookOn(data.on))
-      .catch(() => undefined);
-    return () => {
-      alive = false;
-    };
-  }, []);
-  const cashHolderRef = useRef<HTMLInputElement | null>(null);
-  const [recentHolders] = useState(readRecentHolders);
   const [onlineAmount, setOnlineAmount] = useState(0);
   const [cardAmount, setCardAmount] = useState(0);
   const [dueEntry, setDueEntry] = useState(0);
@@ -594,7 +578,6 @@ export function CreateBillPage() {
     setDuePrivate(false);
     setDueFollowsRemaining(true);
     setCashAmount(0);
-    setCashHolder("");
     setOnlineAmount(0);
     setCardAmount(0);
     setDueEntry(0);
@@ -696,7 +679,6 @@ export function CreateBillPage() {
         (bill.financeAmount || 0) + (bill.financeAmount2 || 0) <= 0,
     );
     setCashAmount(bill.cashAmount);
-    setCashHolder(bill.cashHolder ?? "");
     setOnlineAmount(bill.onlineAmount);
     setCardAmount(bill.cardAmount || 0);
     setDueEntry(bill.dueAmount > 0 ? bill.dueAmount : 0);
@@ -1744,15 +1726,6 @@ export function CreateBillPage() {
     let financeAmount = 0;
     let financeAmount2 = 0;
 
-    if (dayBookOn && useCash && cashAmount > 0) {
-      if (!cashHolder.trim()) {
-        cashHolderRef.current?.focus();
-        cashHolderRef.current?.classList.add("field-invalid");
-        throw new Error("Write who has the cash");
-      }
-      rememberHolder(cashHolder.trim());
-    }
-
     if (useFinance) {
       const activeEntries = financeEntries.filter(
         (entry) =>
@@ -1816,7 +1789,6 @@ export function CreateBillPage() {
       useCard,
       useFinance,
       cashAmount: useCash ? cashAmount : 0,
-      cashHolder: dayBookOn && useCash && cashAmount > 0 ? cashHolder.trim() || null : null,
       onlineAmount: useOnline ? onlineAmount : 0,
       cardAmount: useCard ? cardAmount : 0,
       financeAmount: useFinance ? financeAmount : 0,
@@ -3389,21 +3361,9 @@ export function CreateBillPage() {
                       tone="cash"
                       checked={useCash}
                       amount={cashAmount}
-                      onChecked={(checked) => {
-                        togglePayment("cash", checked);
-                        if (checked && !cashHolder.trim()) setCashHolder(user?.name ?? "");
-                      }}
+                      onChecked={(checked) => togglePayment("cash", checked)}
                       onAmount={setCashAmount}
-                    >
-                      {dayBookOn ? (
-                        <CashHolderField
-                          inputRef={cashHolderRef}
-                          value={cashHolder}
-                          onChange={setCashHolder}
-                          suggestions={[user?.name ?? "", ...recentHolders]}
-                        />
-                      ) : null}
-                    </PaymentToggle>
+                    />
                     <PaymentToggle
                       label="Online"
                       tone="online"
@@ -3989,93 +3949,6 @@ const PAYMENT_TONE_STYLES = {
   due: { accent: "#F59E0B", ring: "ring-[#F59E0B]/20", bg: "bg-[#F59E0B]/5" },
   finance: { accent: "#8B5CF6", ring: "ring-[#8B5CF6]/20", bg: "bg-[#8B5CF6]/5" },
 } as const;
-
-const HOLDERS_KEY = "cash-holders";
-
-/** Names typed in "Cash with" before (newest first), for one-tap picking. */
-function readRecentHolders(): string[] {
-  try {
-    const list = JSON.parse(localStorage.getItem(HOLDERS_KEY) || "[]");
-    return Array.isArray(list) ? list.filter((n) => typeof n === "string").slice(0, 5) : [];
-  } catch {
-    return [];
-  }
-}
-
-function rememberHolder(name: string) {
-  try {
-    const next = [name, ...readRecentHolders().filter((n) => n.toLowerCase() !== name.toLowerCase())];
-    localStorage.setItem(HOLDERS_KEY, JSON.stringify(next.slice(0, 5)));
-  } catch {
-    // private mode: no memory, still fine
-  }
-}
-
-/** "Cash with": who keeps this bill's cash. Required whenever cash is taken. */
-function CashHolderField({
-  inputRef,
-  value,
-  onChange,
-  suggestions,
-}: {
-  inputRef: React.MutableRefObject<HTMLInputElement | null>;
-  value: string;
-  onChange: (value: string) => void;
-  suggestions: string[];
-}) {
-  const seen = new Set<string>();
-  const chips = suggestions.filter((name) => {
-    const key = name.trim().toLowerCase();
-    if (!key || seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  return (
-    <div>
-      <label className="label required" htmlFor="cash-holder">
-        Cash with (who has it)
-      </label>
-      <input
-        id="cash-holder"
-        ref={inputRef}
-        className="field"
-        value={value}
-        maxLength={60}
-        autoComplete="off"
-        placeholder="Name of the person keeping this cash"
-        onChange={(e) => {
-          e.currentTarget.classList.remove("field-invalid");
-          onChange(e.target.value);
-        }}
-      />
-      {chips.length ? (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
-          {chips.map((name) => {
-            const active = name.trim().toLowerCase() === value.trim().toLowerCase();
-            return (
-              <button
-                key={name}
-                type="button"
-                onClick={() => {
-                  inputRef.current?.classList.remove("field-invalid");
-                  onChange(name);
-                }}
-                className={clsx(
-                  "rounded-full px-2.5 py-1 text-[11.5px] font-semibold transition",
-                  active
-                    ? "bg-emerald-600 text-white shadow-[0_4px_10px_-5px_rgba(5,150,105,0.9)]"
-                    : "bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300",
-                )}
-              >
-                {name}
-              </button>
-            );
-          })}
-        </div>
-      ) : null}
-    </div>
-  );
-}
 
 /** Admin, above Save: "Phone was repaired?" switch; on shows a repairing cost box per second-hand phone. */
 function RepairSwitch({
