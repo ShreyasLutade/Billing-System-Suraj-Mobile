@@ -115,6 +115,24 @@ export function AccCounterPage() {
     const t = window.setTimeout(() => setConfirmEmpty(false), 4000);
     return () => window.clearTimeout(t);
   }, [confirmEmpty]);
+  // Tapping anywhere outside the cart (or the screen changing) folds it back down.
+  const cartRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!cartOpen && !confirmEmpty) return;
+    const away = (e: PointerEvent) => {
+      if (cartRef.current && !cartRef.current.contains(e.target as Node)) {
+        setCartOpen(false);
+        setConfirmEmpty(false);
+      }
+    };
+    const close = () => setCartOpen(false);
+    document.addEventListener("pointerdown", away, true);
+    window.addEventListener("popstate", close);
+    return () => {
+      document.removeEventListener("pointerdown", away, true);
+      window.removeEventListener("popstate", close);
+    };
+  }, [cartOpen, confirmEmpty]);
   function addToCart(line: CartLine) {
     setCart((current) => {
       const at = current.findIndex((l) => l.productId === line.productId && (l.model || "") === (line.model || "") && l.rate === line.rate);
@@ -382,7 +400,8 @@ export function AccCounterPage() {
       )}
 
       {cart.length ? (
-        <div className={clsx("acc-cartbar is-panel", cartOpen && "is-open")}>
+        <div className="acc-cartbar acc-cartdock" ref={cartRef}>
+        <div className={clsx("acc-cartcard is-panel", cartOpen && "is-open")}>
           {cartOpen ? (
             <div className="acc-cartbar-list">
               <div className="acc-cartbar-head">
@@ -437,13 +456,16 @@ export function AccCounterPage() {
               </span>
               <b>{inr(cartTotal)}</b>
             </button>
-            <button type="button" className="acc-cartbar-del" onClick={() => setConfirmEmpty(true)} aria-label="Empty cart">
-              <Trash2 />
-            </button>
             <button type="button" className="acc-cartbar-go" onClick={() => setCheckout(true)} aria-label="Sell cart">
               <Check />
             </button>
           </div>
+          )}
+        </div>
+          {confirmEmpty ? null : (
+            <button type="button" className="acc-cartbar-del" onClick={() => setConfirmEmpty(true)} aria-label="Empty cart">
+              <Trash2 />
+            </button>
           )}
         </div>
       ) : null}

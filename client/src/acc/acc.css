@@ -14049,7 +14049,8 @@ html.dark .acc {
 .acc .acc-reset-btn:disabled { opacity: 0.45; cursor: default; }
 
 /* Counter cart: overlay bar at the bottom, expands to show the cart */
-.acc-cartbar.is-panel {
+.acc-cartcard.is-panel {
+  flex: 1; min-width: 0; display: flex;
   flex-direction: column; align-items: stretch; gap: 0; padding: 6px;
   border: 1px solid var(--a-line); border-radius: 18px; background: var(--a-card);
   box-shadow: 0 14px 34px -12px rgba(15, 23, 42, 0.35);
@@ -14060,7 +14061,7 @@ html.dark .acc {
   border: 0; border-radius: 12px; background: var(--a-field); color: var(--a-ink); cursor: pointer;
 }
 .acc-cartbar-toggle svg { width: 20px; height: 20px; transition: transform 0.2s; }
-.acc-cartbar.is-open .acc-cartbar-toggle svg { transform: rotate(180deg); }
+.acc-cartcard.is-open .acc-cartbar-toggle svg { transform: rotate(180deg); }
 .acc-cartbar-sum {
   display: flex; flex: 1; min-width: 0; align-items: center; gap: 10px; height: 46px; padding: 0 6px;
   border: 0; background: transparent; color: var(--a-ink); text-align: left; cursor: pointer;
@@ -14093,7 +14094,7 @@ html.dark .acc {
   border: 0; background: transparent; color: #e11d48; font-size: 12.5px; font-weight: 700; cursor: pointer;
 }
 .acc-cartbar-clear svg { width: 14px; height: 14px; }
-.acc-page:has(.acc-cartbar.is-panel) { padding-bottom: 96px; }
+.acc-page:has(.acc-cartdock) { padding-bottom: 96px; }
 /* Sell sheet: Add to cart beside Sell */
 .acc-sell-cart { position: relative; padding: 0 14px; }
 .acc-sell-cart .acc-sell-cart-plus { width: 13px !important; height: 13px !important; margin-left: -4px; stroke-width: 3; }
@@ -14203,3 +14204,10 @@ html.dark .acc {
   box-shadow: 0 8px 18px -10px rgba(245, 158, 11, 0.9);
 }
 .acc-sell-ft .acc-sell-cart:hover:not(:disabled) { background: #d97706; }
+/* Cart dock: card + its own delete circle outside on the right */
+.acc-cartdock { align-items: flex-end; gap: 8px; }
+.acc-cartdock > .acc-cartbar-del {
+  width: 58px; height: 58px; border: 0; background: #e11d48; color: #fff;
+  box-shadow: 0 12px 26px -12px rgba(225, 29, 72, 0.85);
+}
+.acc-cartdock > .acc-cartbar-del svg { width: 22px; height: 22px; }
