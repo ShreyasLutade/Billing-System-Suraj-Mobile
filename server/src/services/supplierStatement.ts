@@ -2,6 +2,7 @@ import PDFDocument from "pdfkit";
 import type PDFKit from "pdfkit";
 import { format } from "date-fns";
 import { prisma } from "../lib/prisma";
+import { readSupplierGot } from "./supplierMoves";
 import { COLORS, FONT, drawShopLogo, money, registerFonts, shop } from "./pdf";
 
 /**
@@ -14,7 +15,7 @@ import { COLORS, FONT, drawShopLogo, money, registerFonts, shop } from "./pdf";
 
 type Entry = {
   date: Date;
-  kind: "purchase" | "payment" | "return";
+  kind: "purchase" | "payment" | "return" | "got";
   particulars: string;
   detail: string;
   qty: number | null;
@@ -28,8 +29,10 @@ type Entry = {
   paidNote?: string;
   /** Payment rows: the SupplierPayment id (none for older "Mark paid"). */
   paymentId?: string;
-  /** Payment rows: cash | online | na. */
+  /** Payment / You got rows: cash | online | na. */
   method?: string;
+  /** "You got" rows: the entry (a purchase with no items) id. */
+  gotId?: string;
 };
 
 export type SupplierLedgerEntry = Entry;
@@ -144,6 +147,23 @@ export async function loadSupplierLedger(supplierId: string) {
   for (const p of supplier.purchases) {
     const total = p.totalAmount || 0;
     paidOnPurchases += p.paidAt ? total : Math.min(p.paidAmount || 0, total);
+    const got = readSupplierGot(p.note);
+    if (got) {
+      // Money the supplier gave you: what you owe goes up.
+      entries.push({
+        date: p.purchaseDate,
+        kind: "got",
+        particulars:
+          got.method === "cash" ? "You got · Cash" : got.method === "online" ? "You got · Online" : "You got",
+        detail: got.note,
+        qty: null,
+        credit: total,
+        debit: 0,
+        method: got.method,
+        gotId: p.id,
+      });
+      continue;
+    }
     entries.push({
       date: p.purchaseDate,
       kind: "purchase",

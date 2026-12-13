@@ -662,9 +662,11 @@ export type SupplierLedger = {
   totalPurchased: number;
   purchaseCount: number;
   undoPaymentId: string | null;
+  /** The newest "You got" (money from the supplier): can be edited / undone. */
+  undoGotId: string | null;
   entries: Array<{
     key: string;
-    kind: "purchase" | "payment" | "return";
+    kind: "purchase" | "payment" | "return" | "got";
     date: string;
     particulars: string;
     detail: string;
@@ -675,6 +677,7 @@ export type SupplierLedger = {
     method: string | null;
     paymentId: string | null;
     purchaseId: string | null;
+    gotId: string | null;
     balanceAfter: number;
   }>;
 };

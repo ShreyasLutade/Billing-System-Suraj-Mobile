@@ -1,4 +1,5 @@
-import { Router } from "express";
+import { Router, type NextFunction, type Request, type Response } from "express";
+import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
 import { latestBillLines } from "../lib/latestBillLines";
@@ -17,7 +18,17 @@ import {
 } from "../services/productReturns";
 import { istDateString } from "../lib/ist";
 import { binSupplier } from "../services/recycleBin";
-import { format } from "date-fns";
+import {
+  NOT_SUPPLIER_GOT,
+  SUPPLIER_GOT_PREFIX,
+  SupplierMoveError,
+  isSupplierGot,
+  readSupplierGot,
+  recordSupplierGot,
+  recordSupplierPayment,
+  undoSupplierGot,
+  undoSupplierPayment,
+} from "../services/supplierMoves";
 
 export const suppliersRouter = Router();
 
@@ -64,10 +75,13 @@ async function supplierLedgerStats(supplierId: string) {
     ]);
 
   let totalPurchased = 0;
+  let totalGot = 0;
   let totalPaid = 0;
   for (const purchase of purchases) {
     const amount = purchase.totalAmount || 0;
-    totalPurchased += amount;
+    // "You got" (money from the supplier) is owed like a purchase, not stock bought.
+    if (isSupplierGot(purchase.note)) totalGot += amount;
+    else totalPurchased += amount;
     totalPaid += purchase.paidAt
       ? amount
       : Math.min(purchase.paidAmount || 0, amount);
@@ -78,13 +92,13 @@ async function supplierLedgerStats(supplierId: string) {
   const totalReturned = round2(returns.reduce((s, r) => s + r.amount, 0));
   const creditApplied = round2(returns.reduce((s, r) => s + r.creditApplied, 0));
   const creditUnapplied = round2(Math.max(totalReturned - creditApplied, 0));
-  const owedOnPurchases = round2(Math.max(totalPurchased - totalPaid, 0));
+  const owedOnPurchases = round2(Math.max(totalPurchased + totalGot - totalPaid, 0));
   /** Paid more than was pending, not yet used on a purchase. */
   const advance = round2(advanceSum._sum.unapplied ?? 0);
 
   totalPurchased = round2(totalPurchased);
   return {
-    purchaseCount: purchases.length,
+    purchaseCount: purchases.filter((p) => !isSupplierGot(p.note)).length,
     totalPurchased,
     totalPaid: round2(Math.max(totalPaid - creditApplied, 0)),
     totalReturned,
@@ -334,11 +348,16 @@ async function supplierDueDetail(supplierId: string) {
     select: { id: true, appliedJson: true, purchaseId: true },
   });
   const latest = payments[0];
+  const latestGot = await prisma.purchase.findFirst({
+    where: { supplierId, note: { startsWith: SUPPLIER_GOT_PREFIX } },
+    orderBy: [{ purchaseDate: "desc" }, { createdAt: "desc" }],
+    select: { id: true },
+  });
   let balance = 0;
   const entries = ledger.entries.map((e, index) => {
     balance = round2(balance + e.credit - e.debit);
     return {
-      key: `${e.kind}-${e.purchaseId ?? e.paymentId ?? index}`,
+      key: `${e.kind}-${e.purchaseId ?? e.paymentId ?? e.gotId ?? index}`,
       kind: e.kind,
       date: e.date.toISOString(),
       particulars: e.particulars,
@@ -352,6 +371,8 @@ async function supplierDueDetail(supplierId: string) {
       method: e.method ?? null,
       paymentId: e.paymentId ?? null,
       purchaseId: e.purchaseId ?? null,
+      /** "You got" rows: the entry id (for Edit / Undo). */
+      gotId: e.gotId ?? null,
       balanceAfter: balance,
     };
   });
@@ -368,6 +389,8 @@ async function supplierDueDetail(supplierId: string) {
     /** The newest payment, when it can be undone (made from Dues). */
     undoPaymentId:
       latest && latest.appliedJson !== null && !latest.purchaseId ? latest.id : null,
+    /** The newest "You got", which can be edited or undone. */
+    undoGotId: latestGot?.id ?? null,
     entries,
   };
 }
@@ -438,6 +461,7 @@ suppliersRouter.get("/:id", async (req, res, next) => {
       where: { id: req.params.id },
       include: {
         purchases: {
+          where: NOT_SUPPLIER_GOT,
           orderBy: { purchaseDate: "desc" },
           include: {
             items: {
@@ -648,115 +672,74 @@ suppliersRouter.get("/:id/statement", requireAdmin, async (req, res, next) => {
   }
 });
 
-suppliersRouter.post("/:id/pay", requireAdmin, async (req, res, next) => {
-  try {
-    const parsed = paySupplierSchema.safeParse(req.body ?? {});
-    if (!parsed.success) {
-      res.status(400).json({ error: "Enter a valid amount" });
-      return;
-    }
-    // Work in paise so rounding can't leave ₹0.01 behind.
-    const requestedPaise =
-      parsed.data.amount === undefined
-        ? null
-        : Math.round(parsed.data.amount * 100);
-    if (requestedPaise !== null && requestedPaise <= 0) {
-      res.status(400).json({ error: "Enter an amount above ₹0" });
-      return;
-    }
-    const today = istDateString(new Date());
-    const day = parsed.data.paidAt;
-    if (day && day > today) {
-      res.status(400).json({ error: "The date can't be in the future" });
-      return;
-    }
-    const paidAt =
-      !day || day === today ? new Date() : new Date(`${day}T12:00:00.000+05:30`);
+/** YYYY-MM-DD (India) → when it happened: now for today, else noon that day. */
+function entryMoment(day: string | null | undefined, keep?: Date) {
+  const today = istDateString(new Date());
+  if (day && day > today) throw new SupplierMoveError(400, "The date can't be in the future");
+  if (keep && (!day || day === istDateString(keep))) return keep;
+  return !day || day === today ? new Date() : new Date(`${day}T12:00:00.000+05:30`);
+}
 
+/** Runs a supplier money move; sends its error (400/404) or the updated ledger. */
+async function supplierMove(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+  move: (tx: Prisma.TransactionClient, supplierId: string) => Promise<unknown>,
+  reply?: (result: unknown) => unknown,
+) {
+  try {
     const result = await prisma.$transaction(async (tx) => {
       const supplier = await tx.supplier.findUnique({
         where: { id: req.params.id },
         select: { id: true },
       });
-      if (!supplier) return { status: 404, error: "Supplier not found" } as const;
-      await applyPendingReturnCredits(tx, supplier.id);
-
-      const unpaid = await tx.purchase.findMany({
-        where: { supplierId: supplier.id, paidAt: null },
-        select: { totalAmount: true, paidAmount: true, purchaseDate: true },
-        orderBy: [{ purchaseDate: "asc" }, { createdAt: "asc" }],
-      });
-      const open = unpaid.filter(
-        (p) => Math.round((p.totalAmount || 0) * 100) > Math.round((p.paidAmount || 0) * 100),
-      );
-      const outstandingPaise = open.reduce(
-        (sum, p) =>
-          sum +
-          Math.round((p.totalAmount || 0) * 100) -
-          Math.min(Math.round((p.paidAmount || 0) * 100), Math.round((p.totalAmount || 0) * 100)),
-        0,
-      );
-      if (requestedPaise === null && outstandingPaise <= 0) {
-        return { status: 400, error: "Nothing is outstanding for this supplier" } as const;
-      }
-
-      // Oldest unpaid purchases first; anything over what's pending is kept
-      // as advance (used on the next stock from this supplier).
-      const totalPaise = requestedPaise ?? outstandingPaise;
-      const { applied, parts } = await applyCreditTracked(tx, supplier.id, totalPaise);
-      const againstDates = [
-        ...new Set(
-          open.slice(0, Math.max(parts.length, 0)).map((p) => format(p.purchaseDate, "dd MMM yyyy")),
-        ),
-      ];
-      const extraPaise = totalPaise - applied;
-      const note =
-        parsed.data.note?.trim() ||
-        [
-          againstDates.length
-            ? `Against purchase${againstDates.length === 1 ? "" : "s"} of ${againstDates.join(", ")}`
-            : null,
-          extraPaise > 0 ? `₹${(extraPaise / 100).toLocaleString("en-IN")} kept as advance` : null,
-        ]
-          .filter(Boolean)
-          .join(" · ");
-      const payment = await tx.supplierPayment.create({
-        data: {
-          supplierId: supplier.id,
-          amount: totalPaise / 100,
-          method: parsed.data.method ?? "na",
-          paidAt,
-          note: note || null,
-          unapplied: extraPaise / 100,
-          appliedJson: JSON.stringify(parts),
-        },
-      });
-      return {
-        status: 200,
-        paymentId: payment.id,
-        paid: totalPaise / 100,
-        advance: extraPaise / 100,
-        purchasesCleared: parts.filter((part) => part.c).length,
-        outstanding: (outstandingPaise - applied) / 100,
-      } as const;
+      if (!supplier) throw new SupplierMoveError(404, "Supplier not found");
+      return move(tx, supplier.id);
     });
-
-    if (result.status !== 200) {
-      res.status(result.status).json({ error: result.error });
+    res.json({ data: reply ? reply(result) : await supplierDueDetail(req.params.id) });
+  } catch (error) {
+    if (error instanceof SupplierMoveError) {
+      res.status(error.status).json({ error: error.message });
       return;
     }
-    res.json({
-      data: {
-        paymentId: result.paymentId,
-        paid: result.paid,
-        advance: result.advance,
-        purchasesCleared: result.purchasesCleared,
-        outstanding: result.outstanding,
-      },
-    });
-  } catch (error) {
     next(error);
   }
+}
+
+function parseMove(body: unknown, res: Response) {
+  const parsed = paySupplierSchema.safeParse(body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: "Enter a valid amount" });
+    return null;
+  }
+  const amountPaise =
+    parsed.data.amount === undefined ? null : Math.round(parsed.data.amount * 100);
+  if (amountPaise !== null && amountPaise <= 0) {
+    res.status(400).json({ error: "Enter an amount above ₹0" });
+    return null;
+  }
+  return { ...parsed.data, amountPaise };
+}
+
+suppliersRouter.post("/:id/pay", requireAdmin, async (req, res, next) => {
+  const input = parseMove(req.body, res);
+  if (!input) return;
+  await supplierMove(
+    req,
+    res,
+    next,
+    async (tx, supplierId) => {
+      await applyPendingReturnCredits(tx, supplierId);
+      return recordSupplierPayment(tx, supplierId, {
+        amountPaise: input.amountPaise,
+        method: input.method ?? "na",
+        paidAt: entryMoment(input.paidAt),
+        note: input.note,
+      });
+    },
+    (result) => result,
+  );
 });
 
 /**
@@ -765,45 +748,75 @@ suppliersRouter.post("/:id/pay", requireAdmin, async (req, res, next) => {
  * that much; advance it left behind goes away.
  */
 suppliersRouter.delete("/:id/payments/:paymentId", requireAdmin, async (req, res, next) => {
-  try {
-    const result = await prisma.$transaction(async (tx) => {
-      const latest = await tx.supplierPayment.findFirst({
-        where: { supplierId: req.params.id },
-        orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
-      });
-      if (!latest || latest.id !== req.params.paymentId) {
-        return { status: 400, error: "Only the latest payment can be undone" } as const;
-      }
-      if (latest.appliedJson === null || latest.purchaseId) {
-        return {
-          status: 400,
-          error: "This payment was made before Undo existed. Edit the purchase instead.",
-        } as const;
-      }
-      for (const part of readAppliedParts(latest.appliedJson)) {
-        const purchase = await tx.purchase.findUnique({
-          where: { id: part.p },
-          select: { id: true, paidAmount: true, totalAmount: true },
-        });
-        if (!purchase) continue;
-        const paidPaise = Math.min(
-          Math.round((purchase.paidAmount || 0) * 100),
-          Math.round((purchase.totalAmount || 0) * 100),
-        );
-        await tx.purchase.update({
-          where: { id: purchase.id },
-          data: { paidAmount: Math.max(paidPaise - part.a, 0) / 100, paidAt: null },
-        });
-      }
-      await tx.supplierPayment.delete({ where: { id: latest.id } });
-      return { status: 200 } as const;
-    });
-    if (result.status !== 200) {
-      res.status(result.status).json({ error: result.error });
-      return;
-    }
-    res.json({ data: await supplierDueDetail(req.params.id) });
-  } catch (error) {
-    next(error);
+  await supplierMove(req, res, next, (tx, supplierId) =>
+    undoSupplierPayment(tx, supplierId, req.params.paymentId),
+  );
+});
+
+/** Admin: edit the latest payment (amount, Cash / Online / N/A, date, note). */
+suppliersRouter.put("/:id/payments/:paymentId", requireAdmin, async (req, res, next) => {
+  const input = parseMove(req.body, res);
+  if (!input) return;
+  if (input.amountPaise === null) {
+    res.status(400).json({ error: "Enter the amount" });
+    return;
   }
+  await supplierMove(req, res, next, async (tx, supplierId) => {
+    const old = await undoSupplierPayment(tx, supplierId, req.params.paymentId);
+    return recordSupplierPayment(tx, supplierId, {
+      amountPaise: input.amountPaise,
+      method: input.method ?? old.method,
+      paidAt: entryMoment(input.paidAt, old.paidAt),
+      note: input.note,
+    });
+  });
+});
+
+/** Admin: money the supplier gave you (what you owe goes up). */
+suppliersRouter.post("/:id/got", requireAdmin, async (req, res, next) => {
+  const input = parseMove(req.body, res);
+  if (!input) return;
+  if (input.amountPaise === null) {
+    res.status(400).json({ error: "Enter the amount" });
+    return;
+  }
+  await supplierMove(req, res, next, (tx, supplierId) =>
+    recordSupplierGot(tx, supplierId, {
+      amountPaise: input.amountPaise!,
+      method: input.method ?? "na",
+      at: entryMoment(input.paidAt),
+      note: input.note,
+      userId: req.user?.id,
+      userName: req.user?.name,
+    }),
+  );
+});
+
+/** Admin: undo the latest "You got". */
+suppliersRouter.delete("/:id/got/:gotId", requireAdmin, async (req, res, next) => {
+  await supplierMove(req, res, next, (tx, supplierId) =>
+    undoSupplierGot(tx, supplierId, req.params.gotId),
+  );
+});
+
+/** Admin: edit the latest "You got". */
+suppliersRouter.put("/:id/got/:gotId", requireAdmin, async (req, res, next) => {
+  const input = parseMove(req.body, res);
+  if (!input) return;
+  if (input.amountPaise === null) {
+    res.status(400).json({ error: "Enter the amount" });
+    return;
+  }
+  await supplierMove(req, res, next, async (tx, supplierId) => {
+    const old = await undoSupplierGot(tx, supplierId, req.params.gotId);
+    const was = readSupplierGot(old.note);
+    return recordSupplierGot(tx, supplierId, {
+      amountPaise: input.amountPaise!,
+      method: input.method ?? was?.method ?? "na",
+      at: entryMoment(input.paidAt, old.purchaseDate),
+      note: input.note,
+      userId: old.createdByUserId,
+      userName: old.createdByName,
+    });
+  });
 });

@@ -835,6 +835,22 @@ export const api = {
     }>(`/suppliers/dues`),
   getSupplierLedger: (id: string) =>
     request<{ data: SupplierLedger }>(`/suppliers/${encodeURIComponent(id)}/ledger`),
+  /** Supplier money moves from Dues: edit the latest payment, add / edit / undo "You got". */
+  supplierMove: (
+    id: string,
+    kind: "payments" | "got",
+    entryId: string | null,
+    payload: { amount: number; method: "cash" | "online" | "na"; paidAt?: string | null; note?: string | null },
+  ) =>
+    request<{ data: SupplierLedger }>(
+      `/suppliers/${encodeURIComponent(id)}/${kind}${entryId ? `/${encodeURIComponent(entryId)}` : ""}`,
+      { method: entryId ? "PUT" : "POST", body: JSON.stringify(payload) },
+    ),
+  undoSupplierGot: (id: string, gotId: string) =>
+    request<{ data: SupplierLedger }>(
+      `/suppliers/${encodeURIComponent(id)}/got/${encodeURIComponent(gotId)}`,
+      { method: "DELETE" },
+    ),
   undoSupplierPayment: (id: string, paymentId: string) =>
     request<{ data: SupplierLedger }>(
       `/suppliers/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}`,

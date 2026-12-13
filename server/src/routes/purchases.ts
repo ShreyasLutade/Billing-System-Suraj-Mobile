@@ -9,6 +9,7 @@ import { setPurchaseCondition } from "../services/fixPurchaseCondition";
 import { retireStockImei } from "../services/stockSync";
 import { format } from "date-fns";
 import { holdsId } from "../lib/stockStatus";
+import { NOT_SUPPLIER_GOT } from "../services/supplierMoves";
 import { parseIncludedAccessories, serializeIncludedAccessories } from "../lib/exchangeItems";
 import { applyPendingReturnCredits } from "../services/productReturns";
 import {
@@ -95,7 +96,7 @@ purchasesRouter.get("/", async (req, res, next) => {
       typeof req.query.supplierId === "string" ? req.query.supplierId : undefined;
 
     const purchases = await prisma.purchase.findMany({
-      where: supplierId ? { supplierId } : undefined,
+      where: supplierId ? { supplierId, ...NOT_SUPPLIER_GOT } : NOT_SUPPLIER_GOT,
       orderBy: { purchaseDate: "desc" },
       include: {
         supplier: { select: { id: true, name: true } },

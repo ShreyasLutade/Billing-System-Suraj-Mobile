@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
-import { ArrowLeft, Boxes, ChevronRight, Download, Phone, Truck, Undo2, X } from "lucide-react";
+import { ArrowLeft, Boxes, ChevronRight, Download, Pencil, Phone, Truck, Undo2, X } from "lucide-react";
 import clsx from "clsx";
 import { useAuth } from "../auth/AuthContext";
 import { useFixedBottomBar } from "../hooks/useFixedBottomBar";
@@ -17,6 +17,8 @@ import { CalcAmount, CalcKeypad, evalAmount } from "../components/CalcAmount";
 
 type Entry = SupplierLedger["entries"][number];
 type Method = "cash" | "online" | "na";
+/** Pay (you gave) or You got, new or editing the latest one. */
+type Move = { kind: "pay" | "got"; entry?: Entry };
 
 const METHODS: Array<{ value: Method; label: string }> = [
   { value: "cash", label: "Cash" },
@@ -33,8 +35,8 @@ function balanceText(balance: number) {
 
 /**
  * Dues → Supplier → one supplier: what you owe, every purchase (you got) and
- * payment / returned unit (you gave). Only YOU GAVE: stock you add raises
- * the balance on its own. Paying more than pending is kept as advance.
+ * payment / returned unit (you gave). Pay (you gave) or You got (money the
+ * supplier gave you). Paying more than pending is kept as advance.
  */
 export function SupplierDuePage() {
   const { id } = useParams<{ id: string }>();
@@ -45,7 +47,7 @@ export function SupplierDuePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
-  const [paying, setPaying] = useState(false);
+  const [moving, setMoving] = useState<Move | null>(null);
   const [undoing, setUndoing] = useState<Entry | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -95,6 +97,7 @@ export function SupplierDuePage() {
   const newestFirst = [...data.entries].reverse();
   const purchases = data.entries.filter((e) => e.kind === "purchase").length;
   const paymentsCount = data.entries.filter((e) => e.kind === "payment").length;
+  const gotCount = data.entries.filter((e) => e.kind === "got").length;
   const returns = data.entries.filter((e) => e.kind === "return").length;
   const accent = owe ? "#E5484D" : advance > 0 ? "#34D399" : "#C9D0DB";
 
@@ -108,6 +111,15 @@ export function SupplierDuePage() {
     } finally {
       setDownloading(false);
     }
+  }
+
+  /** Only the newest payment / You got can be edited or undone. */
+  function latestMove(entry: Entry) {
+    if (!data) return false;
+    return Boolean(
+      (entry.paymentId && entry.paymentId === data.undoPaymentId) ||
+        (entry.gotId && entry.gotId === data.undoGotId),
+    );
   }
 
   const actionClass =
@@ -201,6 +213,7 @@ export function SupplierDuePage() {
           {[
             `${purchases} purchase${purchases === 1 ? "" : "s"}`,
             `${paymentsCount} payment${paymentsCount === 1 ? "" : "s"}`,
+            gotCount ? `${gotCount} got` : null,
             returns ? `${returns} returned` : null,
           ]
             .filter(Boolean)
@@ -214,8 +227,8 @@ export function SupplierDuePage() {
         <div className="due-card overflow-hidden !p-0">
           <div className="grid grid-cols-[minmax(0,1fr)_84px_84px] border-b border-[#EEF1F5] bg-ink-900/[0.025] text-[10px] font-bold uppercase tracking-[0.08em] text-ink-400 dark:border-[rgb(var(--color-line))] dark:bg-white/[0.03]">
             <span className="px-3 py-2">Entry</span>
-            <span className="px-3 py-2 text-right">Purchased</span>
-            <span className="px-3 py-2 text-right">Paid</span>
+            <span className="px-3 py-2 text-right">You got</span>
+            <span className="px-3 py-2 text-right">You gave</span>
           </div>
           <ol>
             {newestFirst.map((entry) => (
@@ -232,9 +245,10 @@ export function SupplierDuePage() {
                     />
                   ) : null
                 }
-                onUndo={
-                  entry.paymentId && entry.paymentId === data.undoPaymentId
-                    ? () => setUndoing(entry)
+                onUndo={latestMove(entry) ? () => setUndoing(entry) : undefined}
+                onEdit={
+                  latestMove(entry)
+                    ? () => setMoving({ kind: entry.kind === "got" ? "got" : "pay", entry })
                     : undefined
                 }
               />
@@ -250,8 +264,8 @@ export function SupplierDuePage() {
             <div
               ref={barRef}
               className={clsx(
-                "fixed z-30",
-                (paying || undoing) && "invisible",
+                "fixed z-30 grid grid-cols-2 gap-2",
+                (moving || undoing) && "invisible",
                 bar.mobile &&
                   "border-t border-ink-100/80 bg-white/95 px-3 py-2 backdrop-blur dark:bg-surface-elevated/95",
               )}
@@ -263,10 +277,17 @@ export function SupplierDuePage() {
             >
               <button
                 type="button"
-                className="h-11 w-full rounded-xl bg-[#D93A3F] text-[14.5px] font-bold tracking-wide text-white shadow-[0_8px_18px_-10px_rgba(217,58,63,0.9)] transition hover:bg-[#C5333A]"
-                onClick={() => setPaying(true)}
+                className="h-11 rounded-xl bg-[#D93A3F] text-[14.5px] font-bold tracking-wide text-white shadow-[0_8px_18px_-10px_rgba(217,58,63,0.9)] transition hover:bg-[#C5333A]"
+                onClick={() => setMoving({ kind: "pay" })}
               >
                 PAY ₹
+              </button>
+              <button
+                type="button"
+                className="h-11 rounded-xl bg-[#0E9E76] text-[14.5px] font-bold tracking-wide text-white shadow-[0_8px_18px_-10px_rgba(14,158,118,0.9)] transition hover:bg-[#0C8C69]"
+                onClick={() => setMoving({ kind: "got" })}
+              >
+                YOU GOT ₹
               </button>
             </div>,
             document.body,
@@ -275,12 +296,13 @@ export function SupplierDuePage() {
       ) : null}
 
       <AnimatePresence>
-        {paying ? (
+        {moving ? (
           <PaySupplierSheet
             ledger={data}
-            onClose={() => setPaying(false)}
+            move={moving}
+            onClose={() => setMoving(null)}
             onSaved={async () => {
-              setPaying(false);
+              setMoving(null);
               await load();
             }}
           />
@@ -305,15 +327,17 @@ function SupplierEntryRow({
   entry,
   link,
   onUndo,
+  onEdit,
 }: {
   entry: Entry;
   link: ReactNode;
   onUndo?: () => void;
+  onEdit?: () => void;
 }) {
   const purchase = entry.kind === "purchase";
   // Returned unit: "Returned · iPhone 12 128GB" (detail: name · IMEI, bill…).
   const returnedName = entry.kind === "return" ? entry.detail.split("\n")[0].split(" · ")[0] : "";
-  const title = purchase
+  const title = purchase || entry.kind === "got"
     ? entry.particulars
     : entry.kind === "payment"
       ? entry.particulars === "Paid at purchase"
@@ -351,8 +375,8 @@ function SupplierEntryRow({
             {entry.paidNote}
           </p>
         ) : null}
-        <p className="flex flex-wrap items-center gap-x-1.5 text-[10.5px] text-ink-400">
-          <span>
+        <p className="flex items-center gap-x-1.5 text-[10.5px] text-ink-400">
+          <span className="whitespace-nowrap">
             Bal{" "}
             <span
               className={clsx(
@@ -365,15 +389,29 @@ function SupplierEntryRow({
               {balanceText(entry.balanceAfter)}
             </span>
           </span>
-          {onUndo ? (
-            <button
-              type="button"
-              className="relative z-[2] ml-auto inline-flex items-center gap-0.5 rounded-md px-1 py-px text-[10.5px] font-bold text-rose-600 transition hover:bg-rose-500/10 dark:text-rose-400"
-              onClick={onUndo}
-            >
-              <Undo2 className="h-3 w-3" strokeWidth={2.6} />
-              Undo
-            </button>
+          {onEdit || onUndo ? (
+            <span className="relative z-[2] ml-auto inline-flex shrink-0 items-center gap-1">
+              {onEdit ? (
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-0.5 rounded-md px-1 py-px text-[10.5px] font-bold text-tide-600 transition hover:bg-tide-500/10 dark:text-tide-400"
+                  onClick={onEdit}
+                >
+                  <Pencil className="h-3 w-3" strokeWidth={2.6} />
+                  Edit
+                </button>
+              ) : null}
+              {onUndo ? (
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-0.5 rounded-md px-1 py-px text-[10.5px] font-bold text-rose-600 transition hover:bg-rose-500/10 dark:text-rose-400"
+                  onClick={onUndo}
+                >
+                  <Undo2 className="h-3 w-3" strokeWidth={2.6} />
+                  Undo
+                </button>
+              ) : null}
+            </span>
           ) : null}
         </p>
       </div>
@@ -399,29 +437,55 @@ function SupplierEntryRow({
   );
 }
 
-/** Pay the supplier: any amount, extra is kept as advance. */
+/** India date of an entry, YYYY-MM-DD. */
+function entryDay(iso: string) {
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
+/** Notes the app wrote itself ("Against purchase of …") are not shown for editing. */
+function ownNote(entry: Entry) {
+  const text = entry.detail.split("\n")[0] || "";
+  return /^Against purchase|kept as advance$/.test(text) ? "" : text;
+}
+
+/**
+ * Pay the supplier (extra is kept as advance) or You got (money they gave
+ * you: what you owe goes up). With `move.entry` it edits that latest entry.
+ */
 function PaySupplierSheet({
   ledger,
+  move,
   onClose,
   onSaved,
 }: {
   ledger: SupplierLedger;
+  move: Move;
   onClose: () => void;
   onSaved: () => void | Promise<void>;
 }) {
-  const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<Method | null>(null);
-  const [note, setNote] = useState("");
-  const [paidOn, setPaidOn] = useState(todayIST);
+  const got = move.kind === "got";
+  const editing = move.entry;
+  const tone = got ? "got" : "gave";
+  const was = editing ? (got ? editing.got : editing.gave) : 0;
+  const [amount, setAmount] = useState(editing ? String(was) : "");
+  const [method, setMethod] = useState<Method | null>(
+    editing && editing.method && ["cash", "online", "na"].includes(editing.method)
+      ? (editing.method as Method)
+      : null,
+  );
+  const [note, setNote] = useState(editing ? ownNote(editing) : "");
+  const [paidOn, setPaidOn] = useState(editing ? entryDay(editing.date) : todayIST());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const value = evalAmount(amount);
-  const left = value !== null && value > 0 ? round2(ledger.outstanding - value) : null;
+  // Balance before this entry (when editing), then with the new amount.
+  const base = round2(ledger.outstanding + (editing ? (got ? -was : was) : 0));
+  const left = value !== null && value > 0 ? round2(got ? base + value : base - value) : null;
 
   async function save() {
     if (value === null || !Number.isFinite(value) || value <= 0) {
-      setError("Enter the amount you paid");
+      setError(got ? "Enter the amount you got" : "Enter the amount you paid");
       return;
     }
     if (!method) {
@@ -431,32 +495,42 @@ function PaySupplierSheet({
     setSaving(true);
     setError(null);
     try {
-      await api.paySupplier(ledger.id, round2(value), {
-        method,
-        paidAt: paidOn,
-        note: note.trim() || null,
-      });
+      const payload = { amount: round2(value), method, paidAt: paidOn, note: note.trim() || null };
+      if (got) {
+        await api.supplierMove(ledger.id, "got", editing?.gotId ?? null, payload);
+      } else if (editing?.paymentId) {
+        await api.supplierMove(ledger.id, "payments", editing.paymentId, payload);
+      } else {
+        await api.paySupplier(ledger.id, payload.amount, {
+          method,
+          paidAt: paidOn,
+          note: payload.note,
+        });
+      }
       await onSaved();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the payment");
+      setError(err instanceof Error ? err.message : "Could not save");
       setSaving(false);
     }
   }
+
+  const accentText = got ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400";
+  const accentPick = got
+    ? "border-emerald-500 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+    : "border-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400";
 
   return (
     <Sheet labelledBy="pay-supplier-title" busy={saving} onClose={onClose} place="top">
       <div className="mb-2.5 flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-rose-600 dark:text-rose-400">
-            Payment
+          <p className={clsx("text-[10.5px] font-bold uppercase tracking-[0.14em]", accentText)}>
+            {editing ? (got ? "Edit You got" : "Edit payment") : got ? "You got" : "Payment"}
           </p>
           <h2 id="pay-supplier-title" className="truncate font-display text-[17px] font-bold leading-tight text-ink-900">
-            Pay {ledger.name}
+            {got ? `From ${ledger.name}` : `Pay ${ledger.name}`}
             <span className="ml-1.5 text-[13px] font-semibold text-ink-400">
               · To pay{" "}
-              <span className="tabular-nums text-ink-700 dark:text-ink-800">
-                {balanceText(ledger.outstanding)}
-              </span>
+              <span className="tabular-nums text-ink-700 dark:text-ink-800">{balanceText(base)}</span>
             </span>
           </h2>
         </div>
@@ -473,9 +547,11 @@ function PaySupplierSheet({
       <CalcAmount
         id="pay-supplier-amount"
         value={amount}
-        tone="gave"
-        placeholder={ledger.outstanding > 0 ? String(round2(ledger.outstanding)) : "0"}
-        trailing={<EntryDateIcon value={paidOn} onChange={setPaidOn} prefix="Paid on" tone="gave" />}
+        tone={tone}
+        placeholder={!got && base > 0 ? String(round2(base)) : "0"}
+        trailing={
+          <EntryDateIcon value={paidOn} onChange={setPaidOn} prefix={got ? "Got on" : "Paid on"} tone={tone} />
+        }
         onChange={(next) => {
           setAmount(next);
           setError(null);
@@ -490,14 +566,18 @@ function PaySupplierSheet({
         {left === null
           ? ""
           : left > 0.005
-            ? `${formatRupees(left)} will still be pending`
+            ? got
+              ? `To pay becomes ${formatRupees(left)}`
+              : `${formatRupees(left)} will still be pending`
             : left < -0.005
-              ? `${formatRupees(-left)} extra kept as advance (used on the next stock)`
+              ? got
+                ? `Advance left ${formatRupees(-left)}`
+                : `${formatRupees(-left)} extra kept as advance (used on the next stock)`
               : "Supplier will be fully paid"}
       </p>
       <CalcKeypad
         value={amount}
-        tone="gave"
+        tone={tone}
         onChange={(next) => {
           setAmount(next);
           setError(null);
@@ -511,7 +591,7 @@ function PaySupplierSheet({
             className={clsx(
               "rounded-xl border px-3 py-2.5 text-sm font-bold transition",
               method === option.value
-                ? "border-rose-500 bg-rose-500/10 text-rose-600 dark:text-rose-400"
+                ? accentPick
                 : "border-ink-100 bg-white text-ink-700 hover:border-ink-300 dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated",
             )}
             onClick={() => {
@@ -534,11 +614,20 @@ function PaySupplierSheet({
       <ErrorNote error={error} />
       <button
         type="button"
-        className="mt-3 h-12 w-full rounded-2xl bg-[#D93A3F] text-[15px] font-bold text-white transition hover:bg-[#C5333A] disabled:opacity-60"
+        className={clsx(
+          "mt-3 h-12 w-full rounded-2xl text-[15px] font-bold text-white transition disabled:opacity-60",
+          got ? "bg-[#0E9E76] hover:bg-[#0C8C69]" : "bg-[#D93A3F] hover:bg-[#C5333A]",
+        )}
         disabled={saving}
         onClick={() => void save()}
       >
-        {saving ? "Saving…" : value && value > 0 ? `Save ${formatRupees(value)}` : "Save"}
+        {saving
+          ? "Saving…"
+          : value && value > 0
+            ? `${editing ? "Save changes" : "Save"} · ${formatRupees(value)}`
+            : editing
+              ? "Save changes"
+              : "Save"}
       </button>
     </Sheet>
   );
@@ -557,14 +646,16 @@ function UndoSupplierPaymentSheet({
 }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const after = round2(ledger.outstanding + entry.gave);
+  const got = entry.kind === "got";
+  const after = round2(ledger.outstanding + entry.gave - entry.got);
 
   async function undo() {
-    if (!entry.paymentId) return;
     setSaving(true);
     setError(null);
     try {
-      const { data } = await api.undoSupplierPayment(ledger.id, entry.paymentId);
+      const { data } = got
+        ? await api.undoSupplierGot(ledger.id, entry.gotId!)
+        : await api.undoSupplierPayment(ledger.id, entry.paymentId!);
       onUndone(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not undo");
@@ -580,10 +671,12 @@ function UndoSupplierPaymentSheet({
         </div>
         <div className="min-w-0">
           <h2 id="undo-supplier-title" className="font-display text-lg font-bold text-ink-900">
-            Undo this payment?
+            {got ? "Undo this You got?" : "Undo this payment?"}
           </h2>
           <p className="mt-0.5 text-sm text-ink-500">
-            {formatRupees(entry.gave)} paid to {ledger.name} on {formatDate(entry.date)}
+            {got
+              ? `${formatRupees(entry.got)} got from ${ledger.name} on ${formatDate(entry.date)}`
+              : `${formatRupees(entry.gave)} paid to ${ledger.name} on ${formatDate(entry.date)}`}
           </p>
         </div>
       </div>
