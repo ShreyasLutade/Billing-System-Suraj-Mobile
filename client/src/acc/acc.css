@@ -14037,3 +14037,13 @@ html.dark .acc {
 /* Purchase: Edit + Delete side by side */
 .acc .acc-pe-edit-row { display: grid !important; grid-template-columns: 1fr auto; gap: 8px; }
 .acc .acc-pe-edit-row .acc-btn.is-danger-soft { width: auto; padding: 0 14px; border-color: color-mix(in srgb, #e11d48 30%, var(--a-line)); background: color-mix(in srgb, #e11d48 7%, var(--a-card)); color: #e11d48; }
+
+/* Wholesale bill: Reset beside the title */
+.acc .acc-reset-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
+  border: 1px solid color-mix(in srgb, #e11d48 28%, var(--a-line)); border-radius: 10px;
+  background: color-mix(in srgb, #e11d48 6%, var(--a-card)); color: #e11d48;
+  font-size: 13px; font-weight: 700; cursor: pointer;
+}
+.acc .acc-reset-btn svg { width: 15px; height: 15px; }
+.acc .acc-reset-btn:disabled { opacity: 0.45; cursor: default; }

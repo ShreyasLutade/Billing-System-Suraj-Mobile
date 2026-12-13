@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { textMatch } from "../lib/textMatch";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
-import { CalendarDays, Check, ClipboardCheck, Clock3, Eye, FileDown, Info, Loader2, Minus, Plus, ReceiptText, Search, Share2, Trash2, WalletCards, X } from "lucide-react";
+import { CalendarDays, Check, ClipboardCheck, Clock3, Eye, FileDown, Info, Loader2, Minus, Plus, ReceiptText, RotateCcw, Search, Share2, Trash2, WalletCards, X } from "lucide-react";
 import { BackLink, SearchClearButton } from "../components/ui";
 import { ApiError } from "../lib/api";
 import {
@@ -86,7 +86,8 @@ const EMPTY: Draft = {
 
 function loadDraft(): Draft {
   try {
-    const raw = sessionStorage.getItem(DRAFT_KEY);
+    // localStorage: the bill stays even after leaving the page or closing the app.
+    const raw = localStorage.getItem(DRAFT_KEY) ?? sessionStorage.getItem(DRAFT_KEY);
     if (!raw) return EMPTY;
     const saved = JSON.parse(raw) as Partial<Draft> & { paid?: string; method?: "CASH" | "ONLINE"; pay?: string };
     const legacyPaid = saved.paid || "";
@@ -94,8 +95,8 @@ function loadDraft(): Draft {
     return {
       ...EMPTY,
       ...saved,
-      customer: null,
-      customerInput: EMPTY_CUSTOMER,
+      customer: saved.customer ?? null,
+      customerInput: { ...EMPTY_CUSTOMER, ...(saved.customerInput || {}) },
       pay: legacyPay === "CREDIT" ? "CREDIT" : "PAY",
       useCash: saved.useCash ?? (Boolean(legacyPaid) && saved.method !== "ONLINE"),
       useOnline: saved.useOnline ?? (Boolean(legacyPaid) && saved.method === "ONLINE"),
@@ -158,10 +159,7 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
   useEffect(() => {
     if (editId) return;
     try {
-      sessionStorage.setItem(
-        DRAFT_KEY,
-        JSON.stringify({ ...draft, customer: null, customerInput: EMPTY_CUSTOMER }),
-      );
+      localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
     } catch {
       /* ignore */
     }
@@ -572,20 +570,33 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
     );
   }
 
+  const hasDraft = Boolean(
+    draft.lines.length ||
+      draft.customer ||
+      draft.customerInput.phone ||
+      draft.customerInput.name ||
+      draft.customerInput.shopName ||
+      draft.note ||
+      draft.transportCharge ||
+      draft.cashPaid ||
+      draft.onlinePaid,
+  );
+
   return (
     <div className="acc-page">
       {editing ? <BackLink to={`/acc/sales/${editId}`} historyBack>Bill</BackLink> : null}
       <div className="acc-title-row">
         <h1>{editing ? `Edit bill ${original?.number || ""}` : "Wholesale bill"}</h1>
-        {!editing && (draft.lines.length || draft.customer || draft.customerInput.phone) ? (
+        {!editing ? (
           <button
             type="button"
-            className="acc-link-btn"
+            className="acc-reset-btn"
+            disabled={!hasDraft}
             onClick={() => {
-              if (window.confirm("Clear this bill?")) setDraft(EMPTY);
+              if (window.confirm("Reset this bill? Everything typed (customer, items, payment) will be cleared.")) setDraft(EMPTY);
             }}
           >
-            Clear
+            <RotateCcw /> Reset
           </button>
         ) : null}
       </div>
