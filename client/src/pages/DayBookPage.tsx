@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import clsx from "clsx";
 import { format } from "date-fns";
@@ -19,11 +20,10 @@ import {
   MonitorSmartphone,
   PackagePlus,
   Receipt,
-  Repeat,
   Smartphone,
   TriangleAlert,
   UserRound,
-  Wallet,
+  X,
 } from "lucide-react";
 import { BackButton, LoadingBlock } from "../components/ui";
 import { AnimatedNumber } from "../components/AnimatedNumber";
@@ -196,8 +196,7 @@ export function DayBookPage() {
         <AnimatePresence mode="wait">
           <motion.div key={data.date} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <Hero data={data} />
-            <CashEffect data={data} />
-            <Holders data={data} />
+            <Holders data={data} fromHere={fromState(location)} />
             <Sales data={data} fromHere={fromState(location)} />
             <People data={data} />
             <Timeline data={data} fromHere={fromState(location)} />
@@ -282,102 +281,29 @@ function Hero({ data }: { data: DayBook }) {
 }
 
 /* ---------- What happened to cash ---------- */
-function CashEffect({ data }: { data: DayBook }) {
-  const f = data.cashFlow;
-  const rows = [
-    { key: "sales", label: "Cash from sales", value: f.sales, sign: 1, icon: Receipt, always: true },
-    { key: "dues", label: "Dues collected in cash", value: f.dues, sign: 1, icon: HandCoins },
-    { key: "book", label: "Cash got (cash book)", value: f.cashBookIn, sign: 1, icon: ArrowDownLeft },
-    { key: "exchange", label: "Cash paid for exchange phones", value: f.exchangePaid, sign: -1, icon: Repeat },
-    { key: "expenses", label: "Cash spent / given", value: f.expenses, sign: -1, icon: ArrowUpRight },
-  ].filter((r) => r.always || r.value > 0);
-  const max = Math.max(...rows.map((r) => r.value), 1);
-  return (
-    <>
-      <SectionTitle title="Effect on cash" hint={f.duesOnline > 0 ? `+ ${formatRupees(f.duesOnline)} dues online` : undefined} />
-      <motion.section variants={rise} initial="hidden" animate="show" custom={1} className="due-card overflow-hidden !p-0">
-        <ul className="divide-y divide-[#EEF1F5] dark:divide-[rgb(var(--color-line))]">
-          {rows.map((row, i) => {
-            const Icon = row.icon;
-            const plus = row.sign > 0;
-            return (
-              <li key={row.key} className="flex items-center gap-3 px-4 py-2.5">
-                <span
-                  className={clsx(
-                    "grid h-8 w-8 shrink-0 place-items-center rounded-[10px]",
-                    plus ? "bg-emerald-500/10 text-emerald-600" : "bg-rose-500/10 text-rose-600",
-                  )}
-                >
-                  <Icon className="h-4 w-4" strokeWidth={2.3} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="flex items-baseline justify-between gap-2">
-                    <span className="truncate text-[13px] font-semibold text-ink-800">{row.label}</span>
-                    <span
-                      className={clsx(
-                        "shrink-0 text-[13.5px] font-bold tabular-nums",
-                        plus ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400",
-                      )}
-                    >
-                      {plus ? "+" : "−"} {formatRupees(row.value)}
-                    </span>
-                  </span>
-                  <span className="mt-1.5 block h-1 overflow-hidden rounded-full bg-ink-900/[0.06] dark:bg-white/10">
-                    <motion.span
-                      className={clsx("block h-full rounded-full", plus ? "bg-emerald-500" : "bg-rose-500")}
-                      style={{ originX: 0 }}
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: row.value / max }}
-                      transition={{ type: "spring", stiffness: 110, damping: 20, delay: 0.3 + i * 0.07 }}
-                    />
-                  </span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-        <div className="flex items-center justify-between gap-3 bg-gradient-to-r from-emerald-500/[0.12] via-emerald-500/[0.06] to-transparent px-4 py-3.5">
-          <span>
-            <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-300">
-              <Wallet className="h-3.5 w-3.5" />
-              Cash added {data.isToday ? "today" : "that day"}
-            </span>
-            <span className="block text-[11.5px] text-ink-500">With the people below</span>
-          </span>
-          <span
-            className={clsx(
-              "font-display text-[24px] font-bold tabular-nums",
-              f.net < 0 ? "text-rose-600" : "text-emerald-600 dark:text-emerald-400",
-            )}
-          >
-            <AnimatedNumber value={f.net} format={formatRupees} />
-          </span>
-        </div>
-      </motion.section>
-    </>
-  );
-}
-
 /* ---------- Who has the cash ---------- */
-function Holders({ data }: { data: DayBook }) {
+function Holders({ data, fromHere }: { data: DayBook; fromHere: unknown }) {
+  const [open, setOpen] = useState<string | null>(null);
   if (!data.holders.length) return null;
   const total = data.holders.reduce((s, h) => s + h.amount, 0) || 1;
   return (
     <>
-      <SectionTitle title="Who has the cash" hint="From today's bills" />
+      <SectionTitle title="Who has the cash" hint="Tap a name to see the mobiles" />
       <div className="grid grid-cols-2 gap-2.5">
         {data.holders.map((h, i) => {
           const missing = h.name === "Not written";
           return (
-            <motion.div
+            <motion.button
+              type="button"
               key={h.name}
               variants={rise}
               initial="hidden"
               animate="show"
               custom={i + 2}
               whileTap={{ scale: 0.97 }}
+              onClick={() => setOpen(h.name)}
               className={clsx(
-                "relative overflow-hidden rounded-[20px] border p-3.5 shadow-soft",
+                "relative overflow-hidden rounded-[20px] border p-3.5 text-left shadow-soft",
                 missing
                   ? "border-amber-300 bg-amber-50 dark:border-amber-400/40 dark:bg-amber-500/10"
                   : "border-ink-100 bg-white dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated",
@@ -419,11 +345,131 @@ function Holders({ data }: { data: DayBook }) {
                   transition={{ type: "spring", stiffness: 110, damping: 20, delay: 0.4 + i * 0.06 }}
                 />
               </span>
-            </motion.div>
+            </motion.button>
           );
         })}
       </div>
+      <AnimatePresence>
+        {open ? <HolderSheet key="sheet" name={open} data={data} fromHere={fromHere} onClose={() => setOpen(null)} /> : null}
+      </AnimatePresence>
     </>
+  );
+}
+
+/* ---------- Popup: the mobiles behind one person's cash ---------- */
+function HolderSheet({
+  name,
+  data,
+  fromHere,
+  onClose,
+}: {
+  name: string;
+  data: DayBook;
+  fromHere: unknown;
+  onClose: () => void;
+}) {
+  const missing = name === "Not written";
+  const rows = data.sales.filter((s) => s.cash > 0 && s.cashHolder === name);
+  const total = rows.reduce((sum, s) => sum + s.cash, 0);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+    };
+  }, [onClose]);
+  return createPortal(
+    <motion.div
+      className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+    >
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-[#0B1220]/55 backdrop-blur-[3px]" onClick={onClose} />
+      <motion.div
+        role="dialog"
+        aria-label={`Cash with ${name}`}
+        className="relative flex max-h-[82vh] w-full max-w-md flex-col overflow-hidden rounded-t-[28px] bg-white shadow-2xl dark:bg-surface-elevated sm:rounded-[28px]"
+        initial={{ y: "100%" }}
+        animate={{ y: 0 }}
+        exit={{ y: "100%" }}
+        transition={{ type: "spring", stiffness: 260, damping: 30 }}
+        drag="y"
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.6 }}
+        onDragEnd={(_, info) => {
+          if (info.offset.y > 110 || info.velocity.y > 600) onClose();
+        }}
+      >
+        <div
+          className={clsx(
+            "relative overflow-hidden px-5 pb-5 pt-3 text-white",
+            missing ? "bg-gradient-to-br from-amber-500 to-orange-600" : clsx("bg-gradient-to-br", gradientFor(name)),
+          )}
+        >
+          <span className="fx-sheen pointer-events-none absolute inset-0" />
+          <span className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-white/20 blur-3xl" />
+          <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-white/50" />
+          <div className="relative flex items-center gap-3">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white/25 text-[16px] font-bold ring-2 ring-white/40 backdrop-blur">
+              {missing ? <TriangleAlert className="h-5 w-5" /> : initials(name)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[11px] font-bold uppercase tracking-[0.16em] text-white/80">Cash with</span>
+              <span className="block truncate text-[19px] font-bold leading-tight">{name}</span>
+            </span>
+            <button type="button" aria-label="Close" onClick={onClose} className="grid h-9 w-9 place-items-center rounded-full bg-white/20 transition active:scale-90">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+          <div className="relative mt-4 flex items-end justify-between">
+            <span className="font-display text-[32px] font-bold leading-none tabular-nums">
+              <AnimatedNumber value={total} format={formatRupees} />
+            </span>
+            <span className="rounded-full bg-white/20 px-2.5 py-1 text-[12px] font-bold">
+              {rows.length} mobile{rows.length === 1 ? "" : "s"}
+            </span>
+          </div>
+        </div>
+        <ul className="flex-1 space-y-2 overflow-y-auto overscroll-contain p-3 pb-[max(env(safe-area-inset-bottom),12px)]">
+          {rows.map((s, i) => (
+            <motion.li
+              key={s.id}
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.12 + i * 0.05, type: "spring", stiffness: 260, damping: 24 }}
+            >
+              <Link
+                to={`/bills/${s.id}`}
+                state={fromHere}
+                className="flex items-center gap-3 rounded-2xl border border-ink-100 bg-white p-3 transition active:scale-[0.98] dark:border-[rgb(var(--color-line))] dark:bg-surface"
+              >
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#1E293B] to-[#0F172A] text-white">
+                  <Smartphone className="h-[18px] w-[18px]" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13.5px] font-bold text-ink-900">
+                    {s.items.map((it) => it.label).join(", ")}
+                  </span>
+                  <span className="block truncate text-[11.5px] text-ink-500">
+                    {s.customerName} · {time(s.at)}
+                    {s.total > s.cash ? ` · bill ${formatRupees(s.total)}` : ""}
+                  </span>
+                </span>
+                <span className="shrink-0 rounded-full bg-emerald-500/12 px-2.5 py-1 text-[13px] font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+                  {formatRupees(s.cash)}
+                </span>
+              </Link>
+            </motion.li>
+          ))}
+          {rows.length === 0 ? <li className="py-6 text-center text-sm text-ink-500">No mobiles found.</li> : null}
+        </ul>
+      </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
 
