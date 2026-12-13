@@ -219,7 +219,6 @@ export function DayBookPage() {
           <motion.div key={data.date} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <Hero data={data} />
             <Holders data={data} fromHere={fromState(location)} />
-            <People data={data} />
             <Timeline data={data} fromHere={fromState(location)} />
           </motion.div>
         </AnimatePresence>
@@ -494,43 +493,6 @@ function HolderSheet({
   );
 }
 
-/* ---------- Each person's day ---------- */
-function People({ data }: { data: DayBook }) {
-  if (!data.people.length) return null;
-  return (
-    <>
-      <SectionTitle title="Staff today" />
-      <div className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-        {data.people.map((p, i) => (
-          <motion.div
-            key={p.name}
-            variants={rise}
-            initial="hidden"
-            animate="show"
-            custom={i + 2}
-            className="w-[168px] shrink-0 snap-start rounded-[20px] border border-ink-100 bg-white p-3.5 shadow-soft dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated"
-          >
-            <div className="flex items-center gap-2">
-              <span className={clsx("grid h-8 w-8 place-items-center rounded-full bg-gradient-to-br text-[12px] font-bold text-white", gradientFor(p.name))}>
-                {initials(p.name)}
-              </span>
-              <span className="truncate text-[13.5px] font-bold text-ink-900">{p.name}</span>
-            </div>
-            <p className="mt-2 font-display text-[18px] font-bold tabular-nums text-ink-900">{formatRupees(p.sold)}</p>
-            <p className="text-[11px] text-ink-500">sold · {formatRupees(p.cash)} cash</p>
-            <div className="mt-2 flex flex-wrap gap-1 text-[10.5px] font-bold">
-              <span className="rounded-full bg-ink-900/[0.05] px-1.5 py-0.5 text-ink-600 dark:bg-white/10">{p.bills} bills</span>
-              {p.stock ? <span className="rounded-full bg-sky-500/10 px-1.5 py-0.5 text-sky-700">{p.stock} stock</span> : null}
-              {p.leases ? <span className="rounded-full bg-orange-500/10 px-1.5 py-0.5 text-orange-700">{p.leases} lease</span> : null}
-            </div>
-          </motion.div>
-        ))}
-      </div>
-    </>
-  );
-}
-
-/* ---------- Minute-by-minute ---------- */
 const EVENT_STYLE: Record<string, { icon: typeof Receipt; dot: string }> = {
   bill: { icon: Receipt, dot: "from-emerald-400 to-emerald-600" },
   gst: { icon: FileText, dot: "from-slate-400 to-slate-600" },
