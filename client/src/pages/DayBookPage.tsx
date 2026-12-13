@@ -162,6 +162,7 @@ export function DayBookPage() {
             )}
           </p>
         </div>
+        <TurnOffDayBook onOff={() => setOn(false)} />
       </div>
 
       <div className="mb-4 flex items-center gap-1.5 rounded-2xl border border-ink-100 bg-white/85 p-1 shadow-soft backdrop-blur dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated/85">
@@ -220,7 +221,6 @@ export function DayBookPage() {
             <Holders data={data} fromHere={fromState(location)} />
             <People data={data} />
             <Timeline data={data} fromHere={fromState(location)} />
-            <TurnOffDayBook onOff={() => setOn(false)} />
           </motion.div>
         </AnimatePresence>
       )}

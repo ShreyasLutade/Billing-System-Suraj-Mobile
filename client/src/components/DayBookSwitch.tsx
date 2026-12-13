@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { BookOpenText, Check, Power, ReceiptText, UsersRound, Wallet } from "lucide-react";
-import { useAuth } from "../auth/AuthContext";
+import { Sheet } from "../pages/DueDetailPage";
 import { api } from "../lib/api";
 
 const SPARKS = Array.from({ length: 18 }, (_, i) => {
@@ -16,7 +16,6 @@ const SPARKS = Array.from({ length: 18 }, (_, i) => {
  * then shows the Day book.
  */
 export function ActivateDayBook({ onDone }: { onDone: () => void }) {
-  const { isAdmin } = useAuth();
   const [phase, setPhase] = useState<"off" | "saving" | "burst">("off");
   const [error, setError] = useState<string | null>(null);
 
@@ -163,11 +162,6 @@ export function ActivateDayBook({ onDone }: { onDone: () => void }) {
               While it's on, New Bill asks who has the cash when cash is taken.
             </p>
             {error ? <p className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p> : null}
-            {!isAdmin ? (
-              <p className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] font-semibold text-amber-800 dark:border-amber-400/30 dark:bg-amber-500/10 dark:text-amber-300">
-                Ask the owner to turn on the Day book.
-              </p>
-            ) : (
             <motion.button
               type="button"
               whileTap={{ scale: 0.97 }}
@@ -178,7 +172,6 @@ export function ActivateDayBook({ onDone }: { onDone: () => void }) {
               <Power className="h-5 w-5" strokeWidth={2.6} />
               {phase === "saving" ? "Activating…" : "Activate Day book"}
             </motion.button>
-            )}
           </motion.div>
         )}
       </AnimatePresence>
@@ -186,9 +179,8 @@ export function ActivateDayBook({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** Bottom of the Day book: turn it off for the shop (asks once more). */
+/** Red power icon beside the Day book title; asks in a popup before turning it off. */
 export function TurnOffDayBook({ onOff }: { onOff: () => void }) {
-  const { isAdmin } = useAuth();
   const [asking, setAsking] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -198,59 +190,62 @@ export function TurnOffDayBook({ onOff }: { onOff: () => void }) {
     setError(null);
     try {
       await api.setDayBookSetting(false);
+      setAsking(false);
       onOff();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not turn it off");
+    } finally {
       setSaving(false);
     }
   }
 
-  if (!isAdmin) return null;
-
   return (
-    <div className="mt-8 flex flex-col items-center">
-      <AnimatePresence mode="wait" initial={false}>
+    <>
+      <motion.button
+        type="button"
+        whileTap={{ scale: 0.9 }}
+        aria-label="Turn off Day book"
+        title="Turn off Day book"
+        onClick={() => {
+          setError(null);
+          setAsking(true);
+        }}
+        className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-rose-500 to-red-600 text-white shadow-[0_10px_22px_-12px_rgba(225,29,72,0.95)] transition hover:brightness-110"
+      >
+        <Power className="h-5 w-5" strokeWidth={2.6} />
+      </motion.button>
+      <AnimatePresence>
         {asking ? (
-          <motion.div
-            key="ask"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 8 }}
-            className="w-full rounded-2xl border border-rose-200 bg-rose-50/80 p-3.5 text-center dark:border-rose-400/30 dark:bg-rose-500/10"
-          >
-            <p className="text-[14px] font-bold text-ink-900">Turn off the Day book?</p>
-            <p className="mt-0.5 text-[12px] text-ink-500">New Bill stops asking who has the cash. You can turn it on again anytime.</p>
-            {error ? <p className="mt-2 text-[12px] text-rose-700">{error}</p> : null}
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button type="button" className="btn-secondary !py-2.5" disabled={saving} onClick={() => setAsking(false)}>
-                Keep on
-              </button>
-              <button
-                type="button"
-                className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-rose-600 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-rose-700 disabled:opacity-60"
-                disabled={saving}
-                onClick={() => void turnOff()}
-              >
-                <Power className="h-4 w-4" />
-                {saving ? "Turning off…" : "Turn off"}
-              </button>
+          <Sheet labelledBy="daybook-off-title" busy={saving} onClose={() => setAsking(false)}>
+            <div className="flex flex-col items-center px-1 pb-1 text-center">
+              <span className="grid h-14 w-14 place-items-center rounded-full bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-400">
+                <Power className="h-7 w-7" strokeWidth={2.6} />
+              </span>
+              <h2 id="daybook-off-title" className="mt-3 font-display text-[20px] font-bold text-ink-900">
+                Turn off the Day book?
+              </h2>
+              <p className="mt-1 text-[13px] text-ink-500">
+                New Bill stops asking who has the cash. You can turn it on again anytime.
+              </p>
+              {error ? <p className="mt-3 w-full rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p> : null}
+              <div className="mt-5 grid w-full grid-cols-2 gap-2">
+                <button type="button" className="btn-secondary !py-3" disabled={saving} onClick={() => setAsking(false)}>
+                  Keep on
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-rose-600 px-4 py-3 text-sm font-bold text-white transition hover:bg-rose-700 disabled:opacity-60"
+                  disabled={saving}
+                  onClick={() => void turnOff()}
+                >
+                  <Power className="h-4 w-4" />
+                  {saving ? "Turning off…" : "Turn off"}
+                </button>
+              </div>
             </div>
-          </motion.div>
-        ) : (
-          <motion.button
-            key="btn"
-            type="button"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setAsking(true)}
-            className="inline-flex items-center gap-1.5 rounded-full border border-ink-200 bg-white/80 px-4 py-2 text-[12.5px] font-bold text-ink-600 transition hover:border-rose-300 hover:text-rose-600 dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated/80"
-          >
-            <Power className="h-3.5 w-3.5" />
-            Turn off Day book
-          </motion.button>
-        )}
+          </Sheet>
+        ) : null}
       </AnimatePresence>
-    </div>
+    </>
   );
 }
