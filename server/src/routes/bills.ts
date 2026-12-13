@@ -419,6 +419,63 @@ billsRouter.get("/exchange-intake", async (req, res, next) => {
 });
 
 /** Fast customer autofill by phone — Customer profile first, then latest bill. */
+/** New Bill: earlier customers whose name (or number) matches what is typed. */
+billsRouter.get("/customer-search", async (req, res, next) => {
+  try {
+    const q = String(req.query.q || "").trim().slice(0, 40);
+    const digits = q.replace(/\D/g, "");
+    if (q.length < 2) {
+      res.json({ data: [] });
+      return;
+    }
+    const byDigits = digits.length >= 3 && digits.length === q.replace(/\s/g, "").length;
+    const [customers, bills] = await Promise.all([
+      prisma.customer.findMany({
+        where: byDigits ? { phone: { contains: digits } } : { name: { contains: q } },
+        orderBy: { updatedAt: "desc" },
+        take: 20,
+        select: { name: true, phone: true, address: true, updatedAt: true },
+      }),
+      // Customers billed before the Customer table existed.
+      prisma.bill.findMany({
+        where: byDigits
+          ? { customerPhone: { contains: digits } }
+          : { customerName: { contains: q } },
+        orderBy: [{ billDate: "desc" }, { createdAt: "desc" }],
+        take: 40,
+        select: { customerName: true, customerPhone: true, customerAddress: true, billDate: true },
+      }),
+    ]);
+    const seen = new Map<string, { name: string; phone: string; address: string | null; at: number }>();
+    for (const c of customers) {
+      if (!/^\d{10}$/.test(c.phone)) continue;
+      seen.set(c.phone, { name: c.name, phone: c.phone, address: c.address, at: c.updatedAt.getTime() });
+    }
+    for (const b of bills) {
+      if (!/^\d{10}$/.test(b.customerPhone) || seen.has(b.customerPhone)) continue;
+      seen.set(b.customerPhone, {
+        name: b.customerName,
+        phone: b.customerPhone,
+        address: b.customerAddress,
+        at: b.billDate.getTime(),
+      });
+    }
+    const lower = q.toLowerCase();
+    const rows = [...seen.values()]
+      // Names starting with what was typed first, then the most recent.
+      .sort(
+        (a, b) =>
+          Number(b.name.toLowerCase().startsWith(lower)) - Number(a.name.toLowerCase().startsWith(lower)) ||
+          b.at - a.at,
+      )
+      .slice(0, 8)
+      .map(({ name, phone, address }) => ({ customerName: name, customerPhone: phone, customerAddress: address }));
+    res.json({ data: rows });
+  } catch (error) {
+    next(error);
+  }
+});
+
 billsRouter.get("/customer-lookup", async (req, res, next) => {
   try {
     const phone = String(req.query.phone || "")

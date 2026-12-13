@@ -49,6 +49,7 @@ import {
   payloadToSnapshot,
   type DiffLine,
 } from "../lib/billDiff";
+import { CustomerNameField } from "../components/CustomerNameField";
 import { ApiError, api, formatFinanceCompanies, formatINR, round2 } from "../lib/api";
 import { isShareAbort, shareInvoicePdf } from "../lib/shareInvoice";
 import { billsHomePath, readFromState } from "../lib/navMemory";
@@ -2497,14 +2498,18 @@ export function CreateBillPage() {
                     <label className="label required" htmlFor="customerName">
                       Name
                     </label>
-                    <input
-                      id="customerName"
-                      className="field"
+                    <CustomerNameField
                       value={customerName}
-                      onChange={(e) => setCustomerName(e.target.value)}
-                      placeholder="Customer full name"
-                      required
-                      autoComplete="name"
+                      onChange={setCustomerName}
+                      currentPhone={customerPhone}
+                      onPick={(c) => {
+                        // Skip the number lookup: this customer is already filled in.
+                        lastCustomerLookupPhoneRef.current = c.customerPhone;
+                        setCustomerPhone(c.customerPhone);
+                        setPhoneError(null);
+                        setCustomerName(c.customerName);
+                        setCustomerAddress(c.customerAddress || "");
+                      }}
                     />
                   </div>
                   <div className="sm:col-span-2">

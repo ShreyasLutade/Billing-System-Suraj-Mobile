@@ -235,6 +235,11 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  /** New Bill: earlier customers by name (or part of the number). */
+  searchCustomers: (q: string, init?: RequestInit) =>
+    request<{
+      data: Array<{ customerName: string; customerPhone: string; customerAddress: string | null }>;
+    }>(`/bills/customer-search?q=${encodeURIComponent(q)}`, init),
   lookupCustomerByPhone: (phone: string, init?: RequestInit) =>
     request<{
       data: {
