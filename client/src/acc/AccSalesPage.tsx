@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { Ban, Banknote, ChevronDown, Filter, Loader2, Search, Smartphone } from "lucide-react";
+import { Ban, Banknote, ChevronDown, Filter, Loader2, Minus, PencilLine, Plus, Search, Smartphone, Trash2 } from "lucide-react";
+import { useAuth } from "../auth/AuthContext";
 import { SearchClearButton } from "../components/ui";
 import { CancelBillSheet } from "./CancelBillSheet";
 import { accApi, type AccSale, type AccSaleKind, type AccSaleSearchScope, type PeriodQuery } from "./accApi";
@@ -315,10 +316,22 @@ export function SaleSheet({
   onDeleted: () => void;
 }) {
   const [cancelling, setCancelling] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const { user, isAdmin } = useAuth();
   if (!sale) return null;
   if (cancelling) {
     return <CancelBillSheet sale={sale} onClose={() => setCancelling(false)} onDeleted={onDeleted} />;
   }
+  if (editing) {
+    return <CounterEditSheet sale={sale} onClose={() => setEditing(false)} onSaved={onDeleted} />;
+  }
+  // Same rule as the server: admins any sale; staff their own, same day.
+  const istDay = (d: string | Date) => new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  const canEditCounter =
+    sale.kind === "RETAIL" &&
+    !sale.voidedAt &&
+    !sale.isOpening &&
+    (isAdmin || (sale.createdByUserId === user?.id && istDay(sale.saleDate) === istDay(new Date())));
 
   return (
     <Sheet
@@ -330,6 +343,11 @@ export function SaleSheet({
         <div className="acc-btn-row">
           {sale.kind === "WHOLESALE" ? (
             <PdfButton label="Bill" onDownload={() => accApi.pdf.bill(sale.id)} onShare={() => accApi.sharePdf.bill(sale.id)} />
+          ) : null}
+          {canEditCounter ? (
+            <button type="button" className="acc-btn is-ghost" onClick={() => setEditing(true)}>
+              <PencilLine /> Edit sale
+            </button>
           ) : null}
           <button type="button" className="acc-btn is-danger" onClick={() => setCancelling(true)}>
             <Ban /> {sale.voidedAt ? "Delete" : "Cancel"} {sale.kind === "WHOLESALE" ? "bill" : "sale"}
@@ -399,6 +417,123 @@ export function SaleSheet({
           </>
         ) : null}
       </div>
+    </Sheet>
+  );
+}
+
+type EditLine = { key: string; productId: string | null; name: string; model: string; soldFrom: AccSale["items"][number]["soldFrom"]; qty: number; rate: number; rateText: string };
+
+/** Fix a counter sale: lower (or raise) a quantity, change a rate, take an item off. Stock follows. */
+function CounterEditSheet({ sale, onClose, onSaved }: { sale: AccSale; onClose: () => void; onSaved: () => void }) {
+  const [lines, setLines] = useState<EditLine[]>(() =>
+    sale.items.map((i) => ({ key: i.id, productId: i.productId, name: i.name, model: i.model, soldFrom: i.soldFrom, qty: i.qty, rate: i.rate, rateText: String(i.rate) })),
+  );
+  const [pay, setPay] = useState<"CASH" | "UPI">(sale.onlineAmount > sale.cashAmount ? "UPI" : "CASH");
+  const [busy, setBusy] = useState(false);
+  const subtotal = lines.reduce((a, l) => a + l.qty * l.rate, 0);
+  const discount = Math.min(sale.discount, subtotal);
+  const total = Math.round((subtotal - discount) * 100) / 100;
+  const changed =
+    pay !== (sale.onlineAmount > sale.cashAmount ? "UPI" : "CASH") ||
+    lines.length !== sale.items.length ||
+    lines.some((l, i) => l.qty !== sale.items[i].qty || l.rate !== sale.items[i].rate);
+  const set = (key: string, patch: Partial<EditLine>) => setLines((ls) => ls.map((l) => (l.key === key ? { ...l, ...patch } : l)));
+
+  async function save() {
+    setBusy(true);
+    try {
+      await accApi.updateSale(sale.id, {
+        kind: "RETAIL",
+        items: lines.map((l) => ({
+          productId: l.productId || undefined,
+          name: l.productId ? undefined : l.name,
+          model: l.model || undefined,
+          soldFrom: l.soldFrom ?? undefined,
+          qty: l.qty,
+          rate: l.rate,
+        })),
+        discount,
+        transportCharge: 0,
+        cashAmount: pay === "CASH" ? total : 0,
+        onlineAmount: pay === "UPI" ? total : 0,
+        customerName: sale.customerName,
+        customerPhone: sale.customerPhone,
+        note: sale.note,
+        allowOutOfStock: true,
+        soldFrom: sale.soldFrom ?? undefined,
+      });
+      toast("Sale updated · stock adjusted");
+      onSaved();
+    } catch (error) {
+      toast(errorText(error), { tone: "error" });
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title="Edit counter sale"
+      subtitle={`${dateTime(sale.saleDate)} · taken-off pieces go back to stock`}
+      footer={
+        <div className="acc-btn-row">
+          <button type="button" className="acc-btn is-ghost" onClick={onClose} disabled={busy}>
+            Back
+          </button>
+          <button type="button" className="acc-btn is-primary" onClick={save} disabled={busy || !lines.length || !changed}>
+            {busy ? <Loader2 className="acc-spin" /> : null} Save {inr(total, true)}
+          </button>
+        </div>
+      }
+    >
+      <ul className="acc-cedit">
+        {lines.map((l) => (
+          <li key={l.key}>
+            <div className="acc-cedit-top">
+              <strong>{l.name}</strong>
+              <button type="button" className="acc-cedit-del" onClick={() => setLines((ls) => ls.filter((x) => x.key !== l.key))} aria-label={`Remove ${l.name}`}>
+                <Trash2 />
+              </button>
+            </div>
+            <div className="acc-cedit-row">
+              <div className="acc-cedit-step">
+                <button type="button" onClick={() => set(l.key, { qty: Math.max(1, l.qty - 1) })} disabled={l.qty <= 1} aria-label="Less">
+                  <Minus />
+                </button>
+                <b>{l.qty}</b>
+                <button type="button" onClick={() => set(l.key, { qty: l.qty + 1 })} aria-label="More">
+                  <Plus />
+                </button>
+              </div>
+              <label className="acc-cedit-rate">
+                <span>₹</span>
+                <input
+                  inputMode="decimal"
+                  value={l.rateText}
+                  onChange={(e) => {
+                    const t = e.target.value.replace(/[^\d.]/g, "");
+                    const v = Number(t);
+                    set(l.key, { rateText: t, rate: Number.isFinite(v) ? v : 0 });
+                  }}
+                  aria-label="Rate"
+                />
+              </label>
+              <b className="acc-cedit-amt">{inr(l.qty * l.rate, true)}</b>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {!lines.length ? <p className="acc-hint is-red">Nothing left on this sale. Use Cancel sale instead.</p> : null}
+      <Segmented
+        value={pay}
+        onChange={setPay}
+        options={[
+          { value: "CASH", label: "Cash" },
+          { value: "UPI", label: "UPI" },
+        ]}
+      />
+      {discount ? <p className="acc-hint">Discount {inr(discount, true)} kept</p> : null}
     </Sheet>
   );
 }

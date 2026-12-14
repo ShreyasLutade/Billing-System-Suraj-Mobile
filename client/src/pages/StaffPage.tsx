@@ -103,7 +103,9 @@ export function StaffPage() {
   const [staff, setStaff] = useState<StaffMember[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   /** One person's day (mark / change). */
-  const [dayFor, setDayFor] = useState<{ id: string; day: string } | null>(null);
+  const [dayFor, setDayFor] = useState<{ id: string; day: string; fromTeam?: boolean } | null>(null);
+  // Admin password is remembered while this page is open, so several people can be marked in a row.
+  const [adminPw, setAdminPw] = useState("");
   /** Admin: everyone on one day. */
   const [teamDay, setTeamDay] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
@@ -395,7 +397,7 @@ export function StaffPage() {
             onClose={() => setTeamDay(null)}
             onPick={(id) => {
               setTeamDay(null);
-              setDayFor({ id, day: teamDay });
+              setDayFor({ id, day: teamDay, fromTeam: true });
             }}
           />
         ) : null}
@@ -407,8 +409,15 @@ export function StaffPage() {
             today={today}
             mark={dayPerson.attendance.find((a) => a.day === dayFor.day) ?? null}
             isAdmin={isAdmin}
-            onClose={() => setDayFor(null)}
-            onSaved={() => {
+            savedPassword={adminPw}
+            onClose={() => {
+              // Opened from the day's team list: go back to it for the next person.
+              if (dayFor.fromTeam) setTeamDay(dayFor.day);
+              setDayFor(null);
+            }}
+            onSaved={(pw) => {
+              if (pw) setAdminPw(pw);
+              if (dayFor.fromTeam) setTeamDay(dayFor.day);
               setDayFor(null);
               void load();
             }}
@@ -717,6 +726,7 @@ function DaySheet({
   today,
   mark,
   isAdmin,
+  savedPassword,
   onClose,
   onSaved,
 }: {
@@ -725,14 +735,15 @@ function DaySheet({
   today: string;
   mark: StaffMark | null;
   isAdmin: boolean;
+  savedPassword: string;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (password?: string) => void;
 }) {
   const [kind, setKind] = useState<"FULL" | "HALF" | "ABSENT">(mark?.kind ?? "FULL");
   // Today is marked from the staff account; an admin adds it only on purpose.
   const [editing, setEditing] = useState(!mark && !(isAdmin && day === today));
   const [zoom, setZoom] = useState(false);
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState(savedPassword);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [photo, setPhoto] = useState<string | null | undefined>(undefined);
@@ -758,7 +769,7 @@ function DaySheet({
       // Photo only when the staff member marks their own day.
       const shot = next === "CLEAR" || next === "ABSENT" || day !== today || isAdmin ? null : await quietSelfie();
       await api.markStaff(person.id, { day, kind: next, photo: shot, adminPassword: needsAdmin ? password : undefined });
-      onSaved();
+      onSaved(needsAdmin ? password : undefined);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save");
       setBusy(false);
