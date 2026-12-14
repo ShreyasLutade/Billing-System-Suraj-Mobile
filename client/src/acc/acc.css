@@ -14228,3 +14228,13 @@ html.dark .acc {
 .acc-cedit-rate span { color: var(--a-muted); font-weight: 700; }
 .acc-cedit-rate input { width: 100%; min-width: 0; border: 0 !important; background: none !important; padding: 0 !important; font: 700 15px "Inter", sans-serif; outline: none; box-shadow: none !important; }
 .acc-cedit-amt { margin-left: auto; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+/* Counter day: edit (reduce pieces) */
+.acc-counter-day-head { position: relative; }
+.acc-cd-edit { display: grid; place-items: center; width: 34px; height: 34px; flex: none; margin-left: 8px; border: 1px solid var(--a-line); border-radius: 10px; background: var(--a-card); color: var(--a-ink); cursor: pointer; }
+.acc-cd-edit svg { width: 16px; height: 16px; }
+.acc-cedit li.is-changed { border-color: color-mix(in srgb, #e11d48 35%, var(--a-line)); }
+.acc-cedit-row { margin-top: 0; }
+.acc-cedit-name { display: flex; flex: 1; min-width: 0; flex-direction: column; }
+.acc-cedit-name strong { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
+.acc-cedit-name small { color: var(--a-muted); font-size: 12px; }
+.acc-cedit li.is-changed .acc-cedit-name small { color: #e11d48; font-weight: 700; }
