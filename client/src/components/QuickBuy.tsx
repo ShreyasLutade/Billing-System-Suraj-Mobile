@@ -173,11 +173,11 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
         <span aria-hidden className="pointer-events-none absolute -left-24 bottom-10 h-56 w-56 rounded-full bg-[#2B5BFF]/15 blur-3xl" />
 
         <div className="relative touch-none px-5 pb-2 pt-3" onPointerDown={(e) => drag.start(e)}>
-          <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-white/25" />
+          <span className="mx-auto mb-2.5 block h-1.5 w-10 rounded-full bg-white/25" />
           <div className="flex items-center gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-[#FFC53D]">Quick buy</p>
-              <h2 className="font-display text-[22px] font-bold leading-tight">Bought something nearby?</h2>
+              <h2 className="font-display text-[20px] font-bold leading-tight">Bought something nearby?</h2>
             </div>
             <button
               type="button"
@@ -190,113 +190,7 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
           </div>
         </div>
 
-        <div className="relative overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3">
-          {/* Viewfinder */}
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[26px] bg-[#0A1424] ring-1 ring-white/10">
-            {shot ? (
-              <motion.img
-                key={shot.previewUrl}
-                src={shot.previewUrl}
-                alt="Accessory"
-                className="absolute inset-0 h-full w-full object-cover"
-                initial={{ scale: 1.18, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: "spring", stiffness: 180, damping: 22 }}
-              />
-            ) : (
-              <>
-                <span aria-hidden className="absolute inset-0 opacity-40 [background:linear-gradient(to_right,transparent_33%,rgba(255,255,255,.07)_33.2%,transparent_33.6%,transparent_66.4%,rgba(255,255,255,.07)_66.6%,transparent_67%),linear-gradient(to_bottom,transparent_33%,rgba(255,255,255,.07)_33.2%,transparent_33.6%,transparent_66.4%,rgba(255,255,255,.07)_66.6%,transparent_67%)]" />
-                <motion.span
-                  aria-hidden
-                  className="absolute inset-x-6 h-px bg-gradient-to-r from-transparent via-[#FFC53D] to-transparent shadow-[0_0_14px_2px_rgba(255,176,32,0.6)]"
-                  animate={{ top: ["12%", "88%", "12%"] }}
-                  transition={{ duration: 4.2, repeat: Infinity, ease: "easeInOut" }}
-                />
-              </>
-            )}
-
-            {/* corner brackets */}
-            {["left-3.5 top-3.5 border-l-2 border-t-2 rounded-tl-xl", "right-3.5 top-3.5 border-r-2 border-t-2 rounded-tr-xl", "bottom-3.5 left-3.5 border-b-2 border-l-2 rounded-bl-xl", "bottom-3.5 right-3.5 border-b-2 border-r-2 rounded-br-xl"].map((c) => (
-              <motion.span
-                key={c}
-                aria-hidden
-                className={clsx("absolute h-6 w-6 border-[#FFC53D]", c)}
-                animate={shot ? { opacity: 0.9 } : { opacity: [0.5, 1, 0.5] }}
-                transition={{ duration: 2.4, repeat: Infinity }}
-              />
-            ))}
-
-            {!shot ? (
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="absolute inset-0 flex flex-col items-center justify-center gap-3 outline-none"
-                aria-label="Take a photo"
-              >
-                <span className="relative grid h-[76px] w-[76px] place-items-center">
-                  <motion.span
-                    aria-hidden
-                    className="absolute inset-0 rounded-full border-2 border-white/60"
-                    animate={{ scale: [1, 1.35], opacity: [0.7, 0] }}
-                    transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut" }}
-                  />
-                  <span className="absolute inset-0 rounded-full border-[3px] border-white/90" />
-                  <span className="grid h-[58px] w-[58px] place-items-center rounded-full text-[#2A1A00]" style={{ background: GOLD }}>
-                    <Camera className="h-6 w-6" strokeWidth={2.3} />
-                  </span>
-                </span>
-                <span className="text-[13px] font-semibold text-white/80">Tap to take the photo</span>
-              </button>
-            ) : (
-              <>
-                <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-2 bg-gradient-to-t from-black/70 to-transparent px-4 pb-3.5 pt-10">
-                  <span
-                    className={clsx(
-                      "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-bold backdrop-blur",
-                      shot.status === "done" ? "bg-[#FFC53D] text-[#2A1A00]" : shot.status === "error" ? "bg-rose-500 text-white" : "bg-white/20 text-white",
-                    )}
-                  >
-                    {shot.status === "done" ? (
-                      <>
-                        <Check className="h-3.5 w-3.5" strokeWidth={3.2} /> Photo ready
-                      </>
-                    ) : shot.status === "error" ? (
-                      <button type="button" onClick={() => void send(shot.blob, shot.previewUrl)}>
-                        Failed · tap to retry
-                      </button>
-                    ) : (
-                      <>Uploading {Math.round(shot.progress * 100)}%</>
-                    )}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => fileRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-white/20 px-3 py-1 text-[11.5px] font-bold text-white backdrop-blur transition hover:bg-white/30"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" strokeWidth={2.6} /> Retake
-                  </button>
-                </div>
-                {shot.status === "uploading" ? (
-                  <span className="absolute inset-x-0 bottom-0 h-[3px] bg-white/15">
-                    <span className="block h-full bg-[#FFC53D] transition-[width]" style={{ width: `${Math.max(6, shot.progress * 100)}%` }} />
-                  </span>
-                ) : null}
-              </>
-            )}
-
-            {/* shutter flash */}
-            {flash > 0 ? (
-              <motion.span
-                key={flash}
-                aria-hidden
-                className="pointer-events-none absolute inset-0 bg-white"
-                initial={{ opacity: 0.95 }}
-                animate={{ opacity: 0 }}
-                transition={{ duration: 0.55, ease: "easeOut" }}
-              />
-            ) : null}
-          </div>
-
+        <div className="relative overflow-y-auto overscroll-contain px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2">
           <input
             ref={fileRef}
             type="file"
@@ -310,71 +204,141 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
             }}
           />
 
-          {/* Name */}
-          <label htmlFor="qb-name" className="mt-5 block text-[10.5px] font-bold uppercase tracking-[0.2em] text-white/55">
-            What did you buy
-          </label>
-          <input
-            id="qb-name"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. Type-C cable, Tempered glass"
-            autoComplete="off"
-            className="mt-2 h-14 w-full rounded-2xl border border-white/10 bg-white/[0.06] px-4 text-[16px] font-semibold text-white placeholder:font-normal placeholder:text-white/30 outline-none transition focus:border-[#FFC53D]/70 focus:bg-white/[0.09] focus:shadow-[0_0_0_4px_rgba(255,197,61,0.12)]"
-          />
+          {/* Photo tile + name */}
+          <div className="flex items-end gap-3">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              onClick={() => (shot?.status === "error" ? void send(shot.blob, shot.previewUrl) : fileRef.current?.click())}
+              aria-label={shot ? "Retake photo" : "Take a photo"}
+              className={clsx(
+                "relative grid h-[88px] w-[88px] shrink-0 place-items-center overflow-hidden rounded-[24px] outline-none transition",
+                shot ? "ring-2 ring-[#FFC53D]/80" : "border-[1.5px] border-dashed border-[#FFC53D]/60 bg-white/[0.05]",
+              )}
+            >
+              {shot ? (
+                <motion.img
+                  key={shot.previewUrl}
+                  src={shot.previewUrl}
+                  alt="Accessory"
+                  className="absolute inset-0 h-full w-full object-cover"
+                  initial={{ scale: 1.25, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  transition={{ type: "spring", stiffness: 200, damping: 20 }}
+                />
+              ) : (
+                <span className="flex flex-col items-center gap-1 text-[#FFC53D]">
+                  <motion.span
+                    animate={{ scale: [1, 1.12, 1] }}
+                    transition={{ duration: 2.2, repeat: Infinity, ease: "easeInOut" }}
+                    className="grid h-9 w-9 place-items-center rounded-full text-[#2A1A00]"
+                    style={{ background: GOLD }}
+                  >
+                    <Camera className="h-[18px] w-[18px]" strokeWidth={2.4} />
+                  </motion.span>
+                  <span className="text-[11px] font-bold">Photo</span>
+                </span>
+              )}
+              {shot?.status === "uploading" ? (
+                <span className="absolute inset-0 grid place-items-center bg-black/45">
+                  <span className="text-[13px] font-bold text-white">{Math.round(shot.progress * 100)}%</span>
+                </span>
+              ) : null}
+              {shot?.status === "done" ? (
+                <span className="absolute bottom-1.5 right-1.5 grid h-5 w-5 place-items-center rounded-full bg-[#FFC53D] text-[#2A1A00] shadow">
+                  <Check className="h-3 w-3" strokeWidth={3.6} />
+                </span>
+              ) : null}
+              {shot?.status === "error" ? (
+                <span className="absolute inset-0 grid place-items-center bg-rose-600/80 text-center text-[10.5px] font-bold leading-tight text-white">
+                  <span className="flex flex-col items-center gap-0.5">
+                    <RotateCcw className="h-4 w-4" strokeWidth={2.6} />
+                    Retry
+                  </span>
+                </span>
+              ) : null}
+              {flash > 0 ? (
+                <motion.span
+                  key={flash}
+                  aria-hidden
+                  className="pointer-events-none absolute inset-0 bg-white"
+                  initial={{ opacity: 0.95 }}
+                  animate={{ opacity: 0 }}
+                  transition={{ duration: 0.5, ease: "easeOut" }}
+                />
+              ) : null}
+            </motion.button>
+
+            <div className="min-w-0 flex-1">
+              <label htmlFor="qb-name" className="block text-[10.5px] font-bold uppercase tracking-[0.2em] text-white/55">
+                What did you buy
+              </label>
+              <input
+                id="qb-name"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Type-C cable"
+                autoComplete="off"
+                className="mt-1.5 h-[52px] w-full rounded-2xl border border-white/10 bg-white/[0.06] px-3.5 text-[16px] font-semibold text-white outline-none transition placeholder:font-normal placeholder:text-white/30 focus:border-[#FFC53D]/70 focus:bg-white/[0.09] focus:shadow-[0_0_0_4px_rgba(255,197,61,0.12)]"
+              />
+            </div>
+          </div>
+
           {suggestions.length ? (
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {suggestions.map((s) => (
+            <div className="-mx-5 mt-2.5 flex gap-1.5 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none]">
+              {suggestions.map((n) => (
                 <button
-                  key={s}
+                  key={n}
                   type="button"
-                  onClick={() => setName(s)}
-                  className="rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-[12px] font-semibold text-white/80 transition hover:border-[#FFC53D]/60 hover:text-white"
+                  onClick={() => setName(n)}
+                  className="shrink-0 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-[12px] font-semibold text-white/80 transition hover:border-[#FFC53D]/60 hover:text-white"
                 >
-                  {s}
+                  {n}
                 </button>
               ))}
             </div>
           ) : null}
 
           {/* Quantity */}
-          <p className="mt-5 text-[10.5px] font-bold uppercase tracking-[0.2em] text-white/55">How many</p>
-          <div className="mt-2 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] p-2">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.9 }}
-              onClick={() => step(-1)}
-              aria-label="One less"
-              className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-white/10 text-white transition hover:bg-white/20"
-            >
-              <Minus className="h-5 w-5" strokeWidth={2.6} />
-            </motion.button>
-            <input
-              inputMode="numeric"
-              value={qtyText}
-              onChange={(e) => setQtyText(e.target.value.replace(/\D/g, "").slice(0, 3))}
-              aria-label="Quantity"
-              className="h-12 min-w-0 flex-1 bg-transparent text-center font-display text-[34px] font-bold tabular-nums text-white outline-none"
-            />
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.9 }}
-              onClick={() => step(1)}
-              aria-label="One more"
-              className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-[#2A1A00]"
-              style={{ background: GOLD }}
-            >
-              <Plus className="h-5 w-5" strokeWidth={2.8} />
-            </motion.button>
+          <div className="mt-3.5 flex items-center gap-2.5">
+            <span className="w-14 shrink-0 text-[10.5px] font-bold uppercase leading-tight tracking-[0.18em] text-white/55">How many</span>
+            <div className="flex h-[52px] min-w-0 flex-1 items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.05] p-1">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.88 }}
+                onClick={() => step(-1)}
+                aria-label="One less"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-white/10 text-white transition hover:bg-white/20"
+              >
+                <Minus className="h-4 w-4" strokeWidth={2.8} />
+              </motion.button>
+              <input
+                inputMode="numeric"
+                value={qtyText}
+                onChange={(e) => setQtyText(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                aria-label="Quantity"
+                className="h-11 min-w-0 flex-1 bg-transparent text-center font-display text-[26px] font-bold tabular-nums text-white outline-none"
+              />
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.88 }}
+                onClick={() => step(1)}
+                aria-label="One more"
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-xl text-[#2A1A00]"
+                style={{ background: GOLD }}
+              >
+                <Plus className="h-4 w-4" strokeWidth={3} />
+              </motion.button>
+            </div>
           </div>
-          <div className="mt-2 flex gap-1.5">
+          <div className="mt-2 flex gap-1.5 pl-[66px]">
             {[2, 5, 10, 12, 20].map((n) => (
               <button
                 key={n}
                 type="button"
                 onClick={() => setQtyText(String(n))}
                 className={clsx(
-                  "h-8 flex-1 rounded-full text-[12.5px] font-bold transition",
+                  "h-7 flex-1 rounded-full text-[12px] font-bold transition",
                   qty === n ? "bg-[#FFC53D] text-[#2A1A00]" : "border border-white/10 bg-white/[0.06] text-white/75 hover:text-white",
                 )}
               >
@@ -383,7 +347,7 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
             ))}
           </div>
 
-          {error ? <p className="mt-4 rounded-xl bg-rose-500/15 px-3 py-2 text-[13px] font-semibold text-rose-200">{error}</p> : null}
+          {error ? <p className="mt-3 rounded-xl bg-rose-500/15 px-3 py-2 text-[12.5px] font-semibold text-rose-200">{error}</p> : null}
 
           <motion.button
             type="button"
@@ -391,15 +355,14 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
             disabled={!ready || phase === "saving"}
             onClick={() => void save()}
             className={clsx(
-              "fx-sheen relative mt-5 inline-flex h-14 w-full items-center justify-center gap-2 overflow-hidden rounded-2xl text-[16px] font-bold transition",
-              ready ? "text-[#2A1A00] shadow-[0_18px_36px_-14px_rgba(255,176,32,0.95)]" : "cursor-not-allowed bg-white/10 text-white/35",
+              "fx-sheen relative mt-4 inline-flex h-[52px] w-full items-center justify-center gap-2 overflow-hidden rounded-2xl text-[16px] font-bold transition",
+              ready ? "text-[#2A1A00] shadow-[0_16px_32px_-14px_rgba(255,176,32,0.95)]" : "cursor-not-allowed bg-white/10 text-white/35",
             )}
             style={ready ? { background: GOLD } : undefined}
           >
             <Zap className="h-5 w-5" strokeWidth={2.6} />
-            {phase === "saving" ? "Adding…" : "Add to stock"}
+            {phase === "saving" ? "Adding…" : !shot ? "Take the photo first" : trimmed.length < 2 ? "Write the name" : "Add to stock"}
           </motion.button>
-          <p className="mt-2.5 text-center text-[11.5px] text-white/45">The owner adds the price later.</p>
         </div>
 
         {/* Success */}
