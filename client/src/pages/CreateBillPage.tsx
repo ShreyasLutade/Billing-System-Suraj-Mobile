@@ -3109,22 +3109,6 @@ export function CreateBillPage() {
                       className="overflow-visible"
                     >
                       <div className="space-y-4 px-5 pb-5 sm:px-[22px] sm:pb-[22px]">
-                        <div className="flex items-start gap-2.5 rounded-xl border border-tide-400/40 bg-tide-100 px-3.5 py-2.5 text-[12.5px] leading-relaxed text-tide-600 dark:border-tide-400/25 dark:bg-tide-100/40 dark:text-tide-400">
-                          <Info
-                            className="mt-0.5 h-4 w-4 shrink-0"
-                            strokeWidth={2}
-                          />
-                          <span>
-                            Added as a second-hand <b className="font-semibold">(Old)</b>{" "}
-                            mobile in the catalog so it can be resold later.{" "}
-                            <b className="font-semibold">
-                              Payable = bill total − exchange credit.
-                            </b>{" "}
-                            Use fixed return if the customer wants cash back from
-                            the exchange value.
-                          </span>
-                        </div>
-
                         {exchangeItems.map((item, index) => (
                           <ExchangeMobileFields
                             key={item.key}
@@ -3170,10 +3154,6 @@ export function CreateBillPage() {
                             <div className="min-w-0">
                               <p className="text-xs font-semibold text-orange-950 dark:text-amber-100">
                                 Fixed return to customer
-                              </p>
-                              <p className="mt-0.5 text-[11px] text-orange-800/70 dark:text-amber-200/80">
-                                Pay cash from the exchange value; remaining
-                                becomes bill credit.
                               </p>
                             </div>
                             <Switch

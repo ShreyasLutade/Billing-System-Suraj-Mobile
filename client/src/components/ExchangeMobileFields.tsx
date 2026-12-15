@@ -72,12 +72,13 @@ export function ExchangeMobileFields({
   const idPrefix = `exchange-${item.key}`;
 
   return (
-    <div className="space-y-4 rounded-2xl border border-ink-100 bg-white/80 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-500">
-          Exchange mobile {index + 1}
-        </p>
-        {canRemove ? (
+    <div className="space-y-4">
+      {canRemove ? (
+        <div className="flex items-center gap-3">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#0B1220] font-display text-[13px] font-bold text-[#FFC53D]">
+            {index + 1}
+          </span>
+          <span aria-hidden className="h-px flex-1 bg-gradient-to-r from-[#FFB020]/60 to-transparent" />
           <button
             type="button"
             className="inline-flex items-center gap-1 text-sm text-rose-600 hover:underline"
@@ -86,8 +87,8 @@ export function ExchangeMobileFields({
             <Trash2 className="h-3.5 w-3.5" />
             Remove
           </button>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       <div>
         <span className="label required">Operating system</span>
