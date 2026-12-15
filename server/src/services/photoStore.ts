@@ -72,6 +72,16 @@ async function removeFiles(id: string) {
   );
 }
 
+/** Delete every photo of one entry for good (file and row), e.g. once its price is set. */
+export async function deleteOwnerPhotos(type: PhotoOwnerType, ownerId: string) {
+  const rows = await prisma.photo.findMany({ where: { ownerType: type, ownerId }, select: { id: true } });
+  for (const row of rows) {
+    await prisma.photo.delete({ where: { id: row.id } }).catch(() => undefined);
+    await removeFiles(row.id);
+  }
+  return rows.length;
+}
+
 export class PhotoError extends Error {
   status: number;
   constructor(message: string, status = 400) {

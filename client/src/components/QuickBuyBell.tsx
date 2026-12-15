@@ -382,7 +382,13 @@ function HistoryRow({ entry, onPriced, onZoom }: { entry: QuickBuyEntry; onPrice
   return (
     <div className="rounded-[18px] border border-ink-100/80 bg-white/75 p-2.5 dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated/70">
       <div className="flex items-center gap-3">
-        <Thumb entry={entry} size={46} onZoom={onZoom} />
+        {entry.photoIds.length ? (
+          <Thumb entry={entry} size={46} onZoom={onZoom} />
+        ) : (
+          <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full bg-emerald-500/12 text-emerald-600">
+            <Check className="h-[18px] w-[18px]" strokeWidth={3} />
+          </span>
+        )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14px] font-bold text-ink-900">{entry.name}</p>
           <p className="truncate text-[11.5px] text-ink-500">

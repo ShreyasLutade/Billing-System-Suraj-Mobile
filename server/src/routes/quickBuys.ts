@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAdmin } from "../middleware/auth";
 import { prisma } from "../lib/prisma";
-import { PhotoError, attachPhotos, cleanPhotoIds, photosByOwner } from "../services/photoStore";
+import { PhotoError, attachPhotos, cleanPhotoIds, deleteOwnerPhotos, photosByOwner } from "../services/photoStore";
 
 /**
  * Quick buy: staff buy accessories nearby, take a photo and type a name and a
@@ -111,6 +111,13 @@ quickBuysRouter.get("/", requireAdmin, async (_req, res, next) => {
       prisma.quickBuy.findMany({ where: { status: "PRICED" }, orderBy: { pricedAt: "desc" }, take: 40 }),
     ]);
     const photos = await photosByOwner("QUICK_BUY", [...pending, ...history].map((r) => r.id));
+    // Priced ones keep only their info (also clears any priced before photos were dropped).
+    for (const r of history) {
+      if (photos.get(r.id)?.length) {
+        await deleteOwnerPhotos("QUICK_BUY", r.id);
+        photos.delete(r.id);
+      }
+    }
     const pack = (rows: typeof pending) => rows.map((r) => serialize(r, photos.get(r.id) ?? []));
     res.json({ data: { pending: pack(pending), history: pack(history) } });
   } catch (error) {
@@ -141,8 +148,9 @@ quickBuysRouter.patch("/:id/price", requireAdmin, async (req, res, next) => {
         data: { status: "PRICED", pricePerPiece: price, pricedByName: req.user?.name ?? null, pricedAt: new Date() },
       });
     });
-    const photos = await photosByOwner("QUICK_BUY", [buy.id]);
-    res.json({ data: serialize(updated, photos.get(buy.id) ?? []) });
+    // The photo only helps the owner identify the item; once priced, only the info stays.
+    await deleteOwnerPhotos("QUICK_BUY", buy.id);
+    res.json({ data: serialize(updated, []) });
   } catch (error) {
     next(error);
   }
