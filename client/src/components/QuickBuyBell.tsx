@@ -182,7 +182,7 @@ function PurchasesDrawer({ onClose, onChanged }: { onClose: () => void; onChange
               <p className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-[#FFC53D]">From the field</p>
               <h2 className="font-display text-[26px] font-bold leading-tight">Quick buys</h2>
             </div>
-            <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20">
+            <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 shrink-0 appearance-none place-items-center overflow-hidden rounded-full border-0 bg-[#243452] p-0 text-white transition hover:bg-[#2D4066]">
               <X className="h-5 w-5" strokeWidth={2.4} />
             </button>
           </div>
@@ -281,7 +281,7 @@ function Thumb({ entry, size, onZoom }: { entry: QuickBuyEntry; size: number; on
 }
 
 /** ₹ per piece box with a live total; Save sets the cost of every unit (sold ones too). */
-function PriceEditor({ entry, onPriced, autoFocus, onCancel }: { entry: QuickBuyEntry; onPriced: (e: QuickBuyEntry) => void; autoFocus?: boolean; onCancel?: () => void }) {
+function PriceEditor({ entry, onPriced, autoFocus, onCancel, stacked }: { entry: QuickBuyEntry; onPriced: (e: QuickBuyEntry) => void; autoFocus?: boolean; onCancel?: () => void; stacked?: boolean }) {
   const [text, setText] = useState(entry.pricePerPiece ? String(entry.pricePerPiece) : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -299,6 +299,48 @@ function PriceEditor({ entry, onPriced, autoFocus, onCancel }: { entry: QuickBuy
       setError(e instanceof Error ? e.message : "Could not save");
       setBusy(false);
     }
+  }
+
+  if (stacked) {
+    return (
+      <div>
+        <label className="flex h-[60px] items-center gap-3 rounded-2xl border-2 border-ink-100 bg-[#FBF9F4] pl-2 pr-4 transition focus-within:border-[#FFB020] focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(255,176,32,0.18)]">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-gradient-to-b from-[#1A2A45] to-[#0B1220] font-display text-[20px] font-bold text-[#FFC53D]">₹</span>
+          <input
+            autoFocus={autoFocus}
+            inputMode="decimal"
+            value={text}
+            onChange={(e) => setText(e.target.value.replace(/[^0-9.]/g, "").slice(0, 9))}
+            onKeyDown={(e) => e.key === "Enter" && void save()}
+            placeholder="0"
+            aria-label={`Price per piece for ${entry.name}`}
+            className="min-w-0 flex-1 bg-transparent font-display text-[26px] font-bold tabular-nums text-ink-900 outline-none placeholder:text-ink-200"
+          />
+          <span className="shrink-0 text-[11px] font-bold uppercase tracking-[0.14em] text-ink-400">per piece</span>
+        </label>
+        <div className="mt-2.5 flex items-center justify-between rounded-2xl bg-ink-900/[0.04] px-4 py-3">
+          <span className="text-[13px] font-semibold tabular-nums text-ink-500">{entry.quantity} × {valid ? formatRupees(value) : "—"}</span>
+          <span className={clsx("font-display text-[19px] font-bold tabular-nums transition-colors", valid ? "text-emerald-600" : "text-ink-300")}>
+            {formatRupees(valid ? value * entry.quantity : 0)}
+          </span>
+        </div>
+        <motion.button
+          type="button"
+          whileTap={valid ? { scale: 0.98 } : undefined}
+          disabled={!valid || busy}
+          onClick={() => void save()}
+          className={clsx(
+            "mt-3 flex h-[54px] w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-extrabold transition",
+            valid ? "text-[#2A1A00] shadow-[0_14px_28px_-12px_rgba(232,135,12,0.9)]" : "bg-ink-100 text-ink-400",
+          )}
+          style={valid ? { background: GOLD } : undefined}
+        >
+          {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" strokeWidth={3.2} />}
+          {valid ? "Save price" : "Write the price"}
+        </motion.button>
+        {error ? <p className="px-1 pt-2 text-[12px] font-semibold text-rose-600">{error}</p> : null}
+      </div>
+    );
   }
 
   return (
@@ -349,26 +391,38 @@ function PriceEditor({ entry, onPriced, autoFocus, onCancel }: { entry: QuickBuy
 }
 
 function PriceCard({ entry, onPriced, onZoom }: { entry: QuickBuyEntry; onPriced: (e: QuickBuyEntry) => void; onZoom: (id: string) => void }) {
+  const id = entry.photoIds[0];
   return (
-    <div className="relative overflow-hidden rounded-[24px] border border-white bg-white p-3.5 shadow-[0_14px_30px_-18px_rgba(11,18,32,0.45)] dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated">
-      <span aria-hidden className="absolute inset-y-4 left-0 w-1 rounded-r-full bg-gradient-to-b from-rose-400 to-red-600" />
-      <div className="flex gap-3.5 pl-1.5">
-        <Thumb entry={entry} size={76} onZoom={onZoom} />
-        <div className="min-w-0 flex-1">
-          <p className="font-display text-[17px] font-bold leading-tight text-ink-900">{entry.name}</p>
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-            <span className="rounded-full px-2.5 py-0.5 text-[12px] font-bold text-[#2A1A00]" style={{ background: GOLD }}>
-              × {entry.quantity}
-            </span>
-            <span className="rounded-full bg-rose-50 px-2 py-0.5 text-[10.5px] font-bold uppercase tracking-wide text-rose-600">New</span>
-          </div>
-          <p className="mt-1.5 text-[12px] text-ink-500">
+    <div className="overflow-hidden rounded-[28px] bg-white p-2 shadow-[0_18px_40px_-22px_rgba(11,18,32,0.55)] ring-1 ring-ink-100/70 dark:bg-surface-elevated dark:ring-[rgb(var(--color-line))]">
+      {/* Photo with the details laid over it */}
+      <button
+        type="button"
+        disabled={!id}
+        onClick={() => id && onZoom(id)}
+        aria-label="View photo"
+        className="relative block h-[168px] w-full overflow-hidden rounded-[22px] bg-gradient-to-br from-[#12203A] to-[#0B1220] text-left"
+      >
+        {id ? <PhotoImg id={id} size="thumb" className="h-full w-full object-cover" /> : null}
+        <span aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#0B1220]/90 via-[#0B1220]/25 to-transparent" />
+        <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-extrabold uppercase tracking-[0.14em] text-white ring-1 ring-white/30 backdrop-blur-md">
+          <span className="relative flex h-1.5 w-1.5">
+            <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-rose-400 opacity-80" />
+            <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-rose-500" />
+          </span>
+          New
+        </span>
+        <span className="absolute right-3 top-3 rounded-full px-3 py-1 font-display text-[14px] font-extrabold text-[#2A1A00] shadow-[0_6px_14px_-6px_rgba(232,135,12,0.9)]" style={{ background: GOLD }}>
+          × {entry.quantity}
+        </span>
+        <span className="absolute inset-x-3.5 bottom-3 block">
+          <span className="block truncate font-display text-[22px] font-bold leading-tight text-white">{entry.name}</span>
+          <span className="mt-0.5 block truncate text-[12px] font-semibold text-white/70">
             {entry.addedByName || "Staff"} · {when(entry.createdAt)}
-          </p>
-        </div>
-      </div>
-      <div className="mt-3.5 pl-1.5">
-        <PriceEditor entry={entry} onPriced={onPriced} />
+          </span>
+        </span>
+      </button>
+      <div className="px-1.5 pb-1.5 pt-3.5">
+        <PriceEditor entry={entry} onPriced={onPriced} stacked />
       </div>
     </div>
   );
