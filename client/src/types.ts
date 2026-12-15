@@ -1101,6 +1101,8 @@ export type QuickBuyEntry = {
   id: string;
   name: string;
   quantity: number;
+  /** Shop it was bought from */
+  shop?: string | null;
   /** PENDING until the owner sets the per-piece price */
   status: "PENDING" | "PRICED" | string;
   pricePerPiece: number | null;

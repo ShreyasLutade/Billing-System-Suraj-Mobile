@@ -2,6 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { requireAdmin } from "../middleware/auth";
 import { prisma } from "../lib/prisma";
+import { upsertSupplierByName } from "../services/suppliers";
 import { PhotoError, attachPhotos, cleanPhotoIds, deleteOwnerPhotos, photosByOwner } from "../services/photoStore";
 
 /**
@@ -12,7 +13,10 @@ import { PhotoError, attachPhotos, cleanPhotoIds, deleteOwnerPhotos, photosByOwn
  */
 export const quickBuysRouter = Router();
 
+export const QUICK_BUY_SHOPS = ["Pankaj Shopee", "Babu Mobile"] as const;
+
 const createSchema = z.object({
+  shop: z.enum(QUICK_BUY_SHOPS, { errorMap: () => ({ message: "Pick the shop" }) }),
   name: z.string().trim().min(2, "Write the accessory name").max(100),
   quantity: z.coerce.number().int().min(1, "Quantity must be at least 1").max(200),
   photoIds: z.array(z.string()).optional(),
@@ -22,6 +26,7 @@ const serialize = (row: {
   id: string;
   name: string;
   quantity: number;
+  shop: string | null;
   status: string;
   pricePerPiece: number | null;
   addedByName: string | null;
@@ -32,6 +37,7 @@ const serialize = (row: {
   id: row.id,
   name: row.name,
   quantity: row.quantity,
+  shop: row.shop,
   status: row.status,
   pricePerPiece: row.pricePerPiece,
   addedByName: row.addedByName,
@@ -49,19 +55,33 @@ quickBuysRouter.post("/", async (req, res, next) => {
       res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the details" });
       return;
     }
-    const { name, quantity } = parsed.data;
+    const { name, quantity, shop } = parsed.data;
     const photoIds = cleanPhotoIds(parsed.data.photoIds ?? []);
     const created = await prisma.$transaction(async (tx) => {
+      // The shop is a normal supplier: this buy becomes a purchase on its ledger.
+      const supplier = await upsertSupplierByName(tx, shop);
+      const purchase = await tx.purchase.create({
+        data: {
+          supplierId: supplier.id,
+          note: `Quick buy: ${name} ×${quantity}`,
+          totalAmount: 0,
+          condition: "NEW",
+          createdByUserId: req.user?.id ?? null,
+          createdByName: req.user?.name ?? null,
+        },
+      });
       const buy = await tx.quickBuy.create({
         data: {
           name,
           quantity,
+          shop,
+          purchaseId: purchase.id,
           addedByUserId: req.user?.id ?? null,
           addedByName: req.user?.name ?? null,
         },
       });
       for (let i = 0; i < quantity; i += 1) {
-        await tx.stockItem.create({
+        const unit = await tx.stockItem.create({
           data: {
             kind: "ACCESSORY",
             condition: "NEW",
@@ -73,13 +93,15 @@ quickBuysRouter.post("/", async (req, res, next) => {
             imei: null,
             serialNumber: null,
             purchasePrice: 0,
-            suppliers: "[]",
+            suppliers: JSON.stringify([shop]),
             status: "AVAILABLE",
             quickBuyId: buy.id,
+            supplierId: supplier.id,
             createdByUserId: req.user?.id ?? null,
             createdByName: req.user?.name ?? null,
           },
         });
+        await tx.purchaseItem.create({ data: { purchaseId: purchase.id, stockItemId: unit.id } });
       }
       const linked = await attachPhotos(tx, photoIds, { type: "QUICK_BUY", id: buy.id });
       return { buy, linked };
@@ -143,6 +165,13 @@ quickBuysRouter.patch("/:id/price", requireAdmin, async (req, res, next) => {
     const price = Math.round(parsed.data.pricePerPiece * 100) / 100;
     const updated = await prisma.$transaction(async (tx) => {
       await tx.stockItem.updateMany({ where: { quickBuyId: buy.id }, data: { purchasePrice: price } });
+      // What we owe the shop for this buy, on its supplier ledger.
+      if (buy.purchaseId) {
+        await tx.purchase.updateMany({
+          where: { id: buy.purchaseId },
+          data: { totalAmount: Math.round(price * buy.quantity * 100) / 100 },
+        });
+      }
       return tx.quickBuy.update({
         where: { id: buy.id },
         data: { status: "PRICED", pricePerPiece: price, pricedByName: req.user?.name ?? null, pricedAt: new Date() },

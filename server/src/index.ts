@@ -36,7 +36,8 @@ import { photosRouter } from "./routes/photos";
 import { leasesRouter } from "./routes/leases";
 import { startPhotoMaintenance } from "./services/photoStore";
 import { prisma } from "./lib/prisma";
-import { backfillSuppliersFromStock } from "./services/suppliers";
+import { backfillSuppliersFromStock, upsertSupplierByName } from "./services/suppliers";
+import { QUICK_BUY_SHOPS } from "./routes/quickBuys";
 import { ensurePhoneModelsSeeded } from "./services/phoneModels";
 import { ensurePasswordResetOtpTable } from "./services/passwordResetOtp";
 import { backfillFinanceReceived2 } from "./services/backfillFinanceReceived2";
@@ -196,6 +197,12 @@ async function start() {
     await ensurePhoneModelsSeeded(prisma);
   } catch (error) {
     console.warn("[phone-models] Seed skipped:", error);
+  }
+  try {
+    // The two shops staff buy from are normal suppliers (ledger, dues).
+    for (const shopName of QUICK_BUY_SHOPS) await upsertSupplierByName(prisma, shopName);
+  } catch (error) {
+    console.warn("[suppliers] Shop suppliers skipped:", error);
   }
   try {
     const result = await backfillSuppliersFromStock(prisma);

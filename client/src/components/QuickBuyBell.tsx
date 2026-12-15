@@ -356,7 +356,7 @@ function PriceCard({ entry, onPriced, onZoom }: { entry: QuickBuyEntry; onPriced
         <div className="min-w-0 flex-1">
           <p className="truncate font-display text-[17px] font-bold leading-tight text-ink-900">{entry.name}</p>
           <p className="mt-0.5 truncate text-[12px] font-medium text-ink-500">
-            {entry.addedByName || "Staff"} · {when(entry.createdAt)}
+            {entry.shop ? `${entry.shop} · ` : ""}{entry.addedByName || "Staff"} · {when(entry.createdAt)}
           </p>
         </div>
         <span className="shrink-0 rounded-full px-3 py-1 font-display text-[14px] font-extrabold text-[#2A1A00] shadow-[0_6px_14px_-8px_rgba(232,135,12,0.9)]" style={{ background: GOLD }}>
@@ -386,7 +386,7 @@ function HistoryRow({ entry, onPriced, onZoom }: { entry: QuickBuyEntry; onPrice
         <div className="min-w-0 flex-1">
           <p className="truncate text-[14px] font-bold text-ink-900">{entry.name}</p>
           <p className="truncate text-[11.5px] text-ink-500">
-            {entry.quantity} × {formatRupees(entry.pricePerPiece ?? 0)} · {entry.addedByName || "Staff"} · {when(entry.createdAt)}
+            {entry.quantity} × {formatRupees(entry.pricePerPiece ?? 0)} · {entry.shop ? `${entry.shop} · ` : ""}{entry.addedByName || "Staff"} · {when(entry.createdAt)}
           </p>
         </div>
         <div className="flex shrink-0 flex-col items-end">

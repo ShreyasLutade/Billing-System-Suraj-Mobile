@@ -543,6 +543,10 @@ model AppSetting {
 /// Staff bought accessories nearby: a photo, a name and a quantity. The units go
 /// straight into accessory stock; the owner adds the per-piece price later.
 model QuickBuy {
+  /// Shop it was bought from: Pankaj Shopee | Babu Mobile
+  shop          String?
+  /// Purchase voucher on the shop's supplier ledger (total = price × quantity once priced)
+  purchaseId    String?
   id            String    @id @default(cuid())
   name          String
   quantity      Int

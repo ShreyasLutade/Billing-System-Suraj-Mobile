@@ -251,7 +251,7 @@ export const api = {
       body: JSON.stringify({ on }),
     }),
   /** Staff or admin: accessories bought nearby (photo + name + quantity) go straight into stock. */
-  createQuickBuy: (payload: { name: string; quantity: number; photoIds: string[] }) =>
+  createQuickBuy: (payload: { name: string; quantity: number; shop: string; photoIds: string[] }) =>
     request<{ data: QuickBuyEntry }>(`/quick-buys`, { method: "POST", body: JSON.stringify(payload) }),
   quickBuyPendingCount: () => request<{ data: { pending: number } }>(`/quick-buys/pending-count`),
   listQuickBuys: () =>

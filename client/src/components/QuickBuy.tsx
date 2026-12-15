@@ -9,6 +9,8 @@ import { compressForUpload, discardPhoto, uploadPhoto } from "../lib/photos";
 /** Tells the owner's bell to look again (also fires when the owner buys on their own phone). */
 export const QUICK_BUY_EVENT = "quickbuy:changed";
 
+export const QUICK_BUY_SHOPS = ["Pankaj Shopee", "Babu Mobile"] as const;
+
 const GOLD = "linear-gradient(135deg,#FFE27A 0%,#FFB020 55%,#E8870C 100%)";
 
 /* ---------------- Header button ---------------- */
@@ -46,6 +48,7 @@ type Shot = { previewUrl: string; id?: string; progress: number; status: "upload
 export function QuickBuySheet({ onClose }: { onClose: () => void }) {
   const [shot, setShot] = useState<Shot | null>(null);
   const [flash, setFlash] = useState(0);
+  const [shop, setShop] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [qtyText, setQtyText] = useState("1");
   const [names, setNames] = useState<string[]>([]);
@@ -112,14 +115,14 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
       .slice(0, 6);
   }, [names, trimmed]);
 
-  const ready = shot?.status === "done" && trimmed.length >= 2 && qty >= 1;
+  const ready = Boolean(shop) && shot?.status === "done" && trimmed.length >= 2 && qty >= 1;
 
   async function save() {
-    if (!ready || !shot?.id) return;
+    if (!ready || !shot?.id || !shop) return;
     setPhase("saving");
     setError(null);
     try {
-      await api.createQuickBuy({ name: trimmed, quantity: qty, photoIds: [shot.id] });
+      await api.createQuickBuy({ name: trimmed, quantity: qty, shop: shop as string, photoIds: [shot.id] });
       savedRef.current = true;
       setSaved({ name: trimmed, qty });
       setPhase("done");
@@ -203,6 +206,33 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
               if (file) void takePhoto(file);
             }}
           />
+
+          {/* Shop */}
+          <div className="mb-3.5">
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-white/55">Bought from</p>
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              {QUICK_BUY_SHOPS.map((label) => {
+                const on = shop === label;
+                return (
+                  <motion.button
+                    key={label}
+                    type="button"
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => setShop(label)}
+                    aria-pressed={on}
+                    className={clsx(
+                      "flex h-11 items-center justify-center gap-1.5 rounded-2xl text-[14px] font-extrabold outline-none transition",
+                      on ? "text-[#2A1A00] shadow-[0_10px_22px_-10px_rgba(255,176,32,0.95)]" : "border border-white/10 bg-white/[0.06] text-white/75 hover:text-white",
+                    )}
+                    style={on ? { background: GOLD } : undefined}
+                  >
+                    {on ? <Check className="h-4 w-4" strokeWidth={3.4} /> : null}
+                    {label}
+                  </motion.button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* Photo tile + name */}
           <div className="flex items-end gap-3">
@@ -360,7 +390,7 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
             style={ready ? { background: GOLD } : undefined}
           >
             <Zap className="h-5 w-5" strokeWidth={2.6} />
-            {phase === "saving" ? "Adding…" : !shot ? "Take the photo first" : trimmed.length < 2 ? "Write the name" : "Add to stock"}
+            {phase === "saving" ? "Adding…" : !shop ? "Pick the shop" : !shot ? "Take the photo first" : trimmed.length < 2 ? "Write the name" : "Add to stock"}
           </motion.button>
         </div>
 
