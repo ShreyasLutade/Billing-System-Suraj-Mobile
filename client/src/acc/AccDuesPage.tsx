@@ -222,16 +222,19 @@ export function AccDuesPage() {
             .map((c) => {
             const limitPct = c.creditLimit > 0 ? Math.round((Math.max(c.balance, 0) / c.creditLimit) * 100) : 0;
             return (
-              <li key={c.id} className={clsx("acc-due-card is-ledger", c.overdue > 0 && "is-overdue")}>
+              <li
+                key={c.id}
+                className="acc-ldg"
+                style={{ ["--t" as string]: c.overdue > 0 ? "#dc2626" : c.balance > 0 ? "#d97706" : "#16a34a" }}
+              >
                 <div
-                  className="acc-due-head"
+                  className="acc-ldg-top"
                   role="link"
                   tabIndex={0}
                   onClick={() => navigate(`/acc/dues/${c.id}`)}
                   onKeyDown={(e) => e.key === "Enter" && navigate(`/acc/dues/${c.id}`)}
                 >
-                  {/* Shop name big and bold; the person's name and area under it. */}
-                  <span className="acc-due-who">
+                  <span className="acc-ldg-who">
                     <strong>{c.shopName || c.name}</strong>
                     <small>
                       <span>{[c.shopName ? c.name : "", c.city].filter(Boolean).join(" · ") || c.phone}</span>
@@ -241,47 +244,39 @@ export function AccDuesPage() {
                         </em>
                       ) : null}
                     </small>
-                    {c.creditLimit > 0 ? (
-                      <span className={clsx("acc-credit", limitPct >= 100 && "is-over")} title={`Credit limit ${inr(c.creditLimit)}`}>
-                        <span>
-                          <i style={{ width: `${Math.min(100, limitPct)}%` }} />
-                        </span>
-                        <em>{limitPct}% of limit</em>
-                      </span>
-                    ) : null}
                   </span>
-                  <span className="acc-due-amt">
-                    <b className={clsx(c.overdue > 0 ? "is-red" : c.balance > 0 ? "is-amber" : c.balance < 0 && "is-green")}>
-                      {c.balance < 0 ? inr(-c.balance) : inr(c.balance)}
-                    </b>
-                    {c.balance > 0 ? (
-                      <button
-                        type="button"
-                        className="acc-due-chip-btn"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDating(c);
-                        }}
-                        title="Change due date"
-                      >
-                        <DueStatus c={c} />
-                        <i>· {plural(c.openBillCount || c.billCount, "bill")}</i>
-                        <CalendarDays aria-hidden />
-                      </button>
-                    ) : (
-                      <DueStatus c={c} />
-                    )}
+                  <span className="acc-ldg-amt">
+                    <b>{c.balance < 0 ? inr(-c.balance) : inr(c.balance)}</b>
+                    <small>{c.balance > 0 ? plural(c.openBillCount || c.billCount, "bill") : c.balance < 0 ? "advance" : "settled"}</small>
                   </span>
                 </div>
+                <div className="acc-ldg-st">
+                  {c.balance > 0 ? (
+                    <button type="button" onClick={() => setDating(c)} title="Change due date">
+                      <DueStatus c={c} />
+                      <CalendarDays aria-hidden />
+                    </button>
+                  ) : (
+                    <DueStatus c={c} />
+                  )}
+                  {c.creditLimit > 0 ? (
+                    <span className={clsx("acc-ldg-limit", limitPct >= 100 && "is-over")} title={`Credit limit ${inr(c.creditLimit)}`}>
+                      <i>
+                        <i style={{ width: `${Math.min(100, limitPct)}%` }} />
+                      </i>
+                      {limitPct}% of limit
+                    </span>
+                  ) : null}
+                </div>
                 {c.balance > 0 ? (
-                  <div className="acc-due-actions">
+                  <div className="acc-ldg-act">
                     <a href={`tel:${c.phone}`}>
                       <Phone /> Call
                     </a>
-                    <a href={whatsappLink(c.phone, dueReminder(c))} target="_blank" rel="noreferrer">
+                    <a className="is-wa" href={whatsappLink(c.phone, dueReminder(c))} target="_blank" rel="noreferrer">
                       <MessageCircle /> Remind
                     </a>
-                    <button type="button" className="is-primary" onClick={() => setPaying(c)}>
+                    <button type="button" className="is-rc" onClick={() => setPaying(c)}>
                       <Wallet /> Receive
                     </button>
                   </div>

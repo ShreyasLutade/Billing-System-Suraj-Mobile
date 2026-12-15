@@ -14238,3 +14238,31 @@ html.dark .acc {
 .acc-cedit-name strong { overflow: hidden; font-size: 14px; text-overflow: ellipsis; white-space: nowrap; }
 .acc-cedit-name small { color: var(--a-muted); font-size: 12px; }
 .acc-cedit li.is-changed .acc-cedit-name small { color: #e11d48; font-weight: 700; }
+/* Dues list: ledger card (status strip, amount top-right, one action bar) */
+.acc-ldg { position: relative; overflow: hidden; margin: 0; list-style: none; border: 1px solid var(--a-line); border-radius: 18px; background: var(--a-card); box-shadow: 0 10px 24px -20px rgba(15, 23, 42, 0.45); }
+.acc-ldg::before { content: ""; position: absolute; left: 0; top: 14px; height: 52px; width: 4px; border-radius: 0 4px 4px 0; background: var(--t); }
+.acc-ldg-top { display: flex; align-items: flex-start; gap: 10px; padding: 13px 14px 8px 16px; cursor: pointer; }
+.acc-ldg-who { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 3px; }
+.acc-ldg-who strong { overflow: hidden; color: var(--a-ink); font-size: 15.5px; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+.acc-ldg-who small { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--a-muted); font-size: 12.5px; }
+.acc-ldg-who small > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+.acc-ldg-who .acc-due-tag { flex: none; max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acc-ldg-amt { display: flex; flex: none; flex-direction: column; align-items: flex-end; gap: 2px; }
+.acc-ldg-amt b { color: var(--t); font: 800 20px "Inter", sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.acc-ldg-amt small { color: var(--a-muted); font-size: 11.5px; font-weight: 600; }
+.acc-ldg-st { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 14px 11px 16px; }
+.acc-ldg-st > button { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: var(--t); cursor: pointer; }
+.acc-ldg-st > button > svg { width: 14px; height: 14px; opacity: 0.75; }
+.acc .acc-ldg-st .acc-due-chip { display: inline-block; padding: 4px 9px; border-radius: 8px; background: color-mix(in srgb, var(--t) 11%, var(--a-card)); color: var(--t); font-size: 12px; font-weight: 700; }
+.acc-ldg-limit { display: inline-flex; align-items: center; gap: 6px; color: var(--a-muted); font-size: 11.5px; font-weight: 600; }
+.acc-ldg-limit > i { display: block; width: 46px; height: 5px; overflow: hidden; border-radius: 99px; background: var(--a-field); }
+.acc-ldg-limit > i > i { display: block; height: 100%; border-radius: 99px; background: #d97706; }
+.acc-ldg-limit.is-over { color: #dc2626; }
+.acc-ldg-limit.is-over > i > i { background: #dc2626; }
+.acc-ldg-act { display: grid; grid-template-columns: 1fr 1fr 1.25fr; border-top: 1px solid var(--a-line); }
+.acc .acc-ldg-act > a, .acc .acc-ldg-act > button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: var(--a-ink); font: 700 13.5px "Inter", sans-serif; text-decoration: none; cursor: pointer; }
+.acc .acc-ldg-act > a + a { border-left: 1px solid var(--a-line); }
+.acc .acc-ldg-act svg { width: 17px; height: 17px; }
+.acc .acc-ldg-act > .is-wa { color: #16a34a; }
+.acc .acc-ldg-act > .is-rc { border-left: 0; background: #2563eb; color: #fff; }
+.acc .acc-ldg-act > .is-rc:active { background: #1d4ed8; }
