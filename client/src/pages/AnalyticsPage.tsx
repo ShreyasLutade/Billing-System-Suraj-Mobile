@@ -321,6 +321,7 @@ export function AnalyticsPage() {
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
   const [bonusOpen, setBonusOpen] = useState(false);
+  const [addOnsOpen, setAddOnsOpen] = useState<Set<string>>(() => new Set());
   const [returnScroll] = useState(readReturnScroll);
   const restoredRef = useRef(false);
 
@@ -1180,6 +1181,30 @@ export function AnalyticsPage() {
                           ? ` · ${bill.productLabel}`
                           : ""}
                       </p>
+                      {bill.addOns?.length ? (
+                        <button
+                          type="button"
+                          aria-expanded={addOnsOpen.has(bill.entryId ?? bill.id)}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            const k = bill.entryId ?? bill.id;
+                            setAddOnsOpen((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(k)) next.delete(k);
+                              else next.add(k);
+                              return next;
+                            });
+                          }}
+                          className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-gradient-to-r from-[#FFF4D6] to-[#FFE9B0] py-0.5 pl-1 pr-2.5 text-[11px] font-bold text-[#8A5A00] ring-1 ring-[#FFB020]/50 transition active:scale-95 dark:from-[#FFB020]/20 dark:to-[#FFB020]/10 dark:text-[#FFC53D]"
+                        >
+                          <span className="grid h-[18px] w-[18px] place-items-center rounded-full text-[#2A1A00]" style={{ background: "linear-gradient(135deg,#FFE27A,#E8870C)" }}>
+                            <Plus className="h-3 w-3" strokeWidth={3.6} />
+                          </span>
+                          {bill.addOns.length} add-on{bill.addOns.length === 1 ? "" : "s"}
+                          <ChevronDown className={clsx("h-3 w-3 transition-transform", addOnsOpen.has(bill.entryId ?? bill.id) && "rotate-180")} strokeWidth={3} />
+                        </button>
+                      ) : null}
                     </div>
                   </div>
 
@@ -1245,6 +1270,34 @@ export function AnalyticsPage() {
                       </p>
                     </div>
                   </div>
+                  <AnimatePresence initial={false}>
+                    {bill.addOns?.length && addOnsOpen.has(bill.entryId ?? bill.id) ? (
+                      <motion.div
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: "auto", opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ type: "spring", stiffness: 340, damping: 34 }}
+                        className="overflow-hidden sm:col-span-full"
+                        onClick={(e) => e.preventDefault()}
+                      >
+                        <div className="mt-3 rounded-2xl bg-gradient-to-br from-[#FFF9E8] to-white p-3 ring-1 ring-[#FFB020]/35 dark:from-[#FFB020]/10 dark:to-transparent">
+                          <p className="mb-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-[#8A5A00] dark:text-[#FFC53D]">Add-ons given</p>
+                          <ul className="ml-1.5 space-y-1.5 border-l-2 border-[#FFB020]/60 pl-3">
+                            {bill.addOns.map((a, i) => (
+                              <li key={i} className="flex items-center justify-between gap-3 text-[13.5px]">
+                                <span className="min-w-0 truncate font-semibold text-ink-900">{a.name}</span>
+                                <span className="shrink-0 font-bold tabular-nums text-ink-900">{formatINR(a.price)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          <div className="mt-2.5 flex items-center justify-between border-t border-[#FFB020]/30 pt-2 text-[12.5px] font-bold text-[#8A5A00] dark:text-[#FFC53D]">
+                            <span>Total add-ons</span>
+                            <span className="tabular-nums">{formatINR(bill.addOns.reduce((sum, a) => sum + a.price, 0))}</span>
+                          </div>
+                        </div>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
                 </Link>
               ))}
 

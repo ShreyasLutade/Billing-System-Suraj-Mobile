@@ -264,6 +264,8 @@ export type AnalyticsSummary = {
     companyDiscount?: number;
     exchangeValue?: number;
     profit: number;
+    /** Accessories sold together with the phone. */
+    addOns?: { name: string; price: number }[];
   }>;
   paymentSources?: Array<{
     /** Bill id. */

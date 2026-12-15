@@ -301,7 +301,6 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
 
           {/* Quantity */}
           <div className="mt-3.5 flex items-center gap-2.5">
-            <span className="w-14 shrink-0 text-[10.5px] font-bold uppercase leading-tight tracking-[0.18em] text-white/55">How many</span>
             <div className="flex h-[52px] min-w-0 flex-1 items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.05] p-1">
               <motion.button
                 type="button"

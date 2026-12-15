@@ -56,7 +56,7 @@ type BillItemRow = {
   quantity: number;
   rate: number;
   stockItemId: string | null;
-  stockItem: { purchasePrice: number; repairCost?: number | null } | null;
+  stockItem: { purchasePrice: number; repairCost?: number | null; kind?: string | null } | null;
 };
 
 type BillRow = {
@@ -127,6 +127,8 @@ function splitBillItems(items: BillItemRow[]) {
   let accessoryQty = 0;
   let cost = 0;
   const mobileNames: string[] = [];
+  const addOns: { name: string; price: number }[] = [];
+  const hasPhone = items.some((i) => isStockMobile(i) && i.stockItem?.kind !== "ACCESSORY");
 
   for (const item of items) {
     const amount = round2(Number(item.rate || 0) * Number(item.quantity || 1));
@@ -134,7 +136,11 @@ function splitBillItems(items: BillItemRow[]) {
       mobileSales += amount;
       // Repair money spent on the phone is part of its cost.
       cost += Number(item.stockItem?.purchasePrice || 0) + Number(item.stockItem?.repairCost || 0);
-      if (item.productName) mobileNames.push(item.productName);
+      if (item.productName) {
+        // Add-ons sold with a phone are listed under it, not as extra phones.
+        if (hasPhone && item.stockItem?.kind === "ACCESSORY") addOns.push({ name: item.productName, price: amount });
+        else mobileNames.push(item.productName);
+      }
     } else {
       accessorySales += amount;
       accessoryQty += Number(item.quantity || 1);
@@ -147,6 +153,7 @@ function splitBillItems(items: BillItemRow[]) {
     accessoryQty,
     cost: round2(cost),
     mobileNames,
+    addOns,
   };
 }
 
@@ -248,6 +255,8 @@ type PeriodBillRow = {
   companyDiscount: number;
   exchangeValue: number;
   profit: number;
+  /** Accessories sold together with the phone. */
+  addOns?: { name: string; price: number }[];
 };
 
 function mapPeriodBills(bills: BillRow[]): PeriodBillRow[] {
@@ -282,6 +291,7 @@ function mapPeriodBills(bills: BillRow[]): PeriodBillRow[] {
         companyDiscount,
         exchangeValue,
         profit: round2(sellingPrice - split.cost),
+        ...(split.addOns.length ? { addOns: split.addOns } : {}),
       };
     })
     .filter((row): row is PeriodBillRow => Boolean(row));
@@ -420,7 +430,7 @@ async function loadPeriodBills(
           quantity: true,
           rate: true,
           stockItemId: true,
-          stockItem: { select: { purchasePrice: true, repairCost: true } },
+          stockItem: { select: { purchasePrice: true, repairCost: true, kind: true } },
         },
       },
       duePayments: { select: { amount: true, method: true, chargePart: true } },
