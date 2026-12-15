@@ -1009,15 +1009,20 @@ export function AccWholesalePage({ editId }: { editId?: string } = {}) {
 
       <QuickStockSheet
         name={quickStock}
+        defaultPlace={draft.soldFrom === "GODOWN" ? "GODOWN" : "SHOP"}
         onClose={() => setQuickStock(null)}
-        onAdded={(product, qty, rate) => {
+        onAdded={(product, qty, rate, place) => {
           setQuickStock(null);
           setItemQuery("");
           const key = newRef();
           pendingLineFocus.current = key;
           setDraft((d) => ({
             ...d,
-            lines: [...d.lines, { key, productId: product.id, name: product.name, qty, rate, stockQty: product.stockQty }],
+            lines: [
+              ...d.lines,
+              // Taken from where it was just put (Shop / Godown), unless the bill already says so.
+              { key, productId: product.id, name: product.name, qty, rate, stockQty: product.stockQty, soldFrom: place === d.soldFrom ? undefined : place },
+            ],
           }));
         }}
       />
@@ -1524,18 +1529,21 @@ function quickDueDate(groups: AccGroup[], groupId: string | null | undefined) {
  */
 function QuickStockSheet({
   name,
+  defaultPlace,
   onClose,
   onAdded,
 }: {
   name: string | null;
+  defaultPlace: "SHOP" | "GODOWN";
   onClose: () => void;
-  onAdded: (product: AccProduct, qty: number, rate: number) => void;
+  onAdded: (product: AccProduct, qty: number, rate: number, place: "SHOP" | "GODOWN") => void;
 }) {
   const { catalog } = useAccCatalog();
   const categories = catalog?.categories ?? [];
   const [form, setForm] = useState({ name: "", brand: "", categoryId: "", qty: "", cost: "", sell: "", wholesale: "", supplierId: "" });
   const [suppliers, setSuppliers] = useState<Array<{ id: string; name: string }>>([]);
   const [busy, setBusy] = useState(false);
+  const [place, setPlace] = useState<"SHOP" | "GODOWN">(defaultPlace);
   const [brandOpen, setBrandOpen] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
   // Brands already in stock; the chosen category's brands come first.
@@ -1564,6 +1572,7 @@ function QuickStockSheet({
   useEffect(() => {
     if (name === null) return;
     setForm({ name, brand: "", categoryId: "", qty: "1", cost: "", sell: "", wholesale: "", supplierId: "" });
+    setPlace(defaultPlace);
     setBusy(false);
     accApi
       .suppliers()
@@ -1584,6 +1593,7 @@ function QuickStockSheet({
     try {
       const { data } = await accApi.createPurchase({
         ...(form.supplierId ? { supplierId: form.supplierId, paidNow: 0 } : { opening: true, paidNow: 0 }),
+        toGodown: place === "GODOWN",
         items: [
           {
             newProduct: { categoryId: form.categoryId, name: form.name.trim(), brand: form.brand.trim() || "Local", wholesalePrice: wholesale },
@@ -1597,9 +1607,9 @@ function QuickStockSheet({
       const id = data.productIds?.[0];
       const fresh = (await accApi.catalog()).data.products.find((p) => p.id === id);
       if (!fresh) throw new Error("Saved to stock, but couldn't add it to the bill. Search it again.");
-      toast(`${fresh.name} added to stock · ${qty} pcs`);
+      toast(`${fresh.name} added to ${place === "GODOWN" ? "godown" : "shop"} · ${qty} pcs`);
       // On a wholesale bill the wholesale rate is used when given, else the selling price.
-      onAdded(fresh, qty, wholesale || sell || 0);
+      onAdded(fresh, qty, wholesale || sell || 0, place);
     } catch (err) {
       toast(errorText(err), { tone: "error" });
       setBusy(false);
@@ -1619,6 +1629,22 @@ function QuickStockSheet({
       }
     >
       <div className="acc-quick-stock">
+        <div className="acc-field">
+          <span>Keep in *</span>
+          <div className="acc-soldfrom" role="group" aria-label="Keep in">
+            {(
+              [
+                ["SHOP", "Shop"],
+                ["GODOWN", "Godown"],
+              ] as const
+            ).map(([k, label]) => (
+              <button key={k} type="button" className={clsx(place === k && "is-on", `is-${k.toLowerCase()}`)} onClick={() => setPlace(k)} aria-pressed={place === k}>
+                {place === k ? <Check /> : null}
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
         <label className="acc-field">
           <span>Product name *</span>
           <input value={form.name} onChange={(e) => set({ name: e.target.value })} autoComplete="off" />
