@@ -10,6 +10,7 @@ import type {
   AnalyticsExchangesSummary,
   AnalyticsPurchasesSummary,
   AnalyticsSummary,
+  BonusBrand,
   AuthUser,
   Bill,
   CreateBillPayload,
@@ -313,6 +314,13 @@ export const api = {
       `/analytics/summary?${params.toString()}`,
     );
   },
+  addProfitBonus: (input: { brand: BonusBrand; amount: number; note?: string }) =>
+    request<{ data: { id: string } }>("/profit-bonuses", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+  deleteProfitBonus: (id: string) =>
+    request<{ data: { ok: boolean } }>(`/profit-bonuses/${id}`, { method: "DELETE" }),
   exchangeIntake: (imei: string, signal?: AbortSignal) =>
     request<{ data: ExchangeIntake | null }>(
       `/bills/exchange-intake?imei=${encodeURIComponent(imei)}`,

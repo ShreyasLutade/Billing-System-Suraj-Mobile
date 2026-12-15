@@ -539,6 +539,11 @@ async function analyzePeriod(
     loadDueCollections(billDateFilter),
   ]);
   const summary = summarizeBills(bills, collections);
+  const bonusRows = await prisma.profitBonus.findMany({
+    where: billDateFilter ? { entryDate: billDateFilter } : {},
+    orderBy: { entryDate: "desc" },
+  });
+  const bonusTotal = round2(bonusRows.reduce((sum, b) => sum + b.amount, 0));
   // Returns / replacements are listed with the bills (newest first).
   const periodBills = [...mapPeriodBills(bills), ...returns.billRows].sort(
     (a, b) => b.billDate.localeCompare(a.billDate),
@@ -547,8 +552,17 @@ async function analyzePeriod(
     summary: {
       ...summary,
       sales: round2(summary.sales + returns.revenueAdjust),
-      profit: round2(summary.profit + returns.profitAdjust),
+      profit: round2(summary.profit + returns.profitAdjust + bonusTotal),
+      bonusProfit: bonusTotal,
     },
+    profitBonuses: bonusRows.map((b) => ({
+      id: b.id,
+      brand: b.brand,
+      amount: b.amount,
+      note: b.note,
+      createdByName: b.createdByName,
+      entryDate: b.entryDate.toISOString(),
+    })),
     periodBills,
     paymentSources: mapPaymentSources(bills, collections),
   };
@@ -782,7 +796,7 @@ analyticsRouter.get("/summary", async (req, res, next) => {
 
     const billDateFilter = toDateFilter(range);
 
-    const { summary, periodBills, paymentSources } = await analyzePeriod(
+    const { summary, periodBills, paymentSources, profitBonuses } = await analyzePeriod(
       period === "all" ? undefined : billDateFilter,
     );
 
@@ -877,6 +891,7 @@ analyticsRouter.get("/summary", async (req, res, next) => {
           bills: summary.bills,
           cost: summary.cost,
           profit: summary.profit,
+          bonusProfit: summary.bonusProfit,
           accessoriesRevenue: summary.accessoriesRevenue,
           accessoriesSold: summary.accessoriesSold,
           collected: summary.collected,
@@ -915,6 +930,7 @@ analyticsRouter.get("/summary", async (req, res, next) => {
           value: customerPayouts.totalAmount,
         },
         periodBills,
+        profitBonuses,
         paymentSources,
       },
     });

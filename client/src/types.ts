@@ -171,7 +171,18 @@ export type Bill = {
   updatedAt: string;
 };
 
+export type BonusBrand = "VIVO" | "OPPO" | "APPLE" | "OTHERS";
+export type ProfitBonusEntry = {
+  id: string;
+  brand: BonusBrand;
+  amount: number;
+  note: string | null;
+  createdByName: string | null;
+  entryDate: string;
+};
+
 export type AnalyticsSummary = {
+  profitBonuses?: ProfitBonusEntry[];
   period: "today" | "yesterday" | "week" | "month" | "all" | "custom";
   periodLabel: string;
   from: string | null;
@@ -189,6 +200,8 @@ export type AnalyticsSummary = {
     mixTotal: number;
     cost: number;
     profit: number;
+    /** Brand bonus already counted inside `profit`. */
+    bonusProfit?: number;
     accessoriesRevenue?: number;
     accessoriesSold?: number;
     shares: {

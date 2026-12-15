@@ -20,6 +20,7 @@ import {
 } from "date-fns";
 import {
   ArrowDownUp,
+  Plus,
   Banknote,
   BarChart3,
   CalendarDays,
@@ -55,7 +56,8 @@ import {
   type PaymentMode,
 } from "../lib/analyticsNav";
 import { MIX, mixSurface } from "../lib/analyticsMix";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { BonusStrip, ProfitBonusSheet } from "../components/ProfitBonus";
 import { MoneyButtons } from "../components/money/MoneyButtons";
 import { DayBookCard, LeaseCard, NaRow } from "../components/LeaseCard";
 import { AnimatedNumber } from "../components/AnimatedNumber";
@@ -317,6 +319,8 @@ export function AnalyticsPage() {
   );
   const [loading, setLoading] = useState(() => lastSummary?.key !== summaryKey);
   const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [bonusOpen, setBonusOpen] = useState(false);
   const [returnScroll] = useState(readReturnScroll);
   const restoredRef = useRef(false);
 
@@ -408,7 +412,7 @@ export function AnalyticsPage() {
     };
     // summaryKey is built from period / customFrom / customTo.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period, customFrom, customTo, customRangeReady]);
+  }, [period, customFrom, customTo, customRangeReady, reloadTick]);
 
   useEffect(() => {
     if (!sortOpen) return;
@@ -644,7 +648,7 @@ export function AnalyticsPage() {
                         label: "Profit",
                         value: profitAmount,
                         tone: profitAmount >= 0 ? "text-[#5CE0AE]" : "text-orange-300",
-                        note: profitMarginPct != null ? `${profitMarginPct.toFixed(1)}% margin` : "margin —",
+                        note: (summary.bonusProfit ?? 0) > 0 ? `incl. ${formatRupees(summary.bonusProfit ?? 0)} bonus` : profitMarginPct != null ? `${profitMarginPct.toFixed(1)}% margin` : "margin —",
                       },
                       {
                         label: "Bills",
@@ -656,27 +660,61 @@ export function AnalyticsPage() {
                             ? `avg ${formatRupees(Math.round(revenueAmount / summary.bills))}`
                             : "no bills yet",
                       },
-                    ].map((tile) => (
-                      <div
-                        key={tile.label}
-                        className="flex min-w-0 flex-col items-center rounded-xl border border-white/10 bg-white/[0.06] px-1.5 py-2.5"
-                      >
-                        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8EA0BC]">
-                          {tile.label}
-                        </p>
-                        <AnimatedNumber
-                          value={tile.value}
-                          format={tile.count ? (v) => String(Math.round(v)) : formatRupees}
-                          fit
-                          minScale={0.48}
-                          className={clsx("mt-0.5 w-full text-center font-display text-[17px] font-bold tracking-tight tabular-nums", tile.tone)}
-                        />
-                        <p className="mt-0.5 truncate text-[10px] font-semibold text-white/50">{tile.note}</p>
-                      </div>
-                    ))}
+                    ].map((tile) => {
+                      const isProfit = tile.label === "Profit";
+                      const inner = (
+                        <>
+                          {isProfit ? (
+                            <>
+                              <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-1/2 rounded-t-xl bg-gradient-to-b from-white/25 to-transparent" />
+                              <span aria-hidden className="pointer-events-none absolute -right-6 -top-8 h-20 w-20 rounded-full bg-[#5CE0AE]/30 blur-2xl" />
+                              <span aria-hidden className="absolute right-1.5 top-1.5 grid h-[18px] w-[18px] place-items-center rounded-full text-[#2A1A00] shadow-[0_2px_8px_rgba(232,135,12,0.7)]" style={{ background: "linear-gradient(135deg,#FFE27A,#E8870C)" }}>
+                                <Plus className="h-3 w-3" strokeWidth={4} />
+                              </span>
+                            </>
+                          ) : null}
+                          <p className="relative text-[10px] font-semibold uppercase tracking-[0.12em] text-[#8EA0BC]">
+                            {tile.label}
+                          </p>
+                          <AnimatedNumber
+                            value={tile.value}
+                            format={tile.count ? (v) => String(Math.round(v)) : formatRupees}
+                            fit
+                            minScale={0.48}
+                            className={clsx("relative mt-0.5 w-full text-center font-display text-[17px] font-bold tracking-tight tabular-nums", tile.tone)}
+                          />
+                          <p className="relative mt-0.5 truncate text-[10px] font-semibold text-white/50">{tile.note}</p>
+                        </>
+                      );
+                      return isProfit ? (
+                        <motion.button
+                          key={tile.label}
+                          type="button"
+                          whileTap={{ scale: 0.96 }}
+                          onClick={() => setBonusOpen(true)}
+                          aria-label="Add brand bonus to profit"
+                          className="relative flex min-w-0 flex-col items-center overflow-hidden rounded-xl border border-white/30 bg-gradient-to-b from-white/[0.2] to-white/[0.04] px-1.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.5),inset_0_-8px_16px_-10px_rgba(92,224,174,0.45),0_10px_26px_-12px_rgba(92,224,174,0.6)] outline-none backdrop-blur-md focus-visible:ring-2 focus-visible:ring-[#5CE0AE]"
+                        >
+                          {inner}
+                        </motion.button>
+                      ) : (
+                        <div
+                          key={tile.label}
+                          className="flex min-w-0 flex-col items-center rounded-xl border border-white/10 bg-white/[0.06] px-1.5 py-2.5"
+                        >
+                          {inner}
+                        </div>
+                      );
+                    })}
                   </div>
+                  <BonusStrip items={data.profitBonuses ?? []} onChanged={() => setReloadTick((n) => n + 1)} />
                 </div>
               </motion.section>
+              <AnimatePresence>
+                {bonusOpen ? (
+                  <ProfitBonusSheet onClose={() => setBonusOpen(false)} onSaved={() => setReloadTick((n) => n + 1)} />
+                ) : null}
+              </AnimatePresence>
 
               {/* Today's Day book: business, cash, who has it */}
               <DayBookCard />

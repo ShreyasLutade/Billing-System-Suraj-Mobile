@@ -558,3 +558,18 @@ model QuickBuy {
   @@index([status])
   @@index([createdAt])
 }
+
+/// Extra profit the owner records by brand (company incentive, scheme, bonus).
+/// Added on top of the bill profit in Analytics for the day it was entered.
+model ProfitBonus {
+  id            String   @id @default(cuid())
+  /// VIVO | OPPO | APPLE | OTHERS
+  brand         String
+  amount        Float
+  note          String?
+  entryDate     DateTime @default(now())
+  createdByName String?
+  createdAt     DateTime @default(now())
+
+  @@index([entryDate])
+}
