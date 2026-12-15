@@ -100,7 +100,7 @@ export function AddOnSheet({
       <motion.div
         role="dialog"
         aria-label="Add on"
-        className="relative flex max-h-[90dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[30px] bg-[#FBF9F4] shadow-[0_-20px_60px_-10px_rgba(0,0,0,0.5)] dark:bg-surface-elevated"
+        className="relative flex h-[86dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[30px] bg-[#FBF9F4] shadow-[0_-20px_60px_-10px_rgba(0,0,0,0.5)] dark:bg-surface-elevated"
         initial={{ y: "100%" }}
         animate={{ y: 0 }}
         exit={{ y: "100%" }}
@@ -114,7 +114,7 @@ export function AddOnSheet({
           if (info.offset.y > 110 || info.velocity.y > 600) onClose();
         }}
       >
-        <div className="relative touch-none overflow-hidden bg-gradient-to-br from-[#12203A] to-[#0B1220] px-5 pb-3.5 pt-3 text-white" onPointerDown={(e) => drag.start(e)}>
+        <div className="relative shrink-0 touch-none overflow-hidden bg-gradient-to-br from-[#12203A] to-[#0B1220] px-5 pb-3.5 pt-3 text-white" onPointerDown={(e) => drag.start(e)}>
           <span aria-hidden className="pointer-events-none absolute -right-14 -top-16 h-44 w-44 rounded-full bg-[#FFB020]/25 blur-3xl" />
           <span className="mx-auto mb-2.5 block h-1.5 w-10 rounded-full bg-white/30" />
           <div className="relative flex items-center gap-3">
@@ -132,9 +132,11 @@ export function AddOnSheet({
         </div>
 
         {/* Search */}
-        <div className="border-b border-ink-100 bg-white px-4 py-2.5">
-          <label className="flex h-12 items-center gap-2.5 rounded-2xl border border-ink-200 bg-[#FBF9F4] px-3.5 transition focus-within:border-[#E8870C] focus-within:bg-white focus-within:shadow-[0_0_0_4px_rgba(255,176,32,0.18)]">
-            <Search className="h-[18px] w-[18px] text-ink-400" strokeWidth={2.4} />
+        <div className="shrink-0 border-b border-ink-100 bg-white px-4 py-3">
+          <label className="flex h-[52px] items-center gap-3 rounded-2xl border-2 border-ink-200 bg-white pl-2 pr-3.5 shadow-[0_2px_10px_-4px_rgba(11,18,32,0.18)] transition focus-within:border-[#FFB020] focus-within:shadow-[0_0_0_4px_rgba(255,176,32,0.2)]">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#0B1220] text-[#FFC53D]">
+              <Search className="h-[18px] w-[18px]" strokeWidth={2.6} />
+            </span>
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -231,7 +233,7 @@ export function AddOnSheet({
           </ul>
         </div>
 
-        <div className="border-t border-ink-100 bg-white/90 px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
+        <div className="shrink-0 border-t border-ink-100 bg-white/90 px-4 pb-[max(0.9rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
           <motion.button
             type="button"
             whileTap={ready ? { scale: 0.98 } : undefined}

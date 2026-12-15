@@ -2414,11 +2414,6 @@ export function CreateBillPage() {
             <p className="font-display text-base font-semibold text-ink-900">
               Generate GST bill
             </p>
-            <p className="mt-1 text-sm text-ink-500">
-              {withGst
-                ? "GST tax invoice for submission only — payment split is hidden and not recorded in sales."
-                : "Default shop bill with payment modes. Turn on for a GST tax invoice."}
-            </p>
           </div>
           <Switch
             checked={withGst}
