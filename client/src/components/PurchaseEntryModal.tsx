@@ -555,10 +555,6 @@ export function PurchaseEntryModal({
               {condition === "USED" ? "Second hand" : "New"}
             </span>
           </h1>
-          <p className="mt-1 max-w-[60ch] text-sm text-ink-300">
-            Record a purchase from a supplier. Add one or more phones — the
-            total purchase cost tallies on the right.
-          </p>
         </div>
 
         <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">

@@ -962,9 +962,6 @@ export function AnalyticsPage() {
               <h2 className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-400">
                 Phones sold · {data.periodLabel.toLowerCase()}
               </h2>
-              <p className="mt-1 text-[13px] text-ink-500">
-                Cost, selling price and profit for each phone. Tap one to open the bill.
-              </p>
             </div>
             <div className="flex items-center gap-2">
               <div className="relative" ref={sortWrapRef}>

@@ -660,13 +660,6 @@ export function DuesPage() {
           <h1 className="font-display text-[22px] font-bold leading-tight tracking-tight text-ink-900">
             Dues
           </h1>
-          <p className="text-[12.5px] text-ink-500">
-            {tab === "customer"
-              ? "Money customers still owe you"
-              : tab === "supplier"
-                ? "Money you still owe suppliers"
-                : "Money finance companies still owe you"}
-          </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
           {from ? <BackLink to={from}>{backLabel(from)}</BackLink> : null}

@@ -197,10 +197,6 @@ export function AnalyticsExchangesPage() {
           <h1 className="mt-1 font-display text-2xl font-semibold text-ink-900">
             Exchange mobiles
           </h1>
-          <p className="mt-1 text-sm text-ink-500">
-            Phones taken in from customers during sales
-            {data?.periodLabel ? ` · ${data.periodLabel}` : ""}.
-          </p>
         </div>
         <div
           className="grid h-11 w-11 place-items-center rounded-[12px]"

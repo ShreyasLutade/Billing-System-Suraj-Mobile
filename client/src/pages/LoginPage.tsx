@@ -240,10 +240,6 @@ export function LoginPage() {
               <br />
               billed in one place.
             </h1>
-            <p>
-              Bills, stock, dues and suppliers — with cash, online and finance
-              splits, and GST invoices in a tap.
-            </p>
           </div>
 
           <div className="login-stage-phone">

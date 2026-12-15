@@ -2231,11 +2231,6 @@ export function CreateBillPage() {
         <h2 className="font-display text-3xl font-semibold text-ink-900">
           {isEdit ? "Bill updated" : "Bill saved"}
         </h2>
-        <p className="mt-2 text-sm text-ink-500">
-          {isEdit
-            ? "Changes are saved and the PDF will use the latest details."
-            : "Invoice is stored on the server and synced across devices."}
-        </p>
         {successInvoice ? (
           <p className="mt-1 text-sm font-medium text-ink-700">
             {successInvoice}
@@ -2490,9 +2485,6 @@ export function CreateBillPage() {
                     <h2 className="font-display text-base font-semibold text-ink-900">
                       Customer
                     </h2>
-                    <p className="mt-0.5 text-xs text-ink-500">
-                      Phone lookup fills name and address automatically.
-                    </p>
                   </div>
                 </div>
                 {isAdmin ? (
@@ -2817,7 +2809,6 @@ export function CreateBillPage() {
                                 <span className="block text-[14px] font-bold leading-tight text-ink-900">
                                   {addOnRowsOf(item.key).length ? "Add another" : "Add on"}
                                 </span>
-                                <span className="block truncate text-[11.5px] text-ink-500">charger · cover · glass · cable</span>
                               </span>
                               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#0B1220] text-[#FFC53D] transition group-hover:scale-110">
                                 <Plus className="h-4 w-4" strokeWidth={3} />
@@ -3097,10 +3088,6 @@ export function CreateBillPage() {
                     <h2 className="font-display text-[17px] font-semibold text-ink-900">
                       Mobile exchange
                     </h2>
-                    <p className="mt-0.5 text-[12.5px] text-ink-300">
-                      Old phone enters second-hand stock; its value is deducted
-                      from payable.
-                    </p>
                   </div>
                   <Switch
                     checked={isExchange}
@@ -3454,11 +3441,6 @@ export function CreateBillPage() {
                   <h2 className="font-display text-base font-semibold text-ink-900">
                     Payment
                   </h2>
-                  <p className="mt-1 text-xs text-ink-500">
-                    {hasDue
-                      ? "Cash, online, card, then due — leftover goes to finance."
-                      : "Tick each mode — remaining payable fills in automatically."}
-                  </p>
 
                   {!withGst &&
                   totals.cashReturn > 0 &&

@@ -66,9 +66,6 @@ export function PhotoStorageCard() {
         </span>
         <div>
           <h2 className="font-display text-xl font-semibold text-ink-900">Photos</h2>
-          <p className="mt-1 text-sm text-ink-500">
-            Exchange phone and khata photos, compressed and kept on the server next to the database.
-          </p>
         </div>
       </div>
       <div className="mt-5 rounded-2xl border border-ink-100 bg-white/60 px-4 py-3 dark:border-white/10 dark:bg-surface-muted/50">

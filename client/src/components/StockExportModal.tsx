@@ -114,9 +114,6 @@ export function StockExportModal({ onClose }: { onClose: () => void }) {
             >
               Stock PDF
             </h2>
-            <p className="mt-1 text-sm text-ink-500">
-              Which list do you want to share?
-            </p>
           </div>
           <button
             type="button"

@@ -4,9 +4,7 @@ import { AnimatePresence, motion, useDragControls } from "framer-motion";
 import clsx from "clsx";
 import { Check, Loader2, PackagePlus, Search, X } from "lucide-react";
 import { api } from "../lib/api";
-import { formatRupees } from "../lib/dueStatus";
 import type { AddOnGroup } from "../types";
-import { PhotoImg } from "./PhotoPicker";
 
 const GOLD = "linear-gradient(135deg,#FFE27A 0%,#FFB020 55%,#E8870C 100%)";
 
@@ -194,15 +192,9 @@ export function AddOnSheet({
                       >
                         <Check className="h-4 w-4" strokeWidth={3.6} />
                       </span>
-                      <span className="grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-ink-900/[0.06] ring-1 ring-ink-100">
-                        {g.photoId ? <PhotoImg id={g.photoId} size="thumb" className="h-full w-full object-cover" /> : <PackagePlus className="h-4 w-4 text-ink-400" />}
-                      </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[14.5px] font-bold leading-tight text-ink-900">{g.name}</span>
-                        <span className="mt-0.5 block truncate text-[11.5px] text-ink-500">
-                          {none ? "All added" : `${left} in stock`}
-                          {g.lastPrice ? ` · last ${formatRupees(g.lastPrice)}` : ""}
-                        </span>
+                        {none ? <span className="mt-0.5 block text-[11.5px] text-ink-500">All added</span> : null}
                       </span>
                     </button>
 

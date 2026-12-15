@@ -378,9 +378,6 @@ export function AddAccessoriesPage() {
           <h1 className="mt-1 font-display text-2xl font-semibold text-ink-900">
             Add accessories
           </h1>
-          <p className="mt-1 text-sm text-ink-500">
-            Supplier, name and quantity. Serial numbers are optional.
-          </p>
         </div>
       </div>
 

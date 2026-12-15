@@ -181,7 +181,6 @@ function PurchasesDrawer({ onClose, onChanged }: { onClose: () => void; onChange
             <div className="min-w-0 flex-1">
               <p className="text-[10.5px] font-bold uppercase tracking-[0.22em] text-[#FFC53D]">From the field</p>
               <h2 className="font-display text-[26px] font-bold leading-tight">Quick buys</h2>
-              <p className="mt-0.5 text-[12.5px] text-white/60">Staff photo + name + quantity. You add the price.</p>
             </div>
             <button type="button" onClick={onClose} aria-label="Close" className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/10 text-white transition hover:bg-white/20">
               <X className="h-5 w-5" strokeWidth={2.4} />
@@ -218,7 +217,6 @@ function PurchasesDrawer({ onClose, onChanged }: { onClose: () => void; onChange
                 <Sparkles className="h-6 w-6" />
               </span>
               <p className="mt-3 font-display text-[18px] font-bold text-ink-900">All caught up</p>
-              <p className="mt-0.5 text-[12.5px] text-ink-500">New things bought by staff will show here.</p>
             </motion.div>
           ) : null}
 

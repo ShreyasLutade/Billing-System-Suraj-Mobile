@@ -95,10 +95,6 @@ export function SalesMixPieChart({
         <h2 className="font-display text-xl font-semibold text-ink-900">
           Sales mix
         </h2>
-        <p className="mt-1 text-sm text-ink-500">
-          Payment split for {periodLabel.toLowerCase()} — cash, online, finance,
-          and dues.
-        </p>
       </div>
 
       <div className="flex flex-col items-center gap-8 lg:flex-row lg:items-center lg:justify-between">

@@ -184,10 +184,6 @@ export function AnalyticsCustomerPayoutsPage() {
           <h1 className="mt-1 font-display text-2xl font-semibold text-ink-900">
             Money given to customers
           </h1>
-          <p className="mt-1 text-sm text-ink-500">
-            Exchange cash returns, extra exchange value and return refunds
-            {data?.periodLabel ? ` · ${data.periodLabel}` : ""}.
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <button
