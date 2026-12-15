@@ -288,6 +288,8 @@ model StockItem {
   supplierId          String?
   /// AVAILABLE | SOLD | LEASED (out on lease)
   status              String         @default("AVAILABLE")
+  /// Set when staff added this unit with Quick buy (a photo + name + quantity).
+  quickBuyId          String?
   createdByUserId     String?
   createdByName       String?
   createdAt           DateTime       @default(now())
@@ -306,6 +308,7 @@ model StockItem {
   @@index([createdAt])
   @@index([supplierId])
   @@index([createdByUserId])
+  @@index([quickBuyId])
 }
 
 /// Party master — Tally-style supplier ledger.
@@ -535,4 +538,23 @@ model AppSetting {
   value     String
   updatedBy String?
   updatedAt DateTime @updatedAt
+}
+
+/// Staff bought accessories nearby: a photo, a name and a quantity. The units go
+/// straight into accessory stock; the owner adds the per-piece price later.
+model QuickBuy {
+  id            String    @id @default(cuid())
+  name          String
+  quantity      Int
+  /// PENDING (owner has not set the price yet) | PRICED
+  status        String    @default("PENDING")
+  pricePerPiece Float?
+  addedByUserId String?
+  addedByName   String?
+  createdAt     DateTime  @default(now())
+  pricedByName  String?
+  pricedAt      DateTime?
+
+  @@index([status])
+  @@index([createdAt])
 }

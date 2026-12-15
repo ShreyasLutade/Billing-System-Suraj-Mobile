@@ -12,6 +12,7 @@ import {
 import { duesRouter } from "./routes/dues";
 import { dayBookRouter } from "./routes/dayBook";
 import { settingsRouter } from "./routes/settings";
+import { quickBuysRouter } from "./routes/quickBuys";
 import { duePersonRouter } from "./routes/duePerson";
 import { authRouter, seedUsers } from "./routes/auth";
 import { tenantMiddleware } from "./middleware/tenant";
@@ -104,6 +105,7 @@ app.use("/api/mobile-catalog", requireAuth, mobileCatalogRouter);
 app.use("/api/photos", requireAuth, photosRouter);
 app.use("/api/leases", requireAuth, leasesRouter);
 app.use("/api/stock", requireAuth, stockRouter);
+app.use("/api/quick-buys", requireAuth, quickBuysRouter);
 app.use("/api/suppliers", requireAuth, suppliersRouter);
 app.use("/api/purchases", requireAuth, purchasesRouter);
 app.use("/api/phone-models", requireAuth, phoneModelsRouter);

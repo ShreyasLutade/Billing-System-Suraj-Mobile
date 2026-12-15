@@ -22,12 +22,15 @@ import { useAuth } from "../auth/AuthContext";
 import { useTheme } from "../theme/ThemeContext";
 import { clearListUiSession } from "../hooks/useSessionState";
 import { brand } from "../lib/brand";
+import { QuickBuyButton, QuickBuySheet } from "./QuickBuy";
+import { QuickBuyBell } from "./QuickBuyBell";
 
 const menuItemClass =
   "flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-ink-700 transition hover:bg-ink-50 hover:text-ink-900 focus-visible:bg-ink-50 focus-visible:outline-none dark:text-ink-100 dark:hover:bg-white/5";
 
 export function AppShell() {
   const { isAdmin, user, logout } = useAuth();
+  const [quickBuyOpen, setQuickBuyOpen] = useState(false);
   const shopBrand = brand();
   const { theme, toggleTheme } = useTheme();
   const mainRef = useRef<HTMLElement | null>(null);
@@ -188,6 +191,13 @@ export function AppShell() {
             ))}
           </nav>
         </div>
+
+        {/* Quick buy (everyone) and the purchases bell (owner), left of the account circle. */}
+        <div className="absolute right-[3.4rem] top-1/2 flex -translate-y-1/2 items-center gap-2 sm:right-[4.6rem] sm:gap-2.5">
+          <QuickBuyButton onClick={() => setQuickBuyOpen(true)} />
+          {isAdmin ? <QuickBuyBell /> : null}
+        </div>
+        <AnimatePresence>{quickBuyOpen ? <QuickBuySheet key="qb" onClose={() => setQuickBuyOpen(false)} /> : null}</AnimatePresence>
 
         {/* Account circle: opens Dark mode / Restore data / Recycle bin / Logout. */}
         <div

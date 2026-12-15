@@ -29,7 +29,7 @@ const TEMP_HOURS = 24;
 /** Photos of removed / deleted entries are kept this long (Recycle bin is 30 days). */
 const PURGE_DAYS = 45;
 
-export type PhotoOwnerType = "EXCHANGE" | "DUE_CHARGE" | "DUE_PAYMENT" | "LEASE";
+export type PhotoOwnerType = "EXCHANGE" | "DUE_CHARGE" | "DUE_PAYMENT" | "LEASE" | "QUICK_BUY";
 
 /** Folder for the photos: PHOTOS_DIR, else "photos" next to the database. */
 export function photosRoot() {
@@ -278,6 +278,13 @@ export async function reconcilePhotos() {
       : []
     ).map((l) => l.id),
   );
+  const quickIds = photos.filter((p) => p.ownerType === "QUICK_BUY" && p.ownerId).map((p) => p.ownerId!);
+  const liveQuick = new Set(
+    (quickIds.length
+      ? await prisma.quickBuy.findMany({ where: { id: { in: quickIds } }, select: { id: true } })
+      : []
+    ).map((q) => q.id),
+  );
   const [bills, charges, payments] = await Promise.all([
     exchangeBillIds.length
       ? prisma.bill.findMany({
@@ -311,7 +318,9 @@ export async function reconcilePhotos() {
         ? usedOnBills.has(`${photo.ownerId}:${photo.id}`)
         : photo.ownerType === "DUE_CHARGE"
           ? liveCharges.has(photo.ownerId ?? "")
-          : photo.ownerType === "LEASE"
+          : photo.ownerType === "QUICK_BUY"
+            ? liveQuick.has(photo.ownerId ?? "")
+            : photo.ownerType === "LEASE"
             ? liveLeases.has(photo.ownerId ?? "")
             : photo.ownerType === "DUE_PAYMENT"
             ? livePayments.has(photo.ownerId ?? "")

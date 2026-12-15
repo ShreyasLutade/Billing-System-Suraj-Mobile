@@ -1080,3 +1080,27 @@ export type DayBook = {
     link: string | null;
   }>;
 };
+
+/** A quick buy: accessories staff bought nearby (photo + name + quantity). */
+export type QuickBuyEntry = {
+  id: string;
+  name: string;
+  quantity: number;
+  /** PENDING until the owner sets the per-piece price */
+  status: "PENDING" | "PRICED" | string;
+  pricePerPiece: number | null;
+  addedByName: string | null;
+  createdAt: string;
+  pricedByName: string | null;
+  pricedAt: string | null;
+  photoIds: string[];
+};
+
+/** Accessories in stock with the same name, for the New Bill "Add on" sheet. */
+export type AddOnGroup = {
+  name: string;
+  available: number;
+  ids: string[];
+  photoId: string | null;
+  lastPrice: number | null;
+};

@@ -1,4 +1,6 @@
 import type {
+  AddOnGroup,
+  QuickBuyEntry,
   DayBook,
   Lease,
   StaffSalesSummary,
@@ -247,6 +249,18 @@ export const api = {
       method: "PUT",
       body: JSON.stringify({ on }),
     }),
+  /** Staff or admin: accessories bought nearby (photo + name + quantity) go straight into stock. */
+  createQuickBuy: (payload: { name: string; quantity: number; photoIds: string[] }) =>
+    request<{ data: QuickBuyEntry }>(`/quick-buys`, { method: "POST", body: JSON.stringify(payload) }),
+  quickBuyPendingCount: () => request<{ data: { pending: number } }>(`/quick-buys/pending-count`),
+  listQuickBuys: () =>
+    request<{ data: { pending: QuickBuyEntry[]; history: QuickBuyEntry[] } }>(`/quick-buys`),
+  setQuickBuyPrice: (id: string, pricePerPiece: number) =>
+    request<{ data: QuickBuyEntry }>(`/quick-buys/${encodeURIComponent(id)}/price`, {
+      method: "PATCH",
+      body: JSON.stringify({ pricePerPiece }),
+    }),
+  listAddOns: () => request<{ data: AddOnGroup[] }>(`/quick-buys/add-ons`),
   /** Admin: total repairing cost of a phone (0 clears it). */
   setRepairCost: (stockItemId: string, payload: { repairCost: number; repairNote?: string | null }) =>
     request<{

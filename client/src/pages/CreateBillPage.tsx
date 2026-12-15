@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useAnimationControls } from "framer-motion";
 import { createPortal } from "react-dom";
 import clsx from "clsx";
 import {
+  PackagePlus,
   Check,
   Download,
   FilePlus2,
@@ -69,6 +70,7 @@ import {
   ReceivedWithPhoneNote,
 } from "../components/UsedPhoneAccessories";
 import { LeaseForm } from "../components/LeaseForm";
+import { AddOnSheet } from "../components/AddOnSheet";
 import { LeaseToggle } from "../components/LeaseToggle";
 import { draftsFromIds, photoIdsOf, photosBusy, photosFailed } from "../lib/photos";
 import { DueHistoryNote } from "../components/DueHistoryNote";
@@ -78,6 +80,8 @@ type DraftItem = BillItem & {
   catalogMode: "mobile" | "other";
   /** Admin, second-hand stock phone: total repairing cost (saved on the phone). */
   repairText?: string;
+  /** Added with the "Add on" button under a phone. */
+  addOn?: boolean;
 };
 
 const blankItem = (): DraftItem => ({
@@ -245,7 +249,8 @@ function isDraftItemReady(item: DraftItem, withGst: boolean) {
 function stockDetailsComplete(item: DraftItem) {
   if (!item.productName.trim()) return false;
   if (isAccessoryDraft(item)) {
-    return Boolean(item.serialNumber?.trim() || item.imei1?.trim());
+    // Stock accessories may have no serial number (quick buys never do).
+    return Boolean(item.stockItemId || item.serialNumber?.trim() || item.imei1?.trim());
   }
   return Boolean(
     item.platform &&
@@ -468,6 +473,9 @@ export function CreateBillPage() {
   ]);
   const [financeCompanies, setFinanceCompanies] = useState<FinanceCompany[]>([]);
   const [stockItems, setStockItems] = useState<StockItem[]>([]);
+  /** Key of the phone line whose "Add on" sheet is open. */
+  const [addOnFor, setAddOnFor] = useState<string | null>(null);
+  const lastAddOnKeyRef = useRef<string | null>(null);
   const [mobileCatalog, setMobileCatalog] = useState<MobileCatalog[]>([]);
   const [addMobileForItem, setAddMobileForItem] = useState<string | null>(null);
   const [stockImeiLookup, setStockImeiLookup] = useState<{
@@ -1398,6 +1406,45 @@ export function CreateBillPage() {
     const mobile = mobileCatalog.find((entry) => entry.id === value);
     if (!mobile) return;
     applyCatalogMobile(key, mobile);
+  }
+
+  /** Put one accessory unit on the bill as its own line, right after the phone (no price yet). */
+  async function addOnUnit(afterKey: string, stockId: string) {
+    let stock = stockItems.find((s) => s.id === stockId);
+    if (!stock) {
+      const keep = [
+        ...(items.map((i) => i.stockItemId).filter(Boolean) as string[]),
+        stockId,
+      ];
+      const { data } = await api.listStock(undefined, keep, "ALL");
+      setStockItems(data);
+      stock = data.find((s) => s.id === stockId);
+    }
+    if (!stock) throw new Error("That accessory is not available any more");
+    const row: DraftItem = { ...blankItem(), addOn: true };
+    setItems((prev) => {
+      let at = prev.findIndex((r) => r.key === afterKey);
+      if (at < 0) return [...prev, row];
+      while (prev[at + 1]?.addOn) at += 1;
+      const next = [...prev];
+      next.splice(at + 1, 0, row);
+      return next;
+    });
+    applyStockMobile(row.key, stock);
+    lastAddOnKeyRef.current = row.key;
+  }
+
+  function closeAddOn() {
+    setAddOnFor(null);
+    const key = lastAddOnKeyRef.current;
+    lastAddOnKeyRef.current = null;
+    if (!key) return;
+    // Take the user to the first add-on that still needs its selling price.
+    window.setTimeout(() => {
+      const el = document.getElementById(`rate-${key}`);
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      window.setTimeout(() => el?.focus({ preventScroll: true }), 350);
+    }, 380);
   }
 
   function applyStockMobile(key: string, stock: StockItem) {
@@ -2577,8 +2624,16 @@ export function CreateBillPage() {
                       className="min-w-0 overflow-visible rounded-xl border border-ink-100 bg-ink-50/30 p-4"
                     >
                       <div className="mb-4 flex items-center justify-between gap-2">
-                        <span className="inline-flex rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-ink-700 ring-1 ring-ink-100">
-                          Item {index + 1}
+                        <span className="inline-flex items-center gap-1.5">
+                          <span className="inline-flex rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-ink-700 ring-1 ring-ink-100">
+                            Item {index + 1}
+                          </span>
+                          {item.addOn ? (
+                            <span className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#FFE27A] to-[#FFB020] px-2 py-1 text-[11px] font-bold text-[#2A1A00]">
+                              <PackagePlus className="h-3 w-3" strokeWidth={2.6} />
+                              Add-on
+                            </span>
+                          ) : null}
                         </span>
                   {items.length > 1 ? (
                     <button
@@ -2911,6 +2966,16 @@ export function CreateBillPage() {
                         .map((acc) => acc.key)}
                     />
                   </div>
+                ) : null}
+                {!withGst && item.stockItemId && item.platform !== "ACCESSORY" && !item.addOn ? (
+                  <button
+                    type="button"
+                    onClick={() => setAddOnFor(item.key)}
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#E8A317]/70 bg-gradient-to-r from-[#FFF8E6] to-[#FFF0C9] px-4 py-2.5 text-sm font-bold text-[#8A5A00] transition hover:brightness-95"
+                  >
+                    <PackagePlus className="h-4 w-4" strokeWidth={2.4} />
+                    Add on · charger, cover, glass…
+                  </button>
                 ) : null}
                 <p className="mt-4 border-t border-ink-100/80 pt-3 text-right text-sm font-semibold text-ink-800">
                   Line total · {formatINR(lineAmount(item))}
@@ -3766,6 +3831,17 @@ export function CreateBillPage() {
         ) : null}
       </AnimatePresence>
 
+      <AnimatePresence>
+        {addOnFor ? (
+          <AddOnSheet
+            key="addon"
+            phoneName={items.find((r) => r.key === addOnFor)?.productName ?? ""}
+            usedIds={new Set(items.map((r) => r.stockItemId).filter(Boolean) as string[])}
+            onAdd={(stockId) => addOnUnit(addOnFor, stockId)}
+            onClose={closeAddOn}
+          />
+        ) : null}
+      </AnimatePresence>
       {showSaveConfirm && saveSummary ? (
         <SaveBillConfirmModal
           summary={saveSummary}
