@@ -18,6 +18,7 @@ import {
   Trash2,
   UserRound,
   Wrench,
+  X,
 } from "lucide-react";
 import { Orb } from "../components/Orb";
 import { useAuth } from "../auth/AuthContext";
@@ -80,8 +81,10 @@ type DraftItem = BillItem & {
   catalogMode: "mobile" | "other";
   /** Admin, second-hand stock phone: total repairing cost (saved on the phone). */
   repairText?: string;
-  /** Added with the "Add on" button under a phone. */
+  /** Added with the "Add on" button under a phone: shown inside that phone's card. */
   addOn?: boolean;
+  /** Key of the phone line this add-on belongs to. */
+  addOnOf?: string;
 };
 
 const blankItem = (): DraftItem => ({
@@ -475,7 +478,6 @@ export function CreateBillPage() {
   const [stockItems, setStockItems] = useState<StockItem[]>([]);
   /** Key of the phone line whose "Add on" sheet is open. */
   const [addOnFor, setAddOnFor] = useState<string | null>(null);
-  const lastAddOnKeyRef = useRef<string | null>(null);
   const [mobileCatalog, setMobileCatalog] = useState<MobileCatalog[]>([]);
   const [addMobileForItem, setAddMobileForItem] = useState<string | null>(null);
   const [stockImeiLookup, setStockImeiLookup] = useState<{
@@ -660,6 +662,19 @@ export function CreateBillPage() {
           }))
         : [blankItem()],
     );
+    // Accessories sold with a stock phone show inside that phone's card again.
+    if (!bill.withGst) {
+      setItems((prev) => {
+        let phoneKey: string | null = null;
+        return prev.map((row) => {
+          if (row.platform === "ACCESSORY" && row.stockItemId && phoneKey) {
+            return { ...row, addOn: true, addOnOf: phoneKey };
+          }
+          if (row.platform !== "ACCESSORY" && row.stockItemId) phoneKey = row.key;
+          return row;
+        });
+      });
+    }
     setIsExchange(bill.isExchange);
     setExchangeItems(
       bill.isExchange ? billToExchangeDrafts(bill) : [],
@@ -1408,43 +1423,47 @@ export function CreateBillPage() {
     applyCatalogMobile(key, mobile);
   }
 
-  /** Put one accessory unit on the bill as its own line, right after the phone (no price yet). */
-  async function addOnUnit(afterKey: string, stockId: string) {
-    let stock = stockItems.find((s) => s.id === stockId);
-    if (!stock) {
+  /** Add-on lines of a phone, in the order they were added. */
+  const addOnRowsOf = (phoneKey: string) => items.filter((r) => r.addOn && r.addOnOf === phoneKey);
+  /** An add-on is drawn inside its phone's card (not as a card of its own). */
+  const isNestedAddOn = (item: DraftItem) =>
+    Boolean(
+      !withGst &&
+        item.addOn &&
+        item.addOnOf &&
+        items.some((p) => p.key === item.addOnOf && p.stockItemId && p.platform !== "ACCESSORY"),
+    );
+
+  /** Put the ticked accessories on the bill inside the phone's card, each with its selling price. */
+  async function addOnUnits(phoneKey: string, picks: Array<{ stockId: string; rate: number }>) {
+    let pool = stockItems;
+    if (picks.some((x) => !pool.some((s) => s.id === x.stockId))) {
       const keep = [
         ...(items.map((i) => i.stockItemId).filter(Boolean) as string[]),
-        stockId,
+        ...picks.map((x) => x.stockId),
       ];
       const { data } = await api.listStock(undefined, keep, "ALL");
       setStockItems(data);
-      stock = data.find((s) => s.id === stockId);
+      pool = data;
     }
-    if (!stock) throw new Error("That accessory is not available any more");
-    const row: DraftItem = { ...blankItem(), addOn: true };
+    const prepared = picks.map((x) => {
+      const stock = pool.find((s) => s.id === x.stockId);
+      if (!stock) throw new Error("An accessory is not available any more");
+      return { stock, row: { ...blankItem(), addOn: true, addOnOf: phoneKey, rate: x.rate } as DraftItem };
+    });
     setItems((prev) => {
-      let at = prev.findIndex((r) => r.key === afterKey);
-      if (at < 0) return [...prev, row];
-      while (prev[at + 1]?.addOn) at += 1;
+      let at = prev.findIndex((r) => r.key === phoneKey);
+      if (at < 0) return [...prev, ...prepared.map((x) => x.row)];
+      while (prev[at + 1]?.addOn && prev[at + 1]?.addOnOf === phoneKey) at += 1;
       const next = [...prev];
-      next.splice(at + 1, 0, row);
+      next.splice(at + 1, 0, ...prepared.map((x) => x.row));
       return next;
     });
-    applyStockMobile(row.key, stock);
-    lastAddOnKeyRef.current = row.key;
+    for (const x of prepared) applyStockMobile(x.row.key, x.stock);
   }
 
   function closeAddOn() {
     setAddOnFor(null);
-    const key = lastAddOnKeyRef.current;
-    lastAddOnKeyRef.current = null;
-    if (!key) return;
-    // Take the user to the first add-on that still needs its selling price.
-    window.setTimeout(() => {
-      const el = document.getElementById(`rate-${key}`);
-      el?.scrollIntoView({ block: "center", behavior: "smooth" });
-      window.setTimeout(() => el?.focus({ preventScroll: true }), 350);
-    }, 380);
   }
 
   function applyStockMobile(key: string, stock: StockItem) {
@@ -2612,42 +2631,40 @@ export function CreateBillPage() {
                 </div>
               </div>
 
-              <div className="space-y-3">
+              <div className="space-y-6">
                 <AnimatePresence initial={false}>
-                  {items.map((item, index) => (
+                  {items.map((item) => {
+                    if (isNestedAddOn(item)) return null;
+                    const index = items.filter((r) => !isNestedAddOn(r)).indexOf(item);
+                    return (
                     <motion.div
                       id={`item-${item.key}`}
                       key={item.key}
                       initial={{ opacity: 0, y: 8 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, height: 0 }}
-                      className="min-w-0 overflow-visible rounded-xl border border-ink-100 bg-ink-50/30 p-4"
+                      className="min-w-0 overflow-visible"
                     >
-                      <div className="mb-4 flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span className="inline-flex rounded-lg bg-white px-2.5 py-1 text-xs font-semibold text-ink-700 ring-1 ring-ink-100">
-                            Item {index + 1}
+                      {items.filter((r) => !isNestedAddOn(r)).length > 1 ? (
+                        <div className="mb-3.5 flex items-center gap-2.5">
+                          <span className="grid h-6 min-w-6 place-items-center rounded-full bg-gradient-to-b from-[#1A2A45] to-[#0B1220] px-1.5 text-[11px] font-bold text-[#FFC53D] shadow-[0_6px_14px_-6px_rgba(11,18,32,0.8)]">
+                            {index + 1}
                           </span>
-                          {item.addOn ? (
-                            <span className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-r from-[#FFE27A] to-[#FFB020] px-2 py-1 text-[11px] font-bold text-[#2A1A00]">
-                              <PackagePlus className="h-3 w-3" strokeWidth={2.6} />
-                              Add-on
-                            </span>
-                          ) : null}
-                        </span>
-                  {items.length > 1 ? (
-                    <button
-                      type="button"
-                      className="rounded-xl p-2 text-ink-500 transition hover:bg-orange-50 hover:text-ember-500"
-                      onClick={() =>
-                        setItems((prev) => prev.filter((row) => row.key !== item.key))
-                      }
-                      aria-label="Remove item"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  ) : null}
-                </div>
+                          <span className="h-px flex-1 bg-gradient-to-r from-[#FFB020]/60 via-ink-200 to-transparent" />
+                          <button
+                            type="button"
+                            className="grid h-8 w-8 place-items-center rounded-lg text-ink-400 transition hover:bg-orange-50 hover:text-ember-500"
+                            onClick={() =>
+                              setItems((prev) =>
+                                prev.filter((row) => row.key !== item.key && row.addOnOf !== item.key),
+                              )
+                            }
+                            aria-label="Remove item"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      ) : null}
 
                 <div className="grid min-w-0 gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.1fr)_4.5rem_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)]">
                   {withGst ? (
@@ -2736,6 +2753,78 @@ export function CreateBillPage() {
                           }}
                         />
                         </div>
+                        {item.stockItemId && item.platform !== "ACCESSORY" && !item.addOn ? (
+                          <div className="mt-2.5">
+                            {addOnRowsOf(item.key).length ? (
+                              <ul className="relative ml-3 space-y-2 border-l-2 border-[#FFB020]/60 pl-3.5">
+                                <AnimatePresence initial={false}>
+                                  {addOnRowsOf(item.key).map((row) => (
+                                    <motion.li
+                                      key={row.key}
+                                      id={`item-${row.key}`}
+                                      layout
+                                      initial={{ opacity: 0, x: 28 }}
+                                      animate={{ opacity: 1, x: 0 }}
+                                      exit={{ opacity: 0, x: 28 }}
+                                      transition={{ type: "spring", stiffness: 320, damping: 30 }}
+                                      className="relative flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#FFF9E8] to-white py-1.5 pl-3 pr-1.5 ring-1 ring-[#FFB020]/35 before:absolute before:-left-[15px] before:top-1/2 before:h-0.5 before:w-3 before:bg-[#FFB020]/60"
+                                    >
+                                      <span className="min-w-0 flex-1 truncate text-[14px] font-bold text-ink-900">{row.productName}</span>
+                                      <label className="flex h-10 w-[104px] shrink-0 items-center gap-1 rounded-xl border border-ink-200 bg-white px-2.5 transition focus-within:border-[#E8870C] focus-within:shadow-[0_0_0_3px_rgba(255,176,32,0.2)]">
+                                        <span className="text-sm font-bold text-ink-400">₹</span>
+                                        <input
+                                          id={`rate-${row.key}`}
+                                          type="number"
+                                          inputMode="decimal"
+                                          min={0}
+                                          step="0.01"
+                                          value={row.rate || ""}
+                                          placeholder="Price"
+                                          aria-label={`Selling price of ${row.productName}`}
+                                          onChange={(e) => updateItem(row.key, { rate: Number(e.target.value) || 0 })}
+                                          className="min-w-0 flex-1 bg-transparent text-[15px] font-bold tabular-nums text-ink-900 outline-none placeholder:text-xs placeholder:font-medium placeholder:text-ink-300"
+                                        />
+                                      </label>
+                                      <button
+                                        type="button"
+                                        aria-label={`Remove ${row.productName}`}
+                                        onClick={() => setItems((prev) => prev.filter((r) => r.key !== row.key))}
+                                        className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-ink-400 transition hover:bg-rose-50 hover:text-rose-500"
+                                      >
+                                        <X className="h-4 w-4" />
+                                      </button>
+                                    </motion.li>
+                                  ))}
+                                </AnimatePresence>
+                              </ul>
+                            ) : null}
+                            <motion.button
+                              type="button"
+                              whileTap={{ scale: 0.98 }}
+                              onClick={() => setAddOnFor(item.key)}
+                              className={clsx(
+                                "fx-sheen group relative flex items-center gap-3 overflow-hidden rounded-2xl border border-[#FFB020]/50 bg-gradient-to-r from-[#FFF7DF] via-white to-[#FFF7DF] px-3 py-2.5 text-left shadow-[0_10px_22px_-16px_rgba(232,135,12,0.9)] transition hover:border-[#FFB020]",
+                                addOnRowsOf(item.key).length ? "ml-3 mt-2 w-[calc(100%-0.75rem)]" : "w-full",
+                              )}
+                            >
+                              <span
+                                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[#2A1A00]"
+                                style={{ background: "linear-gradient(135deg,#FFE27A 0%,#FFB020 55%,#E8870C 100%)" }}
+                              >
+                                <PackagePlus className="h-[18px] w-[18px]" strokeWidth={2.4} />
+                              </span>
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-[14px] font-bold leading-tight text-ink-900">
+                                  {addOnRowsOf(item.key).length ? "Add another" : "Add on"}
+                                </span>
+                                <span className="block truncate text-[11.5px] text-ink-500">charger · cover · glass · cable</span>
+                              </span>
+                              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#0B1220] text-[#FFC53D] transition group-hover:scale-110">
+                                <Plus className="h-4 w-4" strokeWidth={3} />
+                              </span>
+                            </motion.button>
+                          </div>
+                        ) : null}
                       </div>
 
                       {item.catalogMode === "other" ? (
@@ -2967,21 +3056,12 @@ export function CreateBillPage() {
                     />
                   </div>
                 ) : null}
-                {!withGst && item.stockItemId && item.platform !== "ACCESSORY" && !item.addOn ? (
-                  <button
-                    type="button"
-                    onClick={() => setAddOnFor(item.key)}
-                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-[#E8A317]/70 bg-gradient-to-r from-[#FFF8E6] to-[#FFF0C9] px-4 py-2.5 text-sm font-bold text-[#8A5A00] transition hover:brightness-95"
-                  >
-                    <PackagePlus className="h-4 w-4" strokeWidth={2.4} />
-                    Add on · charger, cover, glass…
-                  </button>
-                ) : null}
                 <p className="mt-4 border-t border-ink-100/80 pt-3 text-right text-sm font-semibold text-ink-800">
-                  Line total · {formatINR(lineAmount(item))}
+                  Line total · {formatINR(lineAmount(item) + addOnRowsOf(item.key).reduce((sum, r) => sum + lineAmount(r), 0))}
                 </p>
                     </motion.div>
-                  ))}
+                    );
+                  })}
                 </AnimatePresence>
               </div>
 
@@ -3837,7 +3917,7 @@ export function CreateBillPage() {
             key="addon"
             phoneName={items.find((r) => r.key === addOnFor)?.productName ?? ""}
             usedIds={new Set(items.map((r) => r.stockItemId).filter(Boolean) as string[])}
-            onAdd={(stockId) => addOnUnit(addOnFor, stockId)}
+            onConfirm={(picks) => addOnUnits(addOnFor, picks)}
             onClose={closeAddOn}
           />
         ) : null}
