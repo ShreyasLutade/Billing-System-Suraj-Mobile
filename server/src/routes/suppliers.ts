@@ -341,10 +341,13 @@ async function supplierDueDetail(supplierId: string) {
   const payments = await prisma.supplierPayment.findMany({
     where: { supplierId },
     orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
-    take: 1,
     select: { id: true, appliedJson: true, purchaseId: true },
   });
   const latest = payments[0];
+  // Every payment made from Dues (it records where it went) can be edited or deleted.
+  const editablePayments = new Set(
+    payments.filter((p) => p.appliedJson !== null && !p.purchaseId).map((p) => p.id),
+  );
   const latestGot = await prisma.purchase.findFirst({
     where: { supplierId, note: { startsWith: SUPPLIER_GOT_PREFIX } },
     orderBy: [{ purchaseDate: "desc" }, { createdAt: "desc" }],
@@ -370,6 +373,8 @@ async function supplierDueDetail(supplierId: string) {
       purchaseId: e.purchaseId ?? null,
       /** Purchases added by amount: the entry id (for Edit / Undo). */
       gotId: e.gotId ?? null,
+      /** Can be edited or deleted (made from Dues: a payment or a purchase by amount). */
+      editable: Boolean(e.gotId) || Boolean(e.paymentId && editablePayments.has(e.paymentId)),
       balanceAfter: balance,
     };
   });

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, Navigate, useLocation, useParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
-import { ArrowLeft, Boxes, ChevronRight, Download, Pencil, Phone, Truck, Undo2, X } from "lucide-react";
+import { ArrowLeft, Boxes, ChevronRight, Download, Phone, Trash2, Truck, X } from "lucide-react";
 import clsx from "clsx";
 import { useAuth } from "../auth/AuthContext";
 import { useFixedBottomBar } from "../hooks/useFixedBottomBar";
@@ -13,6 +13,7 @@ import { formatRupees } from "../lib/dueStatus";
 import { backLabel, fromState, readFromState } from "../lib/navMemory";
 import type { SupplierLedger } from "../types";
 import { ErrorNote, Sheet, formatDate, shortDate } from "./DueDetailPage";
+import { EntryActions } from "../components/EntryActions";
 import { CalcAmount, CalcKeypad, evalAmount } from "../components/CalcAmount";
 
 type Entry = SupplierLedger["entries"][number];
@@ -112,14 +113,8 @@ export function SupplierDuePage() {
     }
   }
 
-  /** Only the newest payment / purchase by amount can be edited or undone. */
-  function latestMove(entry: Entry) {
-    if (!data) return false;
-    return Boolean(
-      (entry.paymentId && entry.paymentId === data.undoPaymentId) ||
-        (entry.gotId && entry.gotId === data.undoGotId),
-    );
-  }
+  /** Every payment / purchase made from Dues can be edited or deleted. */
+  const latestMove = (entry: Entry) => Boolean(entry.editable);
 
   const actionClass =
     "inline-flex h-9 items-center justify-center gap-1.5 rounded-xl bg-ink-900/[0.045] text-[12px] font-bold text-ink-700 transition hover:bg-ink-900/[0.08] dark:bg-white/[0.06] dark:text-ink-800 dark:hover:bg-white/10";
@@ -373,7 +368,7 @@ function SupplierEntryRow({
             {entry.paidNote}
           </p>
         ) : null}
-        <p className="flex items-center gap-x-1.5 text-[10.5px] text-ink-400">
+        <p className="mt-0.5 flex min-h-[28px] items-center gap-x-1.5 text-[10.5px] text-ink-400">
           <span className="whitespace-nowrap">
             Bal{" "}
             <span
@@ -387,30 +382,7 @@ function SupplierEntryRow({
               {balanceText(entry.balanceAfter)}
             </span>
           </span>
-          {onEdit || onUndo ? (
-            <span className="relative z-[2] ml-auto inline-flex shrink-0 items-center gap-1">
-              {onEdit ? (
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-0.5 rounded-md px-1 py-px text-[10.5px] font-bold text-tide-600 transition hover:bg-tide-500/10 dark:text-tide-400"
-                  onClick={onEdit}
-                >
-                  <Pencil className="h-3 w-3" strokeWidth={2.6} />
-                  Edit
-                </button>
-              ) : null}
-              {onUndo ? (
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-0.5 rounded-md px-1 py-px text-[10.5px] font-bold text-rose-600 transition hover:bg-rose-500/10 dark:text-rose-400"
-                  onClick={onUndo}
-                >
-                  <Undo2 className="h-3 w-3" strokeWidth={2.6} />
-                  Undo
-                </button>
-              ) : null}
-            </span>
-          ) : null}
+          <EntryActions onEdit={onEdit} onDelete={onUndo} />
         </p>
       </div>
       <div
@@ -663,7 +635,7 @@ function UndoSupplierPaymentSheet({
         : await api.undoSupplierPayment(ledger.id, entry.paymentId!);
       onUndone(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not undo");
+      setError(err instanceof Error ? err.message : "Could not delete");
       setSaving(false);
     }
   }
@@ -672,11 +644,11 @@ function UndoSupplierPaymentSheet({
     <Sheet labelledBy="undo-supplier-title" busy={saving} onClose={onClose}>
       <div className="mb-3 flex items-start gap-3">
         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400">
-          <Undo2 className="h-5 w-5" />
+          <Trash2 className="h-5 w-5" />
         </div>
         <div className="min-w-0">
           <h2 id="undo-supplier-title" className="font-display text-lg font-bold text-ink-900">
-            {got ? "Undo this purchase?" : "Undo this payment?"}
+            {got ? "Delete this purchase?" : "Delete this payment?"}
           </h2>
           <p className="mt-0.5 text-sm text-ink-500">
             {got
@@ -691,7 +663,7 @@ function UndoSupplierPaymentSheet({
           <span className="font-semibold tabular-nums text-ink-900">{balanceText(ledger.outstanding)}</span>
         </p>
         <p className="mt-1 flex items-center justify-between gap-2">
-          <span className="text-ink-500">Balance after undo</span>
+          <span className="text-ink-500">Balance after delete</span>
           <span className="font-bold tabular-nums text-rose-600 dark:text-rose-400">{balanceText(after)}</span>
         </p>
       </div>
@@ -706,8 +678,8 @@ function UndoSupplierPaymentSheet({
           onClick={() => void undo()}
           disabled={saving}
         >
-          <Undo2 className="h-4 w-4" />
-          {saving ? "Undoing…" : "Undo"}
+          <Trash2 className="h-4 w-4" />
+          {saving ? "Deleting…" : "Delete"}
         </button>
       </div>
     </Sheet>

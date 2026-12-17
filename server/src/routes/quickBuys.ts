@@ -147,6 +147,127 @@ quickBuysRouter.get("/", requireAdmin, async (_req, res, next) => {
   }
 });
 
+const editSchema = z.object({
+  shop: z.enum(QUICK_BUY_SHOPS).optional(),
+  name: z.string().trim().min(2, "Write the accessory name").max(100).optional(),
+  quantity: z.coerce.number().int().min(1, "Quantity must be at least 1").max(200).optional(),
+  pricePerPiece: z.coerce.number().min(0.01, "Write the price per piece").max(10_000_000).optional(),
+});
+
+/**
+ * Owner: change a quick buy: shop, name, quantity, price. Stock and the shop's
+ * ledger follow: units are renamed / moved, extra units are added, or unsold
+ * units removed (sold ones stay, so the quantity can't go below them).
+ */
+quickBuysRouter.patch("/:id", requireAdmin, async (req, res, next) => {
+  try {
+    const parsed = editSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the details" });
+      return;
+    }
+    const buy = await prisma.quickBuy.findUnique({ where: { id: req.params.id } });
+    if (!buy) {
+      res.status(404).json({ error: "Not found" });
+      return;
+    }
+    const input = parsed.data;
+    const updated = await prisma.$transaction(async (tx) => {
+      const name = input.name ?? buy.name;
+      const shop = input.shop ?? buy.shop ?? null;
+      const quantity = input.quantity ?? buy.quantity;
+      const price = input.pricePerPiece !== undefined ? Math.round(input.pricePerPiece * 100) / 100 : buy.pricePerPiece;
+      const supplier = shop ? await upsertSupplierByName(tx, shop) : null;
+      const units = await tx.stockItem.findMany({
+        where: { quickBuyId: buy.id },
+        select: { id: true, status: true },
+        orderBy: { createdAt: "asc" },
+      });
+
+      if (quantity < units.length) {
+        const removable = units.filter((u) => u.status === "AVAILABLE");
+        const remove = units.length - quantity;
+        if (removable.length < remove) {
+          const keep = units.length - removable.length;
+          throw new QuickBuyEditError(`${keep} already sold — the quantity can't go below ${keep}`);
+        }
+        const ids = removable.slice(-remove).map((u) => u.id);
+        await tx.stockItem.deleteMany({ where: { id: { in: ids } } });
+      }
+
+      // The unchanged units follow the new name, shop and price.
+      await tx.stockItem.updateMany({
+        where: { quickBuyId: buy.id },
+        data: {
+          mobileName: name,
+          ...(supplier && shop ? { supplierId: supplier.id, suppliers: JSON.stringify([shop]) } : {}),
+          ...(price ? { purchasePrice: price } : {}),
+        },
+      });
+
+      for (let i = units.length; i < quantity; i += 1) {
+        const unit = await tx.stockItem.create({
+          data: {
+            kind: "ACCESSORY",
+            condition: "NEW",
+            platform: "ACCESSORY",
+            mobileName: name,
+            storage: "",
+            ram: "",
+            color: "",
+            imei: null,
+            serialNumber: null,
+            purchasePrice: price ?? 0,
+            suppliers: JSON.stringify(shop ? [shop] : []),
+            status: "AVAILABLE",
+            quickBuyId: buy.id,
+            supplierId: supplier?.id ?? null,
+            createdByUserId: req.user?.id ?? null,
+            createdByName: req.user?.name ?? null,
+          },
+        });
+        if (buy.purchaseId) {
+          await tx.purchaseItem.create({ data: { purchaseId: buy.purchaseId, stockItemId: unit.id } });
+        }
+      }
+
+      if (buy.purchaseId) {
+        await tx.purchase.updateMany({
+          where: { id: buy.purchaseId },
+          data: {
+            note: `Quick buy: ${name} ×${quantity}`,
+            totalAmount: price ? Math.round(price * quantity * 100) / 100 : 0,
+            ...(supplier ? { supplierId: supplier.id } : {}),
+          },
+        });
+      }
+
+      return tx.quickBuy.update({
+        where: { id: buy.id },
+        data: {
+          name,
+          quantity,
+          shop,
+          ...(input.pricePerPiece !== undefined
+            ? { status: "PRICED", pricePerPiece: price, pricedByName: req.user?.name ?? null, pricedAt: new Date() }
+            : {}),
+        },
+      });
+    });
+    if (updated.status === "PRICED") await deleteOwnerPhotos("QUICK_BUY", buy.id);
+    const photos = updated.status === "PRICED" ? [] : (await photosByOwner("QUICK_BUY", [buy.id])).get(buy.id) ?? [];
+    res.json({ data: serialize(updated, photos) });
+  } catch (error) {
+    if (error instanceof QuickBuyEditError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+});
+
+class QuickBuyEditError extends Error {}
+
 /** Owner: set (or fix) the per-piece price. Sets the cost of every unit. */
 quickBuysRouter.patch("/:id/price", requireAdmin, async (req, res, next) => {
   try {

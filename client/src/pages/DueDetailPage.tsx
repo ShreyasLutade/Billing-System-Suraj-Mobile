@@ -11,7 +11,6 @@ import {
   Lock,
   Phone,
   Trash2,
-  Undo2,
   X,
 } from "lucide-react";
 import clsx from "clsx";
@@ -22,6 +21,7 @@ import { EmptyState, LoadingBlock, BackLink } from "../components/ui";
 import { WhatsAppIcon } from "../components/WhatsAppIcon";
 import { EntryDateIcon, todayIST } from "../components/EntryDateIcon";
 import { CalcAmount, CalcKeypad, evalAmount } from "../components/CalcAmount";
+import { EntryActions } from "../components/EntryActions";
 import { PhotoCountButton, PhotoPicker } from "../components/PhotoPicker";
 import { photoIdsOf, photosBusy, photosFailed, type PhotoDraft } from "../lib/photos";
 import { api, formatINR, round2 } from "../lib/api";
@@ -53,6 +53,11 @@ export function shortDate(value: string) {
 }
 
 /** IST date for an <input type="date"> (YYYY-MM-DD). */
+/** India date of an entry, YYYY-MM-DD. */
+function entryDay(iso: string) {
+  return new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
+
 function inputDate(value: string | null) {
   if (!value) return "";
   return new Date(value).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -91,6 +96,8 @@ export function DueDetailPage() {
   const [sheet, setSheet] = useState<"got" | "gave" | "date" | "delete" | null>(null);
   /** Latest entry the admin is about to undo (confirm sheet open). */
   const [undoing, setUndoing] = useState<Entry | null>(null);
+  /** Entry the admin is editing (the You got / You gave sheet opens filled in). */
+  const [editing, setEditing] = useState<Entry | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
   const showBar = Boolean(isAdmin && data);
@@ -173,8 +180,7 @@ export function DueDetailPage() {
     ? `${products[0]}${products.length > 1 ? ` +${products.length - 1} more` : ""}`
     : null;
   const newestFirst = [...data.entries].reverse();
-  // Only the newest "You gave" / "You got" can be undone (never the bill).
-  const undoableId = newestFirst[0]?.kind !== "bill" ? newestFirst[0]?.id : null;
+  // Every "You gave" / "You got" can be edited or deleted (never the bill itself).
   const backText = from ? backLabel(from) : "Back to dues";
   const reminder = !owes
     ? null
@@ -458,7 +464,8 @@ export function DueDetailPage() {
                   aria-label={`Open bill ${entry.invoiceNumber ?? data.invoiceNumber}`}
                 />
               }
-              onUndo={isAdmin && entry.id === undoableId ? () => setUndoing(entry) : undefined}
+              onUndo={isAdmin && entry.kind !== "bill" ? () => setUndoing(entry) : undefined}
+              onEdit={isAdmin && entry.kind !== "bill" ? () => setEditing(entry) : undefined}
             />
           ))}
         </ol>
@@ -475,7 +482,7 @@ export function DueDetailPage() {
               className={clsx(
                 "fixed z-30 grid grid-cols-2 gap-2",
                 // Hidden (not unmounted) under a sheet so its size stays measured.
-                (sheet || undoing) && "invisible",
+                (sheet || undoing || editing) && "invisible",
                 bar.mobile &&
                   "border-t border-ink-100/80 bg-white/95 px-3 py-2 backdrop-blur dark:bg-surface-elevated/95",
               )}
@@ -522,6 +529,28 @@ export function DueDetailPage() {
             onClose={() => setSheet(null)}
             onSaved={(updated) => {
               setSheet(null);
+              setData(updated);
+            }}
+          />
+        ) : null}
+        {editing && isAdmin && editing.kind === "got" ? (
+          <GotSheet
+            due={data}
+            edit={editing}
+            onClose={() => setEditing(null)}
+            onSaved={async () => {
+              setEditing(null);
+              await load();
+            }}
+          />
+        ) : null}
+        {editing && isAdmin && editing.kind === "gave" ? (
+          <GaveSheet
+            due={data}
+            edit={editing}
+            onClose={() => setEditing(null)}
+            onSaved={(updated) => {
+              setEditing(null);
               setData(updated);
             }}
           />
@@ -606,12 +635,14 @@ function EntryRow({
   productSummary,
   billLink,
   onUndo,
+  onEdit,
 }: {
   entry: Entry;
   due: CustomerDueDetail;
   productSummary: string | null;
   billLink: ReactNode;
   onUndo?: () => void;
+  onEdit?: () => void;
 }) {
   const isBill = entry.kind === "bill";
   const gave = entry.kind !== "got";
@@ -654,7 +685,7 @@ function EntryRow({
             {detail ? <span className="truncate">{detail}</span> : null}
           </p>
         ) : null}
-        <p className="flex flex-wrap items-center gap-x-1.5 text-[10.5px] text-ink-400">
+        <p className="mt-0.5 flex min-h-[28px] flex-wrap items-center gap-x-1.5 text-[10.5px] text-ink-400">
           {isBill ? <span>Bill {formatRupees(entry.billTotal ?? due.billTotal)} ·</span> : null}
           {entry.balanceAfter < -0.005 ? (
             <span>
@@ -672,16 +703,7 @@ function EntryRow({
             </span>
           )}
           {late ? <b className="font-bold text-rose-600 dark:text-rose-400">· {late}</b> : null}
-          {onUndo ? (
-            <button
-              type="button"
-              className="relative z-[2] ml-auto inline-flex items-center gap-0.5 rounded-md px-1 py-px text-[10.5px] font-bold text-rose-600 transition hover:bg-rose-500/10 dark:text-rose-400"
-              onClick={onUndo}
-            >
-              <Undo2 className="h-3 w-3" strokeWidth={2.6} />
-              Undo
-            </button>
-          ) : null}
+          <EntryActions onEdit={onEdit} onDelete={onUndo} />
         </p>
       </div>
       <div
@@ -943,24 +965,29 @@ const METHODS: Array<{ value: PayMethod; label: string }> = [
 /** "You got": amount + Cash / Online / N/A, up to what's pending. */
 function GotSheet({
   due,
+  edit,
   onClose,
   onSaved,
 }: {
   due: CustomerDueDetail;
+  /** Set to change an existing "You got" instead of adding one. */
+  edit?: Entry;
   onClose: () => void;
   onSaved: () => void | Promise<void>;
 }) {
-  const [amount, setAmount] = useState("");
-  const [method, setMethod] = useState<PayMethod | null>(null);
-  const [note, setNote] = useState("");
+  const [amount, setAmount] = useState(edit ? String(edit.amount) : "");
+  const [method, setMethod] = useState<PayMethod | null>(
+    edit && METHODS.some((m) => m.value === edit.method) ? (edit.method as PayMethod) : null,
+  );
+  const [note, setNote] = useState(edit?.note ?? "");
   const [photos, setPhotos] = useState<PhotoDraft[]>([]);
-  const [paidOn, setPaidOn] = useState(todayIST);
+  const [paidOn, setPaidOn] = useState(edit ? entryDay(edit.date) : todayIST);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const value = evalAmount(amount);
   // Any amount: over what's owed is kept as advance (you'll give it back).
-  const left = value !== null && value > 0 ? round2(signedBalance(due) - value) : null;
+  const left = value !== null && value > 0 ? round2(signedBalance(due) + (edit?.amount ?? 0) - value) : null;
 
   async function save() {
     if (value === null || !Number.isFinite(value) || value <= 0) {
@@ -983,6 +1010,16 @@ function GotSheet({
     setError(null);
     try {
       const paid = round2(value);
+      if (edit) {
+        await api.editDuePayment(due.id, edit.id, {
+          amount: paid,
+          method,
+          paidAt: paidOn,
+          note: note.trim() || null,
+        });
+        await onSaved();
+        return;
+      }
       await api.settleDue(due.id, {
         mode: "custom",
         method,
@@ -1002,7 +1039,7 @@ function GotSheet({
     <Sheet labelledBy="due-got-title" busy={saving} onClose={onClose} place="top">
       <SheetHeader
         id="due-got-title"
-        eyebrow="You got"
+        eyebrow={edit ? "Edit · You got" : "You got"}
         eyebrowClass="text-emerald-600 dark:text-emerald-400"
         due={due}
         busy={saving}
@@ -1081,9 +1118,11 @@ function GotSheet({
         />
       </label>
 
-      <div className="mt-2">
-        <PhotoPicker value={photos} onChange={setPhotos} size="sm" disabled={saving} />
-      </div>
+      {edit ? null : (
+        <div className="mt-2">
+          <PhotoPicker value={photos} onChange={setPhotos} size="sm" disabled={saving} />
+        </div>
+      )}
 
       <ErrorNote error={error} />
 
@@ -1102,23 +1141,26 @@ function GotSheet({
 /** "You gave": money given / an amount added without a new bill. */
 function GaveSheet({
   due,
+  edit,
   onClose,
   onSaved,
 }: {
   due: CustomerDueDetail;
+  /** Set to change an existing "You gave" instead of adding one. */
+  edit?: Entry;
   onClose: () => void;
   onSaved: (updated: CustomerDueDetail) => void;
 }) {
-  const [amount, setAmount] = useState("");
-  const [note, setNote] = useState("");
+  const [amount, setAmount] = useState(edit ? String(edit.amount) : "");
+  const [note, setNote] = useState(edit?.note ?? "");
   const [photos, setPhotos] = useState<PhotoDraft[]>([]);
   const [dueDate, setDueDate] = useState(inputDate(due.settled ? null : due.dueDate));
-  const [givenOn, setGivenOn] = useState(todayIST);
+  const [givenOn, setGivenOn] = useState(edit ? entryDay(edit.date) : todayIST);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const value = evalAmount(amount);
-  const after = value !== null && value > 0 ? round2(signedBalance(due) + value) : null;
+  const after = value !== null && value > 0 ? round2(signedBalance(due) - (edit?.amount ?? 0) + value) : null;
 
   async function save() {
     if (value === null || !Number.isFinite(value) || value <= 0) {
@@ -1136,13 +1178,20 @@ function GaveSheet({
     setSaving(true);
     setError(null);
     try {
-      const { data: updated } = await api.addDueCharge(due.id, {
-        amount: round2(value),
-        note: note.trim() || null,
-        dueDate: dueDate || null,
-        givenAt: givenOn,
-        photoIds: photoIdsOf(photos),
-      });
+      const { data: updated } = edit
+        ? await api.editDueCharge(due.id, edit.id, {
+            amount: round2(value),
+            note: note.trim() || null,
+            dueDate: dueDate || null,
+            givenAt: givenOn,
+          })
+        : await api.addDueCharge(due.id, {
+            amount: round2(value),
+            note: note.trim() || null,
+            dueDate: dueDate || null,
+            givenAt: givenOn,
+            photoIds: photoIdsOf(photos),
+          });
       onSaved(updated);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save");
@@ -1154,7 +1203,7 @@ function GaveSheet({
     <Sheet labelledBy="due-gave-title" busy={saving} onClose={onClose} place="top">
       <SheetHeader
         id="due-gave-title"
-        eyebrow="You gave"
+        eyebrow={edit ? "Edit · You gave" : "You gave"}
         eyebrowClass="text-rose-600 dark:text-rose-400"
         due={due}
         busy={saving}
@@ -1228,9 +1277,11 @@ function GaveSheet({
         </label>
       </div>
 
-      <div className="mt-2">
-        <PhotoPicker value={photos} onChange={setPhotos} size="sm" disabled={saving} />
-      </div>
+      {edit ? null : (
+        <div className="mt-2">
+          <PhotoPicker value={photos} onChange={setPhotos} size="sm" disabled={saving} />
+        </div>
+      )}
 
       <ErrorNote error={error} />
 
@@ -1342,7 +1393,7 @@ function UndoSheet({
         : await api.undoDueCharge(due.id, entry.id);
       onUndone(updated);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not undo");
+      setError(err instanceof Error ? err.message : "Could not delete");
       setSaving(false);
     }
   }
@@ -1351,11 +1402,11 @@ function UndoSheet({
     <Sheet labelledBy="undo-entry-title" busy={saving} onClose={onClose}>
       <div className="mb-3 flex items-start gap-3">
         <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400">
-          <Undo2 className="h-5 w-5" />
+          <Trash2 className="h-5 w-5" />
         </div>
         <div className="min-w-0">
           <h2 id="undo-entry-title" className="font-display text-lg font-bold text-ink-900">
-            {got ? "Undo this payment?" : "Undo this entry?"}
+            {got ? "Delete this payment?" : "Delete this entry?"}
           </h2>
           <p className="mt-0.5 text-sm text-ink-500">
             {what}
@@ -1370,7 +1421,7 @@ function UndoSheet({
           <span className="font-semibold tabular-nums text-ink-900">{balanceText(balanceNow)}</span>
         </p>
         <p className="mt-1 flex items-center justify-between gap-2">
-          <span className="text-ink-500">Balance after undo</span>
+          <span className="text-ink-500">Balance after delete</span>
           <span
             className={clsx(
               "font-bold tabular-nums",
@@ -1400,8 +1451,8 @@ function UndoSheet({
           onClick={() => void undo()}
           disabled={saving}
         >
-          <Undo2 className="h-4 w-4" />
-          {saving ? "Undoing…" : "Undo"}
+          <Trash2 className="h-4 w-4" />
+          {saving ? "Deleting…" : "Delete"}
         </button>
       </div>
     </Sheet>

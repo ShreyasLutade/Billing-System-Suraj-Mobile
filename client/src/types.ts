@@ -705,6 +705,8 @@ export type SupplierLedger = {
     paymentId: string | null;
     purchaseId: string | null;
     gotId: string | null;
+    /** Can be edited or deleted */
+    editable?: boolean;
     balanceAfter: number;
   }>;
 };

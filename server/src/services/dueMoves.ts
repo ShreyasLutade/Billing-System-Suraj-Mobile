@@ -113,14 +113,9 @@ export async function undoBillPayment(tx: Tx, billId: string, paymentId: string)
   if (!bill) throw new DueMoveError("Bill not found");
   const payment = bill.duePayments.find((p) => p.id === paymentId);
   if (!payment) throw new DueMoveError("Payment not found");
-  const laterCharge = await tx.dueCharge.findFirst({
-    where: { billId: bill.id, givenAt: { gt: payment.paidAt } },
-    select: { id: true },
-  });
-  if (bill.duePayments.at(-1)?.id !== payment.id || laterCharge) {
-    throw new DueMoveError("Only the latest entry can be undone");
-  }
-  const previous = bill.duePayments.at(-2) ?? null;
+  const isLatest = bill.duePayments.at(-1)?.id === payment.id;
+  // Whatever payment is left newest becomes "the last payment" again.
+  const previous = [...bill.duePayments].reverse().find((p) => p.id !== payment.id) ?? null;
   // Signed: undoing a payment that left an advance just shrinks it.
   const balance = round((bill.dueSettled ? 0 : bill.dueAmount) + payment.amount);
   const cleared = Math.abs(balance) < 0.005;
@@ -153,7 +148,7 @@ export async function undoBillPayment(tx: Tx, billId: string, paymentId: string)
       dueSettled: cleared,
       dueSettledMethod: previous?.method ?? null,
       dueSettledAt: previous?.paidAt ?? null,
-      dueDate: payment.dueDateBefore ?? bill.dueDate,
+      dueDate: isLatest ? (payment.dueDateBefore ?? bill.dueDate) : bill.dueDate,
       cashAmount,
       onlineAmount,
       cardAmount,
@@ -218,12 +213,8 @@ export async function undoBillCharge(tx: Tx, billId: string, chargeId: string) {
   const charge = bill.dueCharges.find((c) => c.id === chargeId);
   if (!charge) throw new DueMoveError("Entry not found");
   const lastPayment = bill.duePayments.at(-1);
-  if (
-    bill.dueCharges.at(-1)?.id !== charge.id ||
-    (lastPayment && lastPayment.paidAt > charge.givenAt)
-  ) {
-    throw new DueMoveError("Only the latest entry can be undone");
-  }
+  const isLatest =
+    bill.dueCharges.at(-1)?.id === charge.id && !(lastPayment && lastPayment.paidAt > charge.givenAt);
   const pending = bill.dueSettled ? 0 : bill.dueAmount;
   const left = round(pending - charge.amount);
   const cleared = Math.abs(left) < 0.005;
@@ -237,10 +228,58 @@ export async function undoBillCharge(tx: Tx, billId: string, chargeId: string) {
         left <= 0.005
           ? false
           : bill.cashAmount + bill.onlineAmount + bill.cardAmount + bill.financeAmount > 0,
-      dueDate: charge.dueDateBefore,
+      ...(isLatest ? { dueDate: charge.dueDateBefore } : {}),
       ...(cleared && lastPayment
         ? { dueSettledMethod: lastPayment.method, dueSettledAt: lastPayment.paidAt }
         : {}),
     },
+  });
+}
+
+/** Edit a "You got": take the old one back, then record it again with the new details. */
+export async function editBillPayment(
+  tx: Tx,
+  billId: string,
+  paymentId: string,
+  input: { amount: number; method: string; paidAt: Date | null; note: string | null },
+) {
+  const old = await tx.duePayment.findFirst({ where: { id: paymentId, billId } });
+  if (!old) throw new DueMoveError("Payment not found");
+  if (old.groupId) {
+    const parts = await tx.duePayment.count({ where: { groupId: old.groupId } });
+    if (parts > 1) {
+      throw new DueMoveError("This payment was split over several bills. Delete it and add it again.");
+    }
+  }
+  await undoBillPayment(tx, billId, paymentId);
+  const bill = await tx.bill.findUniqueOrThrow({ where: { id: billId } });
+  await payBill(tx, bill, {
+    id: old.id,
+    amount: input.amount,
+    method: input.method,
+    paidAt: input.paidAt ?? old.paidAt,
+    note: input.note,
+    groupId: old.groupId,
+  });
+}
+
+/** Edit a "You gave": take the old one back, then record it again with the new details. */
+export async function editBillCharge(
+  tx: Tx,
+  billId: string,
+  chargeId: string,
+  input: { amount: number; note: string | null; givenAt: Date | null; dueDate: Date | null },
+) {
+  const old = await tx.dueCharge.findFirst({ where: { id: chargeId, billId } });
+  if (!old) throw new DueMoveError("Entry not found");
+  await undoBillCharge(tx, billId, chargeId);
+  const bill = await tx.bill.findUniqueOrThrow({ where: { id: billId } });
+  await addBillCharge(tx, bill, {
+    id: old.id,
+    amount: input.amount,
+    note: input.note,
+    givenAt: input.givenAt ?? old.givenAt,
+    dueDate: input.dueDate,
+    createdByName: old.createdByName,
   });
 }

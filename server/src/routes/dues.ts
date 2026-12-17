@@ -20,6 +20,8 @@ import {
   DueMoveError,
   addBillCharge,
   payBill,
+  editBillCharge,
+  editBillPayment,
   undoBillCharge,
   undoBillPayment,
 } from "../services/dueMoves";
@@ -716,9 +718,8 @@ duesRouter.patch("/:id/settle", requireAdmin, async (req, res, next) => {
 });
 
 /**
- * Undo the latest payment received on a due: the amount goes back to the
- * pending due and comes off the bill's cash / online / card total. Only the
- * newest payment can be undone, so the balances in the history stay right.
+ * Delete a payment received on a due: the amount goes back to the
+ * pending due and comes off the bill's cash / online / card total.
  */
 duesRouter.delete(
   "/:id/payments/:paymentId",
@@ -796,7 +797,89 @@ duesRouter.post("/:id/charges", requireAdmin, async (req, res, next) => {
   }
 });
 
-/** Undo the latest "You gave" (only while nothing came after it). */
+const editPaymentSchema = z.object({
+  amount: z.number().positive().max(100_000_000),
+  method: z.enum(["cash", "online", "card", "na"]),
+  paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  note: z.string().trim().max(200).optional().nullable(),
+});
+const editChargeSchema = z.object({
+  amount: z.number().positive().max(10_000_000),
+  note: z.string().trim().max(200).optional().nullable(),
+  dueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  givenAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+});
+
+/** Day (YYYY-MM-DD, IST) → when it happened; same day as before keeps the old time. */
+function movedAt(value: string | null | undefined, old?: Date | null): Date | null {
+  if (!value) return null;
+  if (old && istDateString(old) === value) return old;
+  const today = istDateString(new Date());
+  if (value >= today) return new Date();
+  return new Date(`${value}T12:00:00.000+05:30`);
+}
+
+/** Edit any "You got" (amount, Cash / Online / N/A, date, note). */
+duesRouter.put("/:id/payments/:paymentId", requireAdmin, async (req, res, next) => {
+  try {
+    const parsed = editPaymentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Enter the amount you got" });
+      return;
+    }
+    const old = await prisma.duePayment.findFirst({
+      where: { id: req.params.paymentId, billId: req.params.id },
+      select: { paidAt: true },
+    });
+    await prisma.$transaction((tx) =>
+      editBillPayment(tx, req.params.id, req.params.paymentId, {
+        amount: parsed.data.amount,
+        method: parsed.data.method,
+        paidAt: movedAt(parsed.data.paidAt, old?.paidAt),
+        note: parsed.data.note?.trim() || null,
+      }),
+    );
+    res.json({ data: await getCustomerDue(req.params.id) });
+  } catch (error) {
+    if (error instanceof DueMoveError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+});
+
+/** Edit any "You gave" (amount, date, note, collect-by date). */
+duesRouter.put("/:id/charges/:chargeId", requireAdmin, async (req, res, next) => {
+  try {
+    const parsed = editChargeSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Enter the amount you gave" });
+      return;
+    }
+    const old = await prisma.dueCharge.findFirst({
+      where: { id: req.params.chargeId, billId: req.params.id },
+      select: { givenAt: true },
+    });
+    await prisma.$transaction((tx) =>
+      editBillCharge(tx, req.params.id, req.params.chargeId, {
+        amount: parsed.data.amount,
+        note: parsed.data.note?.trim() || null,
+        givenAt: movedAt(parsed.data.givenAt, old?.givenAt),
+        dueDate: parsed.data.dueDate ? parseDateInput(parsed.data.dueDate) : null,
+      }),
+    );
+    res.json({ data: await getCustomerDue(req.params.id) });
+  } catch (error) {
+    if (error instanceof DueMoveError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
+});
+
+/** Delete a "You gave" (any entry, not only the newest). */
 duesRouter.delete("/:id/charges/:chargeId", requireAdmin, async (req, res, next) => {
   try {
     await prisma.$transaction((tx) => undoBillCharge(tx, req.params.id, req.params.chargeId));

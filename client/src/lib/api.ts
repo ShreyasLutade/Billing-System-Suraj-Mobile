@@ -261,6 +261,11 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ pricePerPiece }),
     }),
+  editQuickBuy: (id: string, payload: { shop?: string; name?: string; quantity?: number; pricePerPiece?: number }) =>
+    request<{ data: QuickBuyEntry }>(`/quick-buys/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }),
   listAddOns: () => request<{ data: AddOnGroup[] }>(`/quick-buys/add-ons`),
   /** Admin: total repairing cost of a phone (0 clears it). */
   setRepairCost: (stockItemId: string, payload: { repairCost: number; repairNote?: string | null }) =>
@@ -1056,7 +1061,26 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify({ dueDate }),
     }),
-  /** Undo the latest payment received on a due (admin). */
+  /** Edit any payment received on a due (admin). */
+  editDuePayment: (
+    id: string,
+    paymentId: string,
+    payload: { amount: number; method: "cash" | "online" | "card" | "na"; paidAt?: string | null; note?: string | null },
+  ) =>
+    request<{ data: CustomerDueDetail }>(
+      `/dues/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}`,
+      { method: "PUT", body: JSON.stringify(payload) },
+    ),
+  editDueCharge: (
+    id: string,
+    chargeId: string,
+    payload: { amount: number; note?: string | null; dueDate?: string | null; givenAt?: string | null },
+  ) =>
+    request<{ data: CustomerDueDetail }>(
+      `/dues/${encodeURIComponent(id)}/charges/${encodeURIComponent(chargeId)}`,
+      { method: "PUT", body: JSON.stringify(payload) },
+    ),
+  /** Delete a payment received on a due (admin). */
   undoDuePayment: (id: string, paymentId: string) =>
     request<{ data: CustomerDueDetail }>(
       `/dues/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}`,

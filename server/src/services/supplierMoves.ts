@@ -96,12 +96,10 @@ export async function recordSupplierPayment(
 
 /** Undo the newest payment (one made from Dues): its purchases go back to unpaid. */
 export async function undoSupplierPayment(tx: Tx, supplierId: string, paymentId: string) {
-  const latest = await tx.supplierPayment.findFirst({
-    where: { supplierId },
-    orderBy: [{ paidAt: "desc" }, { createdAt: "desc" }],
-  });
-  if (!latest || latest.id !== paymentId) {
-    throw new SupplierMoveError(400, "Only the latest payment can be changed");
+  // Any payment can be undone: it takes back exactly what it applied.
+  const latest = await tx.supplierPayment.findFirst({ where: { id: paymentId, supplierId } });
+  if (!latest) {
+    throw new SupplierMoveError(404, "Payment not found");
   }
   if (latest.appliedJson === null || latest.purchaseId) {
     throw new SupplierMoveError(400, "This payment was made before Undo existed. Edit the purchase instead.");
@@ -153,11 +151,10 @@ export async function recordSupplierGot(
 /** Remove the newest purchase by amount; payments that cleared it become advance again. */
 export async function undoSupplierGot(tx: Tx, supplierId: string, gotId: string) {
   const latest = await tx.purchase.findFirst({
-    where: { supplierId, note: { startsWith: SUPPLIER_GOT_PREFIX } },
-    orderBy: [{ purchaseDate: "desc" }, { createdAt: "desc" }],
+    where: { id: gotId, supplierId, note: { startsWith: SUPPLIER_GOT_PREFIX } },
   });
-  if (!latest || latest.id !== gotId) {
-    throw new SupplierMoveError(400, "Only the latest purchase added here can be changed");
+  if (!latest) {
+    throw new SupplierMoveError(404, "Purchase not found");
   }
   const totalPaise = toPaise(latest.totalAmount);
   const paidPaise = latest.paidAt ? totalPaise : Math.min(toPaise(latest.paidAmount), totalPaise);

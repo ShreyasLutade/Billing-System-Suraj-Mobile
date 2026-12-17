@@ -10,6 +10,8 @@ import { getPersonDue, personDues, personPhone } from "../services/personDue";
 import {
   DueMoveError,
   addBillCharge,
+  editBillCharge,
+  editBillPayment,
   payBill,
   undoBillCharge,
   undoBillPayment,
@@ -215,7 +217,101 @@ duePersonRouter.post("/:pid/charges", requireAdmin, async (req, res, next) => {
   }
 });
 
-/** Undo the newest "You got" (all its parts, if it was split over bills). */
+const editPaymentSchema = z.object({
+  amount: z.number().positive().max(100_000_000),
+  method: z.enum(["cash", "online", "card", "na"]),
+  paidAt: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable(),
+  note: z.string().trim().max(200).optional().nullable(),
+});
+
+/** Same day as before keeps the old time (so the order of entries holds). */
+function movedAt(value: string | null | undefined, old: Date | null | undefined): Date | null {
+  if (!value) return null;
+  if (old && istDateString(old) === value) return old;
+  return entryDate(value);
+}
+
+/** Edit any "You got" (one that was split over several bills can only be deleted). */
+duePersonRouter.put("/:pid/payments/:entryId", requireAdmin, async (req, res, next) => {
+  try {
+    const parsed = editPaymentSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Enter the amount you got" });
+      return;
+    }
+    const dues = await personDues(phoneOf(req), true);
+    const parts = await prisma.duePayment.findMany({
+      where: {
+        billId: { in: dues.map((d) => d.id) },
+        OR: [{ id: req.params.entryId }, { groupId: req.params.entryId }],
+      },
+      select: { id: true, billId: true, paidAt: true },
+    });
+    if (!parts.length) {
+      res.status(404).json({ error: "Payment not found" });
+      return;
+    }
+    if (parts.length > 1) {
+      res.status(400).json({ error: "This payment was split over several bills. Delete it and add it again." });
+      return;
+    }
+    const part = parts[0];
+    const paidAt = movedAt(parsed.data.paidAt, part.paidAt);
+    if (parsed.data.paidAt && !paidAt) {
+      res.status(400).json({ error: "The date can't be in the future" });
+      return;
+    }
+    await prisma.$transaction((tx) =>
+      editBillPayment(tx, part.billId, part.id, {
+        amount: parsed.data.amount,
+        method: parsed.data.method,
+        paidAt,
+        note: parsed.data.note?.trim() || null,
+      }),
+    );
+    await sendPerson(req, res);
+  } catch (error) {
+    if (!fail(error, res)) next(error);
+  }
+});
+
+/** Edit any "You gave". */
+duePersonRouter.put("/:pid/charges/:chargeId", requireAdmin, async (req, res, next) => {
+  try {
+    const parsed = giveSchema.omit({ photoIds: true }).safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Enter the amount you gave" });
+      return;
+    }
+    const dues = await personDues(phoneOf(req), true);
+    const charge = await prisma.dueCharge.findFirst({
+      where: { id: req.params.chargeId, billId: { in: dues.map((d) => d.id) } },
+      select: { id: true, billId: true, givenAt: true },
+    });
+    if (!charge) {
+      res.status(404).json({ error: "Entry not found" });
+      return;
+    }
+    const givenAt = movedAt(parsed.data.givenAt, charge.givenAt);
+    if (parsed.data.givenAt && !givenAt) {
+      res.status(400).json({ error: "The date can't be in the future" });
+      return;
+    }
+    await prisma.$transaction((tx) =>
+      editBillCharge(tx, charge.billId, charge.id, {
+        amount: parsed.data.amount,
+        note: parsed.data.note?.trim() || null,
+        givenAt,
+        dueDate: parsed.data.dueDate ? midday(parsed.data.dueDate) : null,
+      }),
+    );
+    await sendPerson(req, res);
+  } catch (error) {
+    if (!fail(error, res)) next(error);
+  }
+});
+
+/** Delete any "You got" (all its parts, if it was split over bills). */
 duePersonRouter.delete("/:pid/payments/:entryId", requireAdmin, async (req, res, next) => {
   try {
     const dues = await personDues(phoneOf(req), true);
@@ -239,7 +335,7 @@ duePersonRouter.delete("/:pid/payments/:entryId", requireAdmin, async (req, res,
   }
 });
 
-/** Undo the newest "You gave". */
+/** Delete any "You gave". */
 duePersonRouter.delete("/:pid/charges/:chargeId", requireAdmin, async (req, res, next) => {
   try {
     const dues = await personDues(phoneOf(req), true);

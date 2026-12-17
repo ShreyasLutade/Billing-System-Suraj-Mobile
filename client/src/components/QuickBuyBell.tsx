@@ -3,12 +3,12 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import clsx from "clsx";
 import { format, isToday } from "date-fns";
-import { Bell, Check, Loader2, Pencil, Sparkles, X } from "lucide-react";
+import { Bell, Check, Loader2, Minus, Pencil, Plus, Sparkles, X } from "lucide-react";
 import { api } from "../lib/api";
 import { formatRupees } from "../lib/dueStatus";
 import type { QuickBuyEntry } from "../types";
 import { PhotoImg, PhotoViewer } from "./PhotoPicker";
-import { QUICK_BUY_EVENT } from "./QuickBuy";
+import { QUICK_BUY_EVENT, QUICK_BUY_SHOPS } from "./QuickBuy";
 
 const GOLD = "linear-gradient(135deg,#FFE27A 0%,#FFB020 55%,#E8870C 100%)";
 
@@ -153,6 +153,18 @@ function PurchasesDrawer({ onClose, onChanged }: { onClose: () => void; onChange
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load, zoom]);
 
+  const [editing, setEditing] = useState<QuickBuyEntry | null>(null);
+
+  /** After an edit: keep the entry in the right list (pending until it has a price). */
+  function edited(entry: QuickBuyEntry) {
+    if (entry.status === "PRICED") {
+      priced(entry);
+      return;
+    }
+    setPending((list) => (list ?? []).map((e) => (e.id === entry.id ? entry : e)));
+    onChanged();
+  }
+
   function priced(entry: QuickBuyEntry) {
     setPending((list) => (list ?? []).filter((e) => e.id !== entry.id));
     setHistory((list) => [entry, ...list.filter((e) => e.id !== entry.id)]);
@@ -234,7 +246,7 @@ function PurchasesDrawer({ onClose, onChanged }: { onClose: () => void; onChange
                       exit={{ opacity: 0, x: 90, scale: 0.94 }}
                       transition={{ type: "spring", stiffness: 300, damping: 30 }}
                     >
-                      <PriceCard entry={entry} onPriced={priced} onZoom={setZoom} />
+                      <PriceCard entry={entry} onPriced={priced} onZoom={setZoom} onEdit={setEditing} />
                     </motion.li>
                   ))}
                 </AnimatePresence>
@@ -249,7 +261,7 @@ function PurchasesDrawer({ onClose, onChanged }: { onClose: () => void; onChange
                 <AnimatePresence initial={false}>
                   {history.map((entry) => (
                     <motion.li key={entry.id} layout initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: "spring", stiffness: 300, damping: 30 }}>
-                      <HistoryRow entry={entry} onPriced={priced} onZoom={setZoom} />
+                      <HistoryRow entry={entry} onZoom={setZoom} onEdit={setEditing} />
                     </motion.li>
                   ))}
                 </AnimatePresence>
@@ -258,6 +270,19 @@ function PurchasesDrawer({ onClose, onChanged }: { onClose: () => void; onChange
           ) : null}
         </div>
       </motion.aside>
+      <AnimatePresence>
+        {editing ? (
+          <QuickBuyEditSheet
+            key={editing.id}
+            entry={editing}
+            onClose={() => setEditing(null)}
+            onSaved={(e) => {
+              setEditing(null);
+              edited(e);
+            }}
+          />
+        ) : null}
+      </AnimatePresence>
       <AnimatePresence>{zoom ? <PhotoViewer key="zoom" ids={[zoom]} start={0} onClose={() => setZoom(null)} /> : null}</AnimatePresence>
     </motion.div>,
     document.body,
@@ -348,7 +373,7 @@ function PriceEditor({ entry, onPriced, autoFocus, onCancel }: { entry: QuickBuy
   );
 }
 
-function PriceCard({ entry, onPriced, onZoom }: { entry: QuickBuyEntry; onPriced: (e: QuickBuyEntry) => void; onZoom: (id: string) => void }) {
+function PriceCard({ entry, onPriced, onZoom, onEdit }: { entry: QuickBuyEntry; onPriced: (e: QuickBuyEntry) => void; onZoom: (id: string) => void; onEdit: (e: QuickBuyEntry) => void }) {
   return (
     <div className="rounded-[22px] bg-white p-3 shadow-[0_12px_28px_-18px_rgba(11,18,32,0.5)] ring-1 ring-ink-100/70 dark:bg-surface-elevated dark:ring-[rgb(var(--color-line))]">
       <div className="flex items-center gap-3">
@@ -362,6 +387,9 @@ function PriceCard({ entry, onPriced, onZoom }: { entry: QuickBuyEntry; onPriced
         <span className="shrink-0 rounded-full px-3 py-1 font-display text-[14px] font-extrabold text-[#2A1A00] shadow-[0_6px_14px_-8px_rgba(232,135,12,0.9)]" style={{ background: GOLD }}>
           × {entry.quantity}
         </span>
+        <button type="button" onClick={() => onEdit(entry)} aria-label={`Edit ${entry.name}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gradient-to-b from-ink-900/[0.07] to-ink-900/[0.03] text-ink-700 ring-1 ring-ink-900/10 transition active:scale-90 hover:bg-ink-900/10">
+          <Pencil className="h-4 w-4" strokeWidth={2.4} />
+        </button>
       </div>
       <div className="mt-3">
         <PriceEditor entry={entry} onPriced={onPriced} />
@@ -370,49 +398,193 @@ function PriceCard({ entry, onPriced, onZoom }: { entry: QuickBuyEntry; onPriced
   );
 }
 
-function HistoryRow({ entry, onPriced, onZoom }: { entry: QuickBuyEntry; onPriced: (e: QuickBuyEntry) => void; onZoom: (id: string) => void }) {
-  const [editing, setEditing] = useState(false);
+function HistoryRow({ entry, onZoom, onEdit }: { entry: QuickBuyEntry; onZoom: (id: string) => void; onEdit: (e: QuickBuyEntry) => void }) {
   const total = (entry.pricePerPiece ?? 0) * entry.quantity;
   return (
-    <div className="rounded-[18px] border border-ink-100/80 bg-white/75 p-2.5 dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated/70">
-      <div className="flex items-center gap-3">
-        {entry.photoIds.length ? (
-          <Thumb entry={entry} size={46} onZoom={onZoom} />
-        ) : (
-          <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full bg-emerald-500/12 text-emerald-600">
-            <Check className="h-[18px] w-[18px]" strokeWidth={3} />
-          </span>
-        )}
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-bold text-ink-900">{entry.name}</p>
-          <p className="truncate text-[11.5px] text-ink-500">
-            {entry.quantity} × {formatRupees(entry.pricePerPiece ?? 0)} · {entry.shop ? `${entry.shop} · ` : ""}{entry.addedByName || "Staff"} · {when(entry.createdAt)}
-          </p>
-        </div>
-        <div className="flex shrink-0 flex-col items-end">
-          <span className="font-display text-[15px] font-bold tabular-nums text-emerald-600">{formatRupees(total)}</span>
-          <button type="button" onClick={() => setEditing((v) => !v)} className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-bold text-ink-500 hover:text-ink-800">
-            <Pencil className="h-3 w-3" /> Edit
-          </button>
-        </div>
+    <div className="flex items-center gap-3 rounded-[18px] border border-ink-100/80 bg-white/75 p-2.5 dark:border-[rgb(var(--color-line))] dark:bg-surface-elevated/70">
+      {entry.photoIds.length ? (
+        <Thumb entry={entry} size={46} onZoom={onZoom} />
+      ) : (
+        <span className="grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full bg-emerald-500/12 text-emerald-600">
+          <Check className="h-[18px] w-[18px]" strokeWidth={3} />
+        </span>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[14px] font-bold text-ink-900">{entry.name}</p>
+        <p className="truncate text-[11.5px] text-ink-500">
+          {entry.quantity} × {formatRupees(entry.pricePerPiece ?? 0)} · {entry.shop ? `${entry.shop} · ` : ""}{entry.addedByName || "Staff"} · {when(entry.createdAt)}
+        </p>
       </div>
-      <AnimatePresence initial={false}>
-        {editing ? (
-          <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
-            <div className="pt-2.5">
-              <PriceEditor
-                entry={entry}
-                autoFocus
-                onCancel={() => setEditing(false)}
-                onPriced={(e) => {
-                  setEditing(false);
-                  onPriced(e);
-                }}
-              />
-            </div>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+      <div className="flex shrink-0 flex-col items-end gap-1">
+        <span className="font-display text-[15px] font-bold tabular-nums text-emerald-600">{formatRupees(total)}</span>
+        <button type="button" onClick={() => onEdit(entry)} aria-label={`Edit ${entry.name}`} className="inline-flex h-[24px] items-center gap-1 rounded-full bg-gradient-to-b from-ink-900/[0.07] to-ink-900/[0.03] px-2.5 text-[11px] font-bold text-ink-700 ring-1 ring-ink-900/10 transition active:scale-95">
+          <Pencil className="h-3 w-3" strokeWidth={2.6} /> Edit
+        </button>
+      </div>
     </div>
+  );
+}
+
+/* ---------------- Edit sheet ---------------- */
+
+/** Change shop, name, quantity and price of a quick buy; stock and the shop's ledger follow. */
+function QuickBuyEditSheet({ entry, onClose, onSaved }: { entry: QuickBuyEntry; onClose: () => void; onSaved: (e: QuickBuyEntry) => void }) {
+  const [shop, setShop] = useState<string | null>(entry.shop ?? null);
+  const [name, setName] = useState(entry.name);
+  const [qtyText, setQtyText] = useState(String(entry.quantity));
+  const [priceText, setPriceText] = useState(entry.pricePerPiece ? String(entry.pricePerPiece) : "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const qty = Math.max(0, Math.min(200, Number(qtyText) || 0));
+  const price = Number(priceText);
+  const hasPrice = Number.isFinite(price) && price > 0;
+  const changed =
+    shop !== (entry.shop ?? null) || name.trim() !== entry.name || qty !== entry.quantity || (hasPrice && price !== (entry.pricePerPiece ?? 0));
+  const ready = name.trim().length >= 2 && qty >= 1 && Boolean(shop) && changed;
+
+  async function save() {
+    if (!ready || saving || !shop) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const { data } = await api.editQuickBuy(entry.id, {
+        shop,
+        name: name.trim(),
+        quantity: qty,
+        ...(hasPrice ? { pricePerPiece: price } : {}),
+      });
+      onSaved(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not save");
+      setSaving(false);
+    }
+  }
+
+  const step = (d: number) => setQtyText(String(Math.max(1, Math.min(200, (qty || 1) + d))));
+
+  return createPortal(
+    <motion.div className="fixed inset-0 z-[90] flex items-end justify-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <button type="button" aria-label="Close" className="absolute inset-0 bg-[#050B16]/60 backdrop-blur-[3px]" onClick={onClose} />
+      <motion.div
+        role="dialog"
+        aria-label="Edit quick buy"
+        className="relative w-full max-w-md overflow-hidden rounded-t-[30px] bg-gradient-to-b from-[#16233D] to-[#0B1220] pb-[max(1rem,env(safe-area-inset-bottom))] text-white shadow-[0_-20px_60px_-10px_rgba(0,0,0,0.6)]"
+        initial={{ y: "100%" }}
+        animate={{ y: 0 }}
+        exit={{ y: "100%" }}
+        transition={{ type: "spring", stiffness: 260, damping: 30 }}
+      >
+        <span aria-hidden className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-[#FFB020]/20 blur-3xl" />
+        <div className="relative px-5 pt-3">
+          <span className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-white/25" />
+          <div className="flex items-center justify-between">
+            <div className="min-w-0">
+              <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-[#FFC53D]">Edit</p>
+              <h2 className="truncate font-display text-[22px] font-bold leading-tight">Quick buy</h2>
+            </div>
+            <button type="button" onClick={onClose} aria-label="Close" className="grid h-9 w-9 shrink-0 appearance-none place-items-center rounded-full border-0 bg-[#243452] p-0 text-white">
+              <X className="h-4 w-4" strokeWidth={2.6} />
+            </button>
+          </div>
+        </div>
+
+        <div className="relative space-y-3.5 px-5 pb-1 pt-4">
+          <div>
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-white/55">Bought from</p>
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              {QUICK_BUY_SHOPS.map((label) => {
+                const on = shop === label;
+                return (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={() => setShop(label)}
+                    aria-pressed={on}
+                    className={clsx(
+                      "flex h-11 items-center justify-center gap-1.5 rounded-2xl text-[14px] font-extrabold transition active:scale-[0.97]",
+                      on ? "text-[#2A1A00] shadow-[0_10px_22px_-10px_rgba(255,176,32,0.95)]" : "border border-white/10 bg-white/[0.06] text-white/75",
+                    )}
+                    style={on ? { background: GOLD } : undefined}
+                  >
+                    {on ? <Check className="h-4 w-4" strokeWidth={3.4} /> : null}
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <label className="block">
+            <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-white/55">Name</span>
+            <input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              maxLength={100}
+              autoComplete="off"
+              className="mt-1.5 h-12 w-full rounded-2xl border border-white/10 bg-white/[0.06] px-3.5 text-[16px] font-semibold text-white outline-none transition focus:border-[#FFC53D]/70 focus:shadow-[0_0_0_4px_rgba(255,197,61,0.12)]"
+            />
+          </label>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <div>
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-white/55">Quantity</span>
+              <div className="mt-1.5 flex h-12 items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.05] p-1">
+                <button type="button" onClick={() => step(-1)} aria-label="One less" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white/10 text-white active:scale-90">
+                  <Minus className="h-4 w-4" strokeWidth={2.8} />
+                </button>
+                <input
+                  inputMode="numeric"
+                  value={qtyText}
+                  onChange={(e) => setQtyText(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                  aria-label="Quantity"
+                  className="h-10 min-w-0 flex-1 bg-transparent text-center font-display text-[20px] font-bold tabular-nums outline-none"
+                />
+                <button type="button" onClick={() => step(1)} aria-label="One more" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[#2A1A00] active:scale-90" style={{ background: GOLD }}>
+                  <Plus className="h-4 w-4" strokeWidth={3} />
+                </button>
+              </div>
+            </div>
+            <label className="block">
+              <span className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-white/55">Price each</span>
+              <span className="mt-1.5 flex h-12 items-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] pl-1.5 pr-3 transition focus-within:border-[#5CE0AE] focus-within:shadow-[0_0_0_4px_rgba(92,224,174,0.15)]">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/10 font-display text-[16px] font-bold text-[#5CE0AE]">₹</span>
+                <input
+                  inputMode="decimal"
+                  value={priceText}
+                  onChange={(e) => setPriceText(e.target.value.replace(/[^0-9.]/g, "").slice(0, 9))}
+                  placeholder="—"
+                  aria-label="Price each"
+                  className="min-w-0 flex-1 bg-transparent font-display text-[20px] font-bold tabular-nums outline-none placeholder:text-white/25"
+                />
+              </span>
+            </label>
+          </div>
+
+          <div className="flex items-center justify-between rounded-2xl bg-white/[0.06] px-4 py-2.5 text-[13px] font-semibold text-white/70">
+            <span className="tabular-nums">{qty} × {hasPrice ? formatRupees(price) : "—"}</span>
+            <span className={clsx("font-display text-[18px] font-bold tabular-nums", hasPrice ? "text-[#5CE0AE]" : "text-white/30")}>{hasPrice ? formatRupees(price * qty) : "Total"}</span>
+          </div>
+
+          {error ? <p className="rounded-xl bg-rose-500/15 px-3 py-2 text-[12.5px] font-semibold text-rose-200">{error}</p> : null}
+
+          <motion.button
+            type="button"
+            whileTap={ready ? { scale: 0.98 } : undefined}
+            disabled={!ready || saving}
+            onClick={() => void save()}
+            className={clsx(
+              "flex h-[54px] w-full items-center justify-center gap-2 rounded-2xl text-[16px] font-extrabold transition",
+              ready ? "text-[#2A1A00] shadow-[0_14px_30px_-10px_rgba(232,135,12,0.9)]" : "bg-white/10 text-white/40",
+            )}
+            style={ready ? { background: GOLD } : undefined}
+          >
+            {saving ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" strokeWidth={3.2} />}
+            {changed ? "Save changes" : "No changes yet"}
+          </motion.button>
+        </div>
+      </motion.div>
+    </motion.div>,
+    document.body,
   );
 }
