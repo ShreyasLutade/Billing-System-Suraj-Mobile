@@ -50,6 +50,7 @@ function purchaseConditionLabel(purchase: Purchase) {
 function toEditUnit(item: PurchaseStockRef, purchase: Purchase): StockItem {
   return {
     id: item.id,
+    kind: item.kind === "ACCESSORY" || item.platform === "ACCESSORY" ? "ACCESSORY" : "MOBILE",
     condition: unitCondition(item, purchase),
     platform: item.platform === "ANDROID" ? "ANDROID" : "IOS",
     mobileName: item.mobileName,

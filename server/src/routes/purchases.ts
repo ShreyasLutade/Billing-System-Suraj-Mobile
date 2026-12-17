@@ -134,6 +134,7 @@ const stockItemSelect = {
   purchasePrice: true,
   status: true,
   platform: true,
+  kind: true,
   condition: true,
 } as const;
 

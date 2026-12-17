@@ -540,6 +540,7 @@ export type PurchaseStockRef = {
   storage?: string;
   ram?: string;
   platform?: string;
+  kind?: string | null;
   condition?: string;
   soldBillId?: string | null;
   soldInvoiceNumber?: string | null;

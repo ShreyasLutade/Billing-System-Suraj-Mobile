@@ -480,6 +480,7 @@ suppliersRouter.get("/:id", async (req, res, next) => {
                     storage: true,
                     ram: true,
                     platform: true,
+                    kind: true,
                     condition: true,
                   },
                 },
