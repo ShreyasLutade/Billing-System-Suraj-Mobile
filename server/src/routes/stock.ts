@@ -796,12 +796,12 @@ stockRouter.post("/", async (req, res, next) => {
 const updateStockSchema = z
   .object({
     mobileName: z.string().trim().min(2, "Mobile name is required").max(100),
-    platform: z.enum(["IOS", "ANDROID"]),
+    platform: z.enum(["IOS", "ANDROID"]).optional().default("IOS"),
     /** NEW | USED — omit to keep the unit's current condition. */
     condition: z.enum(["NEW", "USED"]).optional(),
-    storage: z.string().trim().min(1, "Storage is required").max(30),
+    storage: z.string().trim().max(30).optional().default(""),
     ram: z.string().trim().max(30).optional().default(""),
-    color: z.string().trim().min(1, "Color is required").max(40),
+    color: z.string().trim().max(40).optional().default(""),
     purchasePrice: z.coerce
       .number({ invalid_type_error: "Purchase price is required" })
       .positive("Purchase price must be greater than 0"),
@@ -833,13 +833,6 @@ const updateStockSchema = z
     }
     const imei = cleanId(data.imei);
     const serial = cleanId(data.serialNumber);
-    if (!imei && !serial) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Enter IMEI or serial number",
-        path: ["imei"],
-      });
-    }
     if (imei && imei.length < 8) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -929,7 +922,21 @@ stockRouter.patch("/:id", requireAdmin, async (req, res, next) => {
     }
 
     const data = parsed.data;
-    const imei = cleanId(data.imei) || null;
+    const isAcc = existing.kind === "ACCESSORY";
+    if (!isAcc) {
+      const need = !data.storage.trim()
+        ? "Storage is required"
+        : !data.color.trim()
+          ? "Color is required"
+          : !cleanId(data.imei) && !cleanId(data.serialNumber)
+            ? "Enter IMEI or serial number"
+            : null;
+      if (need) {
+        res.status(400).json({ error: need });
+        return;
+      }
+    }
+    const imei = isAcc ? null : cleanId(data.imei) || null;
     const serialNumber = cleanId(data.serialNumber) || null;
 
     if (imei) {
@@ -970,12 +977,12 @@ stockRouter.patch("/:id", requireAdmin, async (req, res, next) => {
 
     const mobileName = data.mobileName.trim();
     const purchasePrice = data.purchasePrice;
-    const platform = data.platform;
-    const storage = normalizeCapacity(data.storage);
+    const platform = isAcc ? "ACCESSORY" : data.platform;
+    const storage = isAcc ? "" : normalizeCapacity(data.storage);
     const ram =
       platform === "ANDROID" ? normalizeCapacity(data.ram || "") : "";
-    const color = data.color.trim();
-    const condition = data.condition ?? existing.condition;
+    const color = isAcc ? "" : data.color.trim();
+    const condition = isAcc ? "NEW" : (data.condition ?? existing.condition);
 
     const result = await prisma.$transaction(async (tx) => {
       const item = await tx.stockItem.update({

@@ -50,6 +50,7 @@ export function EditStockUnitModal({
   onSaved: (item: StockItem) => void;
   onDeleted?: (id: string) => void;
 }) {
+  const acc = unit.kind === "ACCESSORY";
   const [platform, setPlatform] = useState<"IOS" | "ANDROID">(
     unit.platform === "ANDROID" ? "ANDROID" : "IOS",
   );
@@ -124,25 +125,25 @@ export function EditStockUnitModal({
   async function save() {
     const name = mobileName.trim();
     const price = Number(purchasePrice);
-    const nextImei = imei.replace(/\s+/g, "").trim();
+    const nextImei = acc ? "" : imei.replace(/\s+/g, "").trim();
     const nextSerial = serialNumber.replace(/\s+/g, "").trim();
     const nextStorage = storage.trim();
     const nextRam = platform === "ANDROID" ? ram.trim() : "";
     const nextColor = color.trim();
 
     if (name.length < 2) {
-      setError("Enter the mobile name");
+      setError(acc ? "Enter the accessory name" : "Enter the mobile name");
       return;
     }
-    if (!nextStorage) {
+    if (!acc && !nextStorage) {
       setError("Select a mobile with storage from the list");
       return;
     }
-    if (platform === "ANDROID" && !nextRam) {
+    if (!acc && platform === "ANDROID" && !nextRam) {
       setError("Select a mobile with RAM from the list");
       return;
     }
-    if (!nextColor) {
+    if (!acc && !nextColor) {
       setError("Enter the color");
       return;
     }
@@ -150,7 +151,7 @@ export function EditStockUnitModal({
       setError("Enter a purchase price greater than 0");
       return;
     }
-    if (!nextImei && !nextSerial) {
+    if (!acc && !nextImei && !nextSerial) {
       setError("Enter IMEI or serial number");
       return;
     }
@@ -273,7 +274,7 @@ export function EditStockUnitModal({
 
           <div className="space-y-2 [@media(max-height:720px)]:space-y-1.5">
             {/* OS and condition share a row so the dialog fits phone screens. */}
-            <div className="grid grid-cols-2 gap-2">
+            {!acc ? <div className="grid grid-cols-2 gap-2">
               <div className="min-w-0">
                 <span className="label required">OS</span>
                 <div className="inline-flex w-full gap-0.5 rounded-[10px] bg-[#EBEDF1] p-0.5 dark:bg-surface-muted">
@@ -320,12 +321,22 @@ export function EditStockUnitModal({
                   ))}
                 </div>
               </div>
-            </div>
+            </div> : null}
 
             <div>
               <label className="label required" htmlFor="edit-stock-name">
-                Mobile name
+                {acc ? "Accessory name" : "Mobile name"}
               </label>
+              {acc ? (
+                <input
+                  id="edit-stock-name"
+                  className="field"
+                  value={mobileName}
+                  onChange={(event) => setMobileName(event.target.value)}
+                  disabled={busy}
+                  required
+                />
+              ) : (
               <MobileNameSearch
                 id="edit-stock-name"
                 platform={platform}
@@ -351,10 +362,11 @@ export function EditStockUnitModal({
                   }
                 }}
               />
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <div>
+              {!acc ? <div>
                 <label className="label required" htmlFor="edit-stock-color">
                   Color
                 </label>
@@ -367,7 +379,7 @@ export function EditStockUnitModal({
                   placeholder="e.g. Black"
                   required
                 />
-              </div>
+              </div> : null}
 
               <div>
                 <label className="label required" htmlFor="edit-stock-price">
@@ -389,7 +401,7 @@ export function EditStockUnitModal({
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <div>
+              {!acc ? <div>
                 <label className="label required" htmlFor="edit-stock-imei">
                   IMEI
                 </label>
@@ -405,7 +417,7 @@ export function EditStockUnitModal({
                   />
                   <ImeiScanFieldButton disabled={busy} onScan={setImei} />
                 </ScanFieldShell>
-              </div>
+              </div> : null}
 
               <div>
                 <label className="label" htmlFor="edit-stock-serial">
@@ -418,7 +430,7 @@ export function EditStockUnitModal({
                     value={serialNumber}
                     onChange={(event) => setSerialNumber(event.target.value)}
                     disabled={busy}
-                    placeholder="Optional if IMEI is set"
+                    placeholder={acc ? "Optional" : "Optional if IMEI is set"}
                   />
                   <SerialScanFieldButton
                     disabled={busy}
