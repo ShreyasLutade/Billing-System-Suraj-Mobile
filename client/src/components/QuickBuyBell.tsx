@@ -492,7 +492,7 @@ function QuickBuyEditSheet({ entry, onClose, onSaved }: { entry: QuickBuyEntry; 
         <div className="relative space-y-3.5 px-5 pb-1 pt-4">
           <div>
             <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-white/55">Bought from</p>
-            <div className="mt-1.5 grid grid-cols-2 gap-2">
+            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
               {QUICK_BUY_SHOPS.map((label) => {
                 const on = shop === label;
                 return (
@@ -502,12 +502,11 @@ function QuickBuyEditSheet({ entry, onClose, onSaved }: { entry: QuickBuyEntry; 
                     onClick={() => setShop(label)}
                     aria-pressed={on}
                     className={clsx(
-                      "flex h-11 items-center justify-center gap-1.5 rounded-2xl text-[14px] font-extrabold transition active:scale-[0.97]",
+                      "flex h-11 items-center justify-center whitespace-nowrap rounded-2xl px-1 text-[12.5px] font-extrabold transition active:scale-[0.97]",
                       on ? "text-[#2A1A00] shadow-[0_10px_22px_-10px_rgba(255,176,32,0.95)]" : "border border-white/10 bg-white/[0.06] text-white/75",
                     )}
                     style={on ? { background: GOLD } : undefined}
                   >
-                    {on ? <Check className="h-4 w-4" strokeWidth={3.4} /> : null}
                     {label}
                   </button>
                 );

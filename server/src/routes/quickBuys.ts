@@ -13,7 +13,7 @@ import { PhotoError, attachPhotos, cleanPhotoIds, deleteOwnerPhotos, photosByOwn
  */
 export const quickBuysRouter = Router();
 
-export const QUICK_BUY_SHOPS = ["Pankaj Shopee", "Babu Mobile"] as const;
+export const QUICK_BUY_SHOPS = ["Pankaj Shopee", "Babu Mobile", "Tally"] as const;
 
 const createSchema = z.object({
   shop: z.enum(QUICK_BUY_SHOPS, { errorMap: () => ({ message: "Pick the shop" }) }),
