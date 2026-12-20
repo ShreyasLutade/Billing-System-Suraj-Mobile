@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
 import { AlertTriangle, ChevronRight, Loader2, TrendingDown, TrendingUp, Users } from "lucide-react";
 import { accApi, type AccAnalytics, type PeriodQuery } from "./accApi";
@@ -11,6 +11,19 @@ export function AccAnalyticsPage() {
   const [period, setPeriod] = useState<PeriodQuery>({ period: "month" });
   const [data, setData] = useState<AccAnalytics | null>(null);
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const go = (kind: string) => {
+    const q = new URLSearchParams({ period: period.period });
+    if (period.from) q.set("from", period.from);
+    if (period.to) q.set("to", period.to);
+    navigate(`/acc/analytics/view/${kind}?${q}`);
+  };
+  const tap = (kind: string) => ({
+    role: "link" as const,
+    tabIndex: 0,
+    onClick: () => go(kind),
+    onKeyDown: (e: React.KeyboardEvent) => e.key === "Enter" && go(kind),
+  });
 
   useEffect(() => {
     if (period.period === "custom" && (!period.from || !period.to)) return;
@@ -51,7 +64,7 @@ export function AccAnalyticsPage() {
       ) : (
         <div className={clsx(loading && "is-stale")}>
           <div className="acc-kpis">
-            <div className="is-main">
+            <div className="is-main is-tap" {...tap("sales")}>
               <small>Total sales</small>
               <b>{inr(t.revenue)}</b>
               <em>
@@ -65,28 +78,28 @@ export function AccAnalyticsPage() {
                 )}
               </em>
             </div>
-            <div>
+            <div className="is-tap" {...tap("profit")}>
               <small>Profit</small>
               <b className="is-green">{inr(t.profit)}</b>
               <em>{t.margin}% margin</em>
             </div>
-            <div>
+            <div className="is-tap" {...tap("bills")}>
               <small>Bills</small>
               <b>{t.bills}</b>
               <em>avg {inr(t.avgBill)}</em>
             </div>
-            <div>
+            <div className="is-tap" {...tap("pieces")}>
               <small>Pieces sold</small>
               <b>{t.pieces}</b>
             </div>
-            <div>
+            <div className="is-tap" {...tap("collected")}>
               <small>Collected</small>
               <b className="is-green">{inr(t.cash + t.online + t.collected)}</b>
               <em>
                 cash {inr(t.cash)} · UPI {inr(t.online)}
               </em>
             </div>
-            <div>
+            <div className="is-tap" {...tap("credit")}>
               <small>Credit given</small>
               <b className="is-red">{inr(t.creditGiven)}</b>
               <em>dues received {inr(t.collected)}</em>

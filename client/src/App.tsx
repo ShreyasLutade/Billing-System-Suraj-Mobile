@@ -47,6 +47,7 @@ import { AccSuppliersPage, AccStockInPage } from "./acc/AccSuppliersPage";
 import { AccSalesPage } from "./acc/AccSalesPage";
 import { AccDuesPage, AccCustomerPage } from "./acc/AccDuesPage";
 import { AccAnalyticsPage } from "./acc/AccAnalyticsPage";
+import { AccAnalyticsDetailPage } from "./acc/AccAnalyticsDetailPage";
 import { AccOldDuePage } from "./acc/AccOldDuePage";
 import { AccPendingCostPage } from "./acc/AccPendingCostPage";
 import { AccCustomerStatsPage } from "./acc/AccCustomerStatsPage";
@@ -110,6 +111,7 @@ export default function App() {
                       <Route element={<RequireAdmin />}>
                         <Route path="analytics" element={<AccAnalyticsPage />} />
                         <Route path="analytics/customers" element={<AccCustomerStatsPage />} />
+                        <Route path="analytics/view/:kind" element={<AccAnalyticsDetailPage />} />
                       </Route>
                       <Route path="*" element={<Navigate to="/acc" replace />} />
                     </Route>

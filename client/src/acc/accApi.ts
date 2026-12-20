@@ -503,7 +503,7 @@ export const accApi = {
     post<{ checked: number; changed: number; products: AccProduct[] }>("/acc/stock-check", { items, note }),
 
   createSale: (body: SaleInput) => post<AccSale>("/acc/sales", body),
-  listSales: (q: PeriodQuery & { kind?: AccSaleKind | ""; q?: string; scope?: AccSaleSearchScope; customerId?: string; void?: boolean }) =>
+  listSales: (q: PeriodQuery & { kind?: AccSaleKind | ""; q?: string; scope?: AccSaleSearchScope; customerId?: string; void?: boolean; limit?: number }) =>
     apiRequest<{ data: { sales: AccSale[]; summary: AccSalesSummary; label: string } }>(`/acc/sales${qs(q)}`),
   /** New promised date (yyyy-mm-dd) for all of a customer's unpaid bills. */
   setDueDate: (customerId: string, dueDate: string) =>
@@ -594,6 +594,9 @@ export const accApi = {
   }) => post<{ id: string; productIds?: string[] }>("/acc/purchases", body),
 
   analytics: (q: PeriodQuery) => apiRequest<{ data: AccAnalytics }>(`/acc/analytics${qs(q)}`),
+  /** Dues received from customers in the period. */
+  analyticsPayments: (q: PeriodQuery) =>
+    apiRequest<{ data: Array<{ id: string; amount: number; method: string; paidAt: string; customerId: string; shop: string }> }>(`/acc/analytics/payments${qs(q)}`),
   customerStats: () => apiRequest<{ data: AccCustomerStat[] }>("/acc/analytics/customers"),
   loans: () => apiRequest<{ data: LenderRow[] }>("/acc/loans"),
   loan: (id: string) => apiRequest<{ data: LenderDetail }>(`/acc/loans/${id}`),

@@ -236,6 +236,31 @@ accAnalyticsRouter.get("/analytics", async (req, res, next) => {
 });
 
 /** Every wholesale customer with what they bought, how often and when they last bought. */
+/** Dues received from customers in the period (the "Collected" card detail). */
+accAnalyticsRouter.get("/analytics/payments", async (req, res, next) => {
+  try {
+    const range = accRange(req.query, "month");
+    const rows = await prisma.accPayment.findMany({
+      where: { ...(range.filter ? { paidAt: range.filter } : {}), NOT: { method: "DISCOUNT" } },
+      select: { id: true, amount: true, method: true, paidAt: true, customer: { select: { id: true, name: true, shopName: true } } },
+      orderBy: { paidAt: "desc" },
+      take: 2000,
+    });
+    res.json({
+      data: rows.map((r) => ({
+        id: r.id,
+        amount: round2(r.amount),
+        method: r.method,
+        paidAt: r.paidAt.toISOString(),
+        customerId: r.customer.id,
+        shop: r.customer.shopName || r.customer.name,
+      })),
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 accAnalyticsRouter.get("/analytics/customers", async (_req, res, next) => {
   try {
     const [customers, sales, balances] = await Promise.all([
