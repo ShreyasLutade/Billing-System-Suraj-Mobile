@@ -4,19 +4,14 @@ import { endOfDayIST, istDateString, startOfDayIST } from "./ist";
 
 /**
  * Accessories shop: a separate counter (quick retail + wholesale on credit).
- * Every admin of the Babu shop can open it, plus these logins. Set
- * ACCESSORIES_SHOP_PHONES="7038006342,7581817575" to let more staff in.
+ * Every login except repair-shop-only accounts can open it.
  */
 /** Godown / shop split is on for every login. */
 export const godownAllowed = (user?: { phone?: string } | null) => Boolean(user);
 
-export const ACC_PHONES = (process.env.ACCESSORIES_SHOP_PHONES || "7038006342")
-  .split(",")
-  .map((phone) => phone.trim())
-  .filter(Boolean);
-
+/** Every login except repair-shop-only accounts can open the accessories shop. Admin-only actions stay behind admin checks. */
 export function canUseAccessories(user: { phone: string; role: string; repairShop: string | null } | undefined) {
-  return Boolean(user && !user.repairShop && (user.role === "ADMIN" || ACC_PHONES.includes(user.phone)));
+  return Boolean(user && !user.repairShop);
 }
 
 export function requireAccessories(req: Request, res: Response, next: NextFunction) {

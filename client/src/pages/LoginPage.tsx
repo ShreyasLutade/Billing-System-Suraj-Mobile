@@ -10,6 +10,7 @@ import {
 } from "../components/SectionGate";
 import { api } from "../lib/api";
 import { useTheme } from "../theme/ThemeContext";
+import { typedPhone } from "../lib/phone";
 
 /** Babu Mobile mark — "BM" with a soft shadow, a yellow dot and signal waves. */
 function BabuMark({ className }: { className?: string }) {
@@ -350,7 +351,7 @@ export function LoginPage() {
                   placeholder="10-digit mobile number"
                   value={phone}
                   onChange={(e) => {
-                    const next = e.target.value.replace(/\D/g, "").slice(0, 10);
+                    const next = typedPhone(e.target.value);
                     setPhone(next);
                     clearAuthError();
                     if (phoneError && next.length === 10) setPhoneError(null);
@@ -571,7 +572,7 @@ export function LoginPage() {
                     placeholder="10-digit mobile"
                     value={phone}
                     onChange={(e) => {
-                      const next = e.target.value.replace(/\D/g, "").slice(0, 10);
+                      const next = typedPhone(e.target.value);
                       setPhone(next);
                       clearAuthError();
                       if (phoneError && next.length === 10) setPhoneError(null);

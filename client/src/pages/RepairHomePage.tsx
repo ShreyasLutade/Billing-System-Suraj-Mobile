@@ -29,6 +29,7 @@ import { compressImage, formatBytes } from "../lib/imageCompress";
 import { formatRupees, platformLabel } from "../lib/repair";
 import type { RepairJob, RepairPlatform } from "../types";
 import "../styles/repairIntake.css";
+import { typedPhone } from "../lib/phone";
 
 /* New repair intake: customer → phone → problem & delivery, then photos and
    optional extras. One fixed button on phones, a side panel on laptops. */
@@ -486,7 +487,7 @@ export function RepairHomePage() {
                 placeholder="Mobile number"
                 aria-label="Customer mobile number"
                 value={form.customerPhone}
-                onChange={(event) => set("customerPhone", event.target.value.replace(/\D/g, "").slice(0, 10))}
+                onChange={(event) => set("customerPhone", typedPhone(event.target.value))}
               />
               {form.customerPhone.length === 10 ? <Check className="ri-ok" aria-hidden /> : null}
             </div>

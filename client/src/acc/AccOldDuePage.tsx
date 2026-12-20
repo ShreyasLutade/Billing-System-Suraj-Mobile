@@ -6,6 +6,7 @@ import { BackLink } from "../components/ui";
 import { accApi, type AccCustomerRow } from "./accApi";
 import { GroupPicker } from "./AccGroups";
 import { completePhone, errorText, inr, toast } from "./shared";
+import { typedPhone } from "../lib/phone";
 
 /**
  * Old dues from Tally: name, mobile, pending amount and (optionally) the
@@ -99,7 +100,7 @@ export function AccOldDuePage() {
         <div className="acc-form-grid">
           <label className="acc-field">
             <span>Mobile number *</span>
-            <input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={13} required autoFocus />
+            <input inputMode="tel" value={phone} onChange={(e) => setPhone(typedPhone(e.target.value))} required autoFocus />
           </label>
           <label className="acc-field">
             <span>Name *</span>

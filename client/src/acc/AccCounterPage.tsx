@@ -22,6 +22,7 @@ import {
   useAccCatalog,
 } from "./shared";
 import { CoverFinder } from "./AccCovers";
+import { typedPhone } from "../lib/phone";
 
 /**
  * Counter: quick retail billing. Favourite products sit in tiles by
@@ -950,7 +951,7 @@ function CheckoutSheet({
           </label>
           <label className="acc-field">
             <span>Phone</span>
-            <input inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={10} />
+            <input inputMode="tel" value={phone} onChange={(e) => setPhone(typedPhone(e.target.value))} />
           </label>
         </div>
       </details>
@@ -1165,7 +1166,7 @@ function DueShopSheet({ open, onClose, onPick }: { open: boolean; onClose: () =>
               </label>
               <label className="acc-field">
                 <span>Mobile <i className="acc-opt">optional</i></span>
-                <input inputMode="tel" maxLength={10} value={phone} onChange={(e) => setPhone(e.target.value)} autoComplete="off" />
+                <input inputMode="tel" value={phone} onChange={(e) => setPhone(typedPhone(e.target.value))} autoComplete="off" />
               </label>
             </div>
             <div className="acc-field">

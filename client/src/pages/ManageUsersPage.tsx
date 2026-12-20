@@ -23,6 +23,7 @@ import {
 } from "../components/ui";
 import { api } from "../lib/api";
 import type { ManagedUser } from "../types";
+import { typedPhone } from "../lib/phone";
 
 /**
  * Admin-only list of every login — shop admins, staff and the repair-only
@@ -559,7 +560,7 @@ function AddUserModal({
             <input
               value={phone}
               onChange={(event) =>
-                setPhone(event.target.value.replace(/\D/g, "").slice(0, 10))
+                setPhone(typedPhone(event.target.value))
               }
               inputMode="numeric"
               className="mt-1.5 w-full rounded-xl border border-ink-100 bg-white px-3 py-2.5 text-sm outline-none focus:border-tide-400 dark:border-white/10 dark:bg-white/5"

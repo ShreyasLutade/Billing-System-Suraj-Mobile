@@ -66,6 +66,7 @@ import {
   GivenWithPhonePicker,
   ReceivedWithPhoneNote,
 } from "../components/UsedPhoneAccessories";
+import { typedPhone } from "../lib/phone";
 
 type DraftItem = BillItem & {
   key: string;
@@ -2477,7 +2478,7 @@ export function CreateBillPage() {
                       maxLength={10}
                       value={customerPhone}
                       onChange={(e) => {
-                        const next = e.target.value.replace(/\D/g, "").slice(0, 10);
+                        const next = typedPhone(e.target.value);
                         setCustomerPhone(next);
                         if (phoneError && next.length === 10) setPhoneError(null);
                       }}

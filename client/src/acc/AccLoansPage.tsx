@@ -6,6 +6,7 @@ import { BackLink } from "../components/ui";
 import { textMatch } from "../lib/textMatch";
 import { accApi, type LenderDetail, type LenderRow, type LoanEntry, type LoanSummary } from "./accApi";
 import { Empty, Sheet, errorText, inr, shortDate, toast, todayInput } from "./shared";
+import { typedPhone } from "../lib/phone";
 
 /* ---------------- small pieces ---------------- */
 
@@ -257,7 +258,7 @@ function LenderSheet({
           <span>Mobile number</span>
           <input
             value={phone}
-            onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+            onChange={(e) => setPhone(typedPhone(e.target.value))}
             inputMode="numeric"
             placeholder="10 digits"
             onKeyDown={(e) => enterNext(e, save)}

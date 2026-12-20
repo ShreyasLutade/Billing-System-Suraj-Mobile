@@ -36,6 +36,7 @@ import { RepairPhoto } from "../components/RepairPhoto";
 import { DangerConfirmModal, RECYCLE_BIN_DAYS } from "../components/RemoveConfirmModals";
 import type { RepairJob, RepairOutcome, RepairPaymentMethod } from "../types";
 import "../styles/repairJob.css";
+import { typedPhone } from "../lib/phone";
 
 /* Job sheet: one screen that walks the repairman through
    Received → Repaired / Not fixed → Delivered / Returned. */
@@ -873,7 +874,7 @@ export function RepairJobPage() {
                   placeholder="10-digit number"
                   value={pickup.phone}
                   onChange={(event) =>
-                    setPickup((current) => ({ ...current, phone: event.target.value.replace(/\D/g, "").slice(0, 10) }))
+                    setPickup((current) => ({ ...current, phone: typedPhone(event.target.value) }))
                   }
                 />
                 {missingNote("pickupPhone")}

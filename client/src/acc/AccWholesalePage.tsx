@@ -16,6 +16,7 @@ import {
 } from "./accApi";
 import { GroupPicker, useGroups } from "./AccGroups";
 import { Sheet, StockBadge, completePhone, errorText, inr, newRef, plural, refreshCatalog, shortDate, toast, todayInput, useAccCatalog } from "./shared";
+import { typedPhone } from "../lib/phone";
 
 /**
  * Wholesale bill: a shop buys in bulk, usually on credit. Pick (or add) the
@@ -1466,7 +1467,7 @@ export function CustomerForm({
         {shopSearch ? shopField : null}
         <label className="acc-field">
           <span>Mobile *</span>
-          <input ref={phoneInputRef} inputMode="tel" value={form.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={13} required autoFocus={!shopSearch} />
+          <input ref={phoneInputRef} inputMode="tel" value={form.phone} onChange={(e) => set({ phone: typedPhone(e.target.value) })} required autoFocus={!shopSearch} />
         </label>
         {shopSearch ? null : shopField}
         <label className="acc-field">

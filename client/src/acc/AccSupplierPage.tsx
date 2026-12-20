@@ -11,6 +11,7 @@ import { DangerConfirmModal } from "../components/RemoveConfirmModals";
 import { useAuth } from "../auth/AuthContext";
 import { accApi, type AccSupplier, type AccSupplierDetail } from "./accApi";
 import { Empty, PdfButton, Segmented, Sheet, completePhone, errorText, inr, plural, refreshCatalog, shortDate, toast, todayInput } from "./shared";
+import { typedPhone } from "../lib/phone";
 
 type Tab = "statement" | "purchases" | "payments";
 type Method = "CASH" | "UPI";
@@ -515,7 +516,7 @@ function EditSupplierSheet({
           </label>
           <label className="acc-field">
             <span>Mobile *</span>
-            <input inputMode="tel" value={form.phone} onChange={(e) => set({ phone: e.target.value })} maxLength={14} placeholder="10-digit mobile" />
+            <input inputMode="tel" value={form.phone} onChange={(e) => set({ phone: typedPhone(e.target.value) })} placeholder="10-digit mobile" />
           </label>
           <label className="acc-field">
             <span>City / area</span>

@@ -143,5 +143,4 @@ the mobile shop's data is untouched).
   count corrections and history. **Dues** by group with ageing, payments, statements.
 - PDFs on Stock, Sales, Dues (group-wise), customer statement, Suppliers and Analytics.
 
-Every admin of the Babu shop can open it (repair-shop logins cannot). To let staff logins
-in too, list them in `ACCESSORIES_SHOP_PHONES="7038006342,7581817575"` on the server.
+Every login can open it, except repair-shop-only accounts. Admin-only actions stay behind admin checks.

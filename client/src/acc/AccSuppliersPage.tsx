@@ -13,6 +13,7 @@ import {
   type AccSupplier,
   type AccSupplierInput,
 } from "./accApi";
+import { typedPhone } from "../lib/phone";
 import {
   CategoryIcon,
   Empty,
@@ -413,8 +414,7 @@ function SupplierFields({
             data-stock-supplier-phone
             inputMode="tel"
             value={value.phone}
-            onChange={(e) => set({ phone: e.target.value })}
-            maxLength={14}
+            onChange={(e) => set({ phone: typedPhone(e.target.value) })}
             placeholder="10-digit mobile"
           />
         </label>
