@@ -51,7 +51,8 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
   const [shop, setShop] = useState<string | null>(null);
   const [name, setName] = useState("");
   const [qtyText, setQtyText] = useState("1");
-  const [names, setNames] = useState<string[]>([]);
+  const [names, setNames] = useState<{ name: string; inStock: number; lastPrice: number; lastSupplier: string | null }[]>([]);
+  const [picked, setPicked] = useState(false);
   const [phase, setPhase] = useState<"form" | "saving" | "done">("form");
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState<{ name: string; qty: number } | null>(null);
@@ -63,7 +64,7 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
   const qty = Math.max(0, Math.min(200, parseInt(qtyText, 10) || 0));
 
   useEffect(() => {
-    api.listAccessoryNames().then(({ data }) => setNames(data)).catch(() => undefined);
+    api.listAccessoryDetails().then(({ data }) => setNames(data)).catch(() => undefined);
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
     window.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -108,11 +109,11 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
 
   const trimmed = name.trim();
   const suggestions = useMemo(() => {
-    if (!names.length) return [];
+    if (!names.length || !trimmed) return [];
     const q = trimmed.toLowerCase();
-    return names
-      .filter((n) => n.toLowerCase() !== q && (!q || n.toLowerCase().includes(q)))
-      .slice(0, 6);
+    const starts = names.filter((n) => n.name.toLowerCase().startsWith(q));
+    const rest = names.filter((n) => !n.name.toLowerCase().startsWith(q) && n.name.toLowerCase().includes(q));
+    return [...starts, ...rest].slice(0, 4);
   }, [names, trimmed]);
 
   const ready = Boolean(shop) && shot?.status === "done" && trimmed.length >= 2 && qty >= 1;
@@ -138,6 +139,7 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
     idRef.current = undefined;
     setShot(null);
     setName("");
+    setPicked(false);
     setQtyText("1");
     setSaved(null);
     setError(null);
@@ -305,7 +307,10 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
               <input
                 id="qb-name"
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setPicked(false);
+                }}
                 placeholder="e.g. Type-C cable"
                 autoComplete="off"
                 className="mt-1.5 h-[52px] w-full rounded-2xl border border-white/10 bg-white/[0.06] px-3.5 text-[16px] font-semibold text-white outline-none transition placeholder:font-normal placeholder:text-white/30 focus:border-[#FFC53D]/70 focus:bg-white/[0.09] focus:shadow-[0_0_0_4px_rgba(255,197,61,0.12)]"
@@ -313,20 +318,46 @@ export function QuickBuySheet({ onClose }: { onClose: () => void }) {
             </div>
           </div>
 
-          {suggestions.length ? (
-            <div className="-mx-5 mt-2.5 flex gap-1.5 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none]">
-              {suggestions.map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  onClick={() => setName(n)}
-                  className="shrink-0 whitespace-nowrap rounded-full border border-white/10 bg-white/[0.06] px-3 py-1 text-[12px] font-semibold text-white/80 transition hover:border-[#FFC53D]/60 hover:text-white"
-                >
-                  {n}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <AnimatePresence initial={false}>
+            {suggestions.length && !picked ? (
+              <motion.div
+                key="sugg"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.18 }}
+                className="overflow-hidden"
+              >
+                <ul className="mt-2.5 divide-y divide-white/[0.07] overflow-hidden rounded-2xl border border-white/10 bg-white/[0.05]">
+                  {suggestions.map((n) => (
+                    <li key={n.name}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setName(n.name);
+                          setPicked(true);
+                        }}
+                        className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition active:bg-white/10"
+                      >
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[14.5px] font-bold text-white">{n.name}</span>
+                          <span className="mt-0.5 block truncate text-[11.5px] font-medium text-white/50">
+                            {n.inStock > 0 ? `${n.inStock} in stock` : "Out of stock"}
+                            {n.lastSupplier ? ` · ${n.lastSupplier}` : ""}
+                          </span>
+                        </span>
+                        {n.lastPrice > 0 ? (
+                          <span className="shrink-0 rounded-full bg-[#FFC53D]/15 px-2.5 py-1 text-[12px] font-extrabold text-[#FFC53D]">
+                            ₹{Math.round(n.lastPrice).toLocaleString("en-IN")}
+                          </span>
+                        ) : null}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
 
           {/* Quantity */}
           <div className="mt-3.5 flex items-center gap-2.5">

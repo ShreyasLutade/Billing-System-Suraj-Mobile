@@ -531,6 +531,10 @@ export const api = {
   },
   listAccessoryNames: () =>
     request<{ data: string[] }>("/stock/accessory-names"),
+  listAccessoryDetails: () =>
+    request<{
+      data: { name: string; inStock: number; lastPrice: number; lastSupplier: string | null }[];
+    }>("/stock/accessory-names?detail=1"),
   createAccessories: (payload: {
     name: string;
     purchasePrice: number;

@@ -264,8 +264,49 @@ stockRouter.get("/export", async (req, res, next) => {
 });
 
 /** Distinct accessory names for typeahead suggestions. */
-stockRouter.get("/accessory-names", async (_req, res, next) => {
+stockRouter.get("/accessory-names", async (req, res, next) => {
   try {
+    if (req.query.detail === "1") {
+      // Per name: how many are in stock and what the latest one cost / came from.
+      const items = await prisma.stockItem.findMany({
+        where: { kind: "ACCESSORY" },
+        select: {
+          mobileName: true,
+          status: true,
+          purchasePrice: true,
+          supplier: { select: { name: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 3000,
+      });
+      const byName = new Map<
+        string,
+        { name: string; inStock: number; lastPrice: number; lastSupplier: string | null }
+      >();
+      for (const item of items) {
+        const name = item.mobileName.trim();
+        if (!name) continue;
+        const key = name.toLowerCase();
+        let row = byName.get(key);
+        if (!row) {
+          row = {
+            name,
+            inStock: 0,
+            lastPrice: item.purchasePrice,
+            lastSupplier: item.supplier?.name ?? null,
+          };
+          byName.set(key, row);
+        }
+        if (row.lastPrice <= 0 && item.purchasePrice > 0) row.lastPrice = item.purchasePrice;
+        if (item.status === "AVAILABLE") row.inStock += 1;
+      }
+      res.json({
+        data: [...byName.values()].sort((a, b) =>
+          a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
+        ),
+      });
+      return;
+    }
     const rows = await prisma.stockItem.findMany({
       where: { kind: "ACCESSORY" },
       select: { mobileName: true },
