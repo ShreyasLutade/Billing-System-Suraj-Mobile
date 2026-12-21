@@ -58,6 +58,7 @@ import {
 import { MIX, mixSurface } from "../lib/analyticsMix";
 import { AnimatePresence, motion } from "framer-motion";
 import { BonusStrip, ProfitBonusSheet } from "../components/ProfitBonus";
+import { AccessorySalesCard } from "../components/AccessorySalesCard";
 import { MoneyButtons } from "../components/money/MoneyButtons";
 import { DayBookCard, LeaseCard, NaRow } from "../components/LeaseCard";
 import { AnimatedNumber } from "../components/AnimatedNumber";
@@ -1114,11 +1115,15 @@ export function AnalyticsPage() {
             </div>
           </div>
 
+          <AccessorySalesCard rows={data.accessorySales ?? []} />
+
           {sortedBills.length === 0 ? (
-            <EmptyState
-              title="No bills in this period"
-              description="Bills created in the selected timeline will show here with cost and selling price."
-            />
+            data.accessorySales?.length ? null : (
+              <EmptyState
+                title="No bills in this period"
+                description="Bills created in the selected timeline will show here with cost and selling price."
+              />
+            )
           ) : (
             <motion.section
             variants={riseIn}

@@ -126,19 +126,33 @@ function splitBillItems(items: BillItemRow[]) {
   let accessorySales = 0;
   let accessoryQty = 0;
   let cost = 0;
+  /** Margin on accessories sold on their own (selling price − what they cost). */
+  let accessoryProfit = 0;
   const mobileNames: string[] = [];
   const addOns: { name: string; price: number }[] = [];
   const hasPhone = items.some((i) => isStockMobile(i) && i.stockItem?.kind !== "ACCESSORY");
+  /** Accessories sold on their own (no phone on the bill), grouped by name. */
+  const accessoryLines = new Map<string, { name: string; quantity: number; amount: number }>();
 
   for (const item of items) {
     const amount = round2(Number(item.rate || 0) * Number(item.quantity || 1));
-    if (isStockMobile(item)) {
+    if (isStockMobile(item) && item.stockItem?.kind === "ACCESSORY" && !hasPhone) {
+      // Over-the-counter accessory: its own revenue and margin, not a "phone".
+      const key = item.productName.trim().toLowerCase();
+      const line = accessoryLines.get(key) ?? { name: item.productName.trim(), quantity: 0, amount: 0 };
+      line.quantity += Number(item.quantity || 1);
+      line.amount = round2(line.amount + amount);
+      accessoryLines.set(key, line);
+      accessorySales += amount;
+      accessoryQty += Number(item.quantity || 1);
+      accessoryProfit += amount - Number(item.stockItem?.purchasePrice || 0);
+    } else if (isStockMobile(item)) {
       mobileSales += amount;
       // Repair money spent on the phone is part of its cost.
       cost += Number(item.stockItem?.purchasePrice || 0) + Number(item.stockItem?.repairCost || 0);
       if (item.productName) {
         // Add-ons sold with a phone are listed under it, not as extra phones.
-        if (hasPhone && item.stockItem?.kind === "ACCESSORY") addOns.push({ name: item.productName, price: amount });
+        if (item.stockItem?.kind === "ACCESSORY") addOns.push({ name: item.productName, price: amount });
         else mobileNames.push(item.productName);
       }
     } else {
@@ -151,9 +165,11 @@ function splitBillItems(items: BillItemRow[]) {
     mobileSales: round2(mobileSales),
     accessorySales: round2(accessorySales),
     accessoryQty,
+    accessoryProfit: round2(accessoryProfit),
     cost: round2(cost),
     mobileNames,
     addOns,
+    accessoryLines: [...accessoryLines.values()],
   };
 }
 
@@ -177,6 +193,7 @@ function summarizeBills(bills: BillRow[], collections: DueCollection[] = []) {
       if (split.mobileSales > 0 || split.cost > 0) {
         acc.profit += split.mobileSales + companyDiscount - split.cost;
       }
+      acc.profit += split.accessoryProfit;
       acc.accessoriesRevenue += split.accessorySales;
       acc.accessoriesSold += split.accessoryQty;
       acc.bills += 1;
@@ -295,6 +312,41 @@ function mapPeriodBills(bills: BillRow[]): PeriodBillRow[] {
       };
     })
     .filter((row): row is PeriodBillRow => Boolean(row));
+}
+
+/** One accessory sold on its own: a line of a bill that has no phone on it. */
+export type AccessorySaleRow = {
+  /** Bill to open. */
+  id: string;
+  entryId: string;
+  invoiceNumber: string;
+  customerName: string;
+  billDate: string;
+  name: string;
+  quantity: number;
+  /** What the customer paid (or owes) for this line. */
+  amount: number;
+  /** The bill still has money pending. */
+  onDue: boolean;
+};
+
+function mapAccessorySales(bills: BillRow[]): AccessorySaleRow[] {
+  return bills.flatMap((bill) => {
+    const split = splitBillItems(bill.items);
+    // Add-ons sold with a phone are listed under that phone instead.
+    if (split.mobileNames.length > 0) return [];
+    return split.accessoryLines.map((line) => ({
+      id: bill.id,
+      entryId: `${bill.id}:${line.name.toLowerCase()}`,
+      invoiceNumber: bill.invoiceNumber,
+      customerName: bill.customerName,
+      billDate: bill.billDate.toISOString(),
+      name: line.name,
+      quantity: line.quantity,
+      amount: line.amount,
+      onDue: bill.dueAmount > 0,
+    }));
+  });
 }
 
 function financeLabel(bill: BillRow) {
@@ -574,6 +626,7 @@ async function analyzePeriod(
       entryDate: b.entryDate.toISOString(),
     })),
     periodBills,
+    accessorySales: mapAccessorySales(bills),
     paymentSources: mapPaymentSources(bills, collections),
   };
 }
@@ -806,7 +859,7 @@ analyticsRouter.get("/summary", async (req, res, next) => {
 
     const billDateFilter = toDateFilter(range);
 
-    const { summary, periodBills, paymentSources, profitBonuses } = await analyzePeriod(
+    const { summary, periodBills, accessorySales, paymentSources, profitBonuses } = await analyzePeriod(
       period === "all" ? undefined : billDateFilter,
     );
 
@@ -940,6 +993,7 @@ analyticsRouter.get("/summary", async (req, res, next) => {
           value: customerPayouts.totalAmount,
         },
         periodBills,
+        accessorySales,
         profitBonuses,
         paymentSources,
       },

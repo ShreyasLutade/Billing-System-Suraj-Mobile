@@ -73,6 +73,8 @@ import {
 import { LeaseForm } from "../components/LeaseForm";
 import { AddOnSheet } from "../components/AddOnSheet";
 import { LeaseToggle } from "../components/LeaseToggle";
+import { AccessoryToggle } from "../components/AccessoryToggle";
+import { AccessorySaleForm } from "../components/AccessorySaleForm";
 import { draftsFromIds, photoIdsOf, photosBusy, photosFailed } from "../lib/photos";
 import { DueHistoryNote } from "../components/DueHistoryNote";
 
@@ -380,19 +382,26 @@ export function CreateBillPage() {
   const [isExchange, setIsExchange] = useState(false);
   /** New Bill → "Lease mobile": the page turns into the lease form. */
   const [leaseMode, setLeaseMode] = useState(false);
+  /** New Bill → "Accessories": the page turns into the accessory sale form. */
+  const [accessoryMode, setAccessoryMode] = useState(false);
   // Lease switch: the page flips like a card; the colour and the form change
   // at the halfway point (edge-on), so the orange is "on the back".
   const flip = useAnimationControls();
   const flipping = useRef(false);
-  async function switchLease(next: boolean) {
+  async function switchMode(mode: "bill" | "lease" | "accessory") {
     if (flipping.current) return;
+    const apply = () => {
+      setLeaseMode(mode === "lease");
+      setAccessoryMode(mode === "accessory");
+    };
+    const next = mode !== "bill";
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      setLeaseMode(next);
+      apply();
       return;
     }
     flipping.current = true;
     await flip.start({ rotateY: next ? 90 : -90, transition: { duration: 0.24, ease: [0.6, 0, 0.9, 0.4] } });
-    setLeaseMode(next);
+    apply();
     flip.set({ rotateY: next ? -90 : 90 });
     await flip.start({ rotateY: 0, transition: { duration: 0.42, ease: [0.16, 1, 0.3, 1] } });
     flipping.current = false;
@@ -2388,14 +2397,17 @@ export function CreateBillPage() {
     <div>
       <PageHeader
         icon={isEdit ? SquarePen : FilePlus2}
-        title={isEdit ? `Edit ${originalBill?.invoiceNumber || "bill"}` : leaseMode ? "Lease mobile" : "New bill"}
+        title={isEdit ? `Edit ${originalBill?.invoiceNumber || "bill"}` : leaseMode ? "Lease mobile" : accessoryMode ? "Accessories" : "New bill"}
         action={
           isEdit && editId ? (
             <BackLink to={`/bills/${editId}`} state={location.state}>
               Cancel
             </BackLink>
           ) : (
-            <LeaseToggle on={leaseMode} onChange={(next) => void switchLease(next)} />
+            <div className="flex items-center gap-2">
+              <AccessoryToggle on={accessoryMode} onChange={(next) => void switchMode(next ? "accessory" : "bill")} />
+              <LeaseToggle on={leaseMode} onChange={(next) => void switchMode(next ? "lease" : "bill")} />
+            </div>
           )
         }
       />
@@ -2407,6 +2419,8 @@ export function CreateBillPage() {
       >
       {leaseMode ? (
         <LeaseForm />
+      ) : accessoryMode ? (
+        <AccessorySaleForm />
       ) : (
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="flex items-center justify-between gap-4 rounded-[16px] border border-ink-100/80 bg-white/90 p-5 shadow-soft">

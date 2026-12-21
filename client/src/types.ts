@@ -267,6 +267,8 @@ export type AnalyticsSummary = {
     /** Accessories sold together with the phone. */
     addOns?: { name: string; price: number }[];
   }>;
+  /** Accessories sold on their own (no phone on the bill), one row per item per bill. */
+  accessorySales?: AccessorySaleRow[];
   paymentSources?: Array<{
     /** Bill id. */
     id: string;
@@ -1123,4 +1125,19 @@ export type AddOnGroup = {
   ids: string[];
   photoId: string | null;
   lastPrice: number | null;
+};
+
+/** One accessory line sold over the counter (Analytics → Accessories card). */
+export type AccessorySaleRow = {
+  /** Bill to open. */
+  id: string;
+  entryId: string;
+  invoiceNumber: string;
+  customerName: string;
+  billDate: string;
+  name: string;
+  quantity: number;
+  amount: number;
+  /** The bill still has money pending. */
+  onDue: boolean;
 };

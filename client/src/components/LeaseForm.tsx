@@ -16,7 +16,7 @@ import type { StockItem } from "../types";
  * Once the keyboard is up: the mobile search goes right under the header (so
  * its results show above the keyboard); other fields just above the keyboard.
  */
-function keepAboveKeyboard(event: React.FocusEvent<HTMLElement>) {
+export function keepAboveKeyboard(event: React.FocusEvent<HTMLElement>) {
   const field = event.target as HTMLElement;
   if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement)) return;
   if (field instanceof HTMLInputElement && ["date", "file", "checkbox", "radio"].includes(field.type)) return;
