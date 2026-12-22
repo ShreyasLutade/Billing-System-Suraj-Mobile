@@ -559,12 +559,17 @@ function SellSheet({
   const [qty, setQty] = useState(1);
   const [model, setModel] = useState("");
   const [busy, setBusy] = useState(false);
+  const [onDue, setOnDue] = useState(false);
+  const [dueTo, setDueTo] = useState<DueCustomer | null>(null);
+  const [pickingDue, setPickingDue] = useState(false);
   const refId = useRef(newRef());
 
   useEffect(() => {
     if (!product) return;
     setPrice(product.sellingPrice ? String(product.sellingPrice) : "");
     setQty(1);
+    setOnDue(false);
+    setDueTo(null);
     setModel(presetModel && product.models.some((m) => m.model === presetModel) ? presetModel : "");
     refId.current = newRef();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -581,16 +586,35 @@ function SellSheet({
       toast("Pick or type the selling price", { tone: "error" });
       return;
     }
+    if (onDue && !dueTo) {
+      setPickingDue(true);
+      return;
+    }
     setBusy(true);
     try {
-      const { data } = await accApi.createSale({
-        kind: "RETAIL",
-        clientRef: refId.current,
-        items: [{ productId: product.id, qty, rate, ...(model ? { model } : {}) }],
-        ...(payMode === "CASH" ? { cashAmount: rate * qty } : { onlineAmount: rate * qty }),
-        allowOutOfStock,
-      });
-      toast(`Sold · ${inr(data.total)} · ${payMode === "CASH" ? "Cash" : "UPI"}`, {
+      const items = [{ productId: product.id, qty, rate, ...(model ? { model } : {}) }];
+      // Due: billed to the shop's account (a wholesale bill), nothing paid now.
+      const { data } = await accApi.createSale(
+        onDue && dueTo
+          ? {
+              kind: "WHOLESALE",
+              clientRef: refId.current,
+              items,
+              cashAmount: 0,
+              onlineAmount: 0,
+              ...(dueTo.id ? { customerId: dueTo.id } : { customer: dueTo.input }),
+              note: "From counter",
+              allowOutOfStock,
+            }
+          : {
+              kind: "RETAIL",
+              clientRef: refId.current,
+              items,
+              ...(payMode === "CASH" ? { cashAmount: rate * qty } : { onlineAmount: rate * qty }),
+              allowOutOfStock,
+            },
+      );
+      toast(onDue && dueTo ? `${inr(data.total)} added to ${dueTo.shopName}'s due` : `Sold · ${inr(data.total)} · ${payMode === "CASH" ? "Cash" : "UPI"}`, {
         tone: "success",
         action: { label: "Undo", run: () => void undoSale(data.id) },
       });
@@ -630,7 +654,7 @@ function SellSheet({
         <div className="acc-sell-ft">
           <button type="button" className="acc-sell-go" onClick={() => void sell()} disabled={busy || rate <= 0}>
             {busy ? <Loader2 className="acc-spin" /> : null}
-            Sell <span>{inr(rate * qty)}</span>
+            {onDue ? "Add to due" : "Sell"} <span>{inr(rate * qty)}</span>
           </button>
           <button
             type="button"
@@ -727,13 +751,59 @@ function SellSheet({
           <div className="acc-sell-lb">PAID BY</div>
           <div className="acc-sell-pay">
             {(["CASH", "ONLINE"] as const).map((mode) => (
-              <button key={mode} type="button" className={clsx(payMode === mode && "is-on")} onClick={() => onPayMode(mode)}>
+              <button
+                key={mode}
+                type="button"
+                className={clsx(!onDue && payMode === mode && "is-on")}
+                onClick={() => {
+                  setOnDue(false);
+                  onPayMode(mode);
+                }}
+              >
                 {mode === "CASH" ? "Cash" : "UPI"}
               </button>
             ))}
+            <button
+              type="button"
+              className={clsx(onDue && "is-on")}
+              onClick={() => {
+                setOnDue(true);
+                if (!dueTo) setPickingDue(true);
+              }}
+            >
+              Due
+            </button>
           </div>
         </div>
       </div>
+      {onDue ? (
+        dueTo ? (
+          <button type="button" className="acc-due-chosen" onClick={() => setPickingDue(true)}>
+            <i style={{ background: dueTo.groupColor || "#94a3b8" }}>{dueTo.shopName.slice(0, 1).toUpperCase()}</i>
+            <span>
+              <strong>{dueTo.shopName}</strong>
+              <small>{[dueTo.name !== dueTo.shopName ? dueTo.name : "", dueTo.phone, dueTo.groupName].filter(Boolean).join(" · ") || "New shop"}</small>
+            </span>
+            <em>{dueTo.id ? "Change" : "New · Change"}</em>
+          </button>
+        ) : (
+          <button type="button" className="acc-due-pick" onClick={() => setPickingDue(true)}>
+            <Search /> Choose the shop for this due
+          </button>
+        )
+      ) : null}
+      <DueShopSheet
+        open={pickingDue}
+        onClose={() => {
+          setPickingDue(false);
+          if (!dueTo) setOnDue(false);
+        }}
+        onPick={(c) => {
+          setDueTo(c);
+          setOnDue(true);
+          setPickingDue(false);
+        }}
+      />
     </Sheet>
   );
 }
