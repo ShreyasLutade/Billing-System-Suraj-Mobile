@@ -501,11 +501,13 @@ export function CountSheet({ open, product, onClose }: { open: boolean; product:
   const [total, setTotal] = useState("");
   const [models, setModels] = useState<Row[]>([]);
   const [loose, setLoose] = useState("");
+  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const byModel = product.models.length > 0;
 
   useEffect(() => {
     if (!open) return;
+    setNote("");
     setTotal(String(Math.max(product.stockQty, 0)));
     setModels((product.modelLots ?? product.models).map((m) => ({ model: m.model, qty: String(m.qty) })));
     setLoose(String(Math.max(sortedQty(product).unsorted, 0)));
@@ -529,7 +531,7 @@ export function CountSheet({ open, product, onClose }: { open: boolean; product:
             ? { models: models.map((m) => ({ model: m.model, qty: Math.max(0, Math.floor(Number(m.qty)) || 0) })) }
             : {}),
         },
-      ]);
+      ], note.trim());
       data.products.forEach(patchCatalogProduct);
       toast(diff === 0 ? "Counted — matches the system" : `Counted · ${diff > 0 ? "+" : ""}${diff} pcs`);
       onClose();
@@ -601,6 +603,10 @@ export function CountSheet({ open, product, onClose }: { open: boolean; product:
           />
         </label>
       )}
+      <label className="acc-field">
+        <span>Reason (optional)</span>
+        <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="e.g. returned 30 pcs to vendor" autoComplete="off" />
+      </label>
       {tooMany ? (
         <p className="acc-warn-text">
           That's {diff} more than in stock. Extra pieces must come in from the supplier on{" "}
