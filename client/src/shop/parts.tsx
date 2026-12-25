@@ -102,12 +102,12 @@ export function ItemStage({ item, category, morph }: { item: Item; category?: Ca
 
 export function Price({ value, big, from }: { value: number | null; big?: boolean; from?: boolean }) {
   const size = big ? " is-big" : "";
-  if (!value) return <b className={`price is-ask${size}`}>{WHOLESALE ? "Ask wholesale price" : "Ask price"}</b>;
+  if (!value) return <b className={`price is-ask${size}`}>{WHOLESALE && big ? "Ask wholesale price" : "Ask price"}</b>;
   return (
     <b className={`price is-set${WHOLESALE ? " is-ws" : ""}${size}`}>
       {from ? <small>From </small> : null}
       {rupees(value)}
-      {WHOLESALE ? <small> / piece</small> : null}
+      {WHOLESALE && !from ? <small>{big ? " / piece" : "/pc"}</small> : null}
     </b>
   );
 }

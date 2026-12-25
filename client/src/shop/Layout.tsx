@@ -22,7 +22,7 @@ export function Layout() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", home ? "#e2f2f9" : "#eef4f2");
   }, [home]);
   const { cart, saved } = useBag();
-  const glass = useGlass<HTMLDivElement>(14, 9);
+  const glass = useGlass<HTMLDivElement>(14, 10);
   return (
     <>
       <a href="#main" className="skip">

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Heart, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Check, Heart, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { MAX_QTY, entryOf, same, setQty, toggleSaved, useBag, type Product } from "./cart";
 
 const nameOf = (p: Product) => (p.kind === "m" ? p.phone.name : p.item.name);
@@ -45,7 +46,7 @@ export function Stepper({ name, qty, single, onChange }: { name: string; qty: nu
   );
 }
 
-export function CartButton({ product, single, className = "add" }: { product: Product; single?: boolean; className?: string }) {
+export function CartButton({ product, single, className }: { product: Product; single?: boolean; className: string }) {
   const entry = entryOf(product);
   const qty = useBag().cart.find((e) => same(e, entry))?.qty;
   if (qty) return <Stepper name={nameOf(product)} qty={single ? 1 : qty} single={single} onChange={(n) => setQty(entry, n)} />;
@@ -56,15 +57,32 @@ export function CartButton({ product, single, className = "add" }: { product: Pr
   );
 }
 
-/** A product card: the link, with its own heart and cart button beside it. */
+/**
+ * A product card: the link, with its own heart and cart button beside it.
+ * Once in the cart, − 1 + floats over the photo so the card keeps its size.
+ */
 export function ProductCard({ product, single, children }: { product: Product; single?: boolean; children: ReactNode }) {
+  const entry = entryOf(product);
+  const qty = useBag().cart.find((e) => same(e, entry))?.qty;
+  const name = nameOf(product);
   return (
-    <article className="card">
+    <article className="card is-product">
       {children}
       <SaveButton product={product} />
-      <div className="card-buy">
-        <CartButton product={product} single={single} />
-      </div>
+      {qty ? (
+        <>
+          <div className="card-step">
+            <Stepper name={name} qty={single ? 1 : qty} single={single} onChange={(n) => setQty(entry, n)} />
+          </div>
+          <Link to="/cart" viewTransition className="add is-in" aria-label={`${name} is in your cart. Open cart`}>
+            <Check />
+          </Link>
+        </>
+      ) : (
+        <button type="button" className="add" aria-label={`Add ${name} to cart`} title="Add to cart" onClick={() => setQty(entry, 1)}>
+          <ShoppingCart />
+        </button>
+      )}
     </article>
   );
 }

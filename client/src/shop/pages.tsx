@@ -23,7 +23,7 @@ import {
   Rail,
   WhatsApp,
 } from "./parts";
-import { fitOf, loadModelNames, parseModel, readMyModel, saveMyModel, suggestModels, type Fit } from "./models";
+import { fitOf, loadModelNames, parseModel, readMyModel, saveMyModel, suggestModels } from "./models";
 import { toneOf } from "./tone";
 import { useGlass } from "./useGlass";
 import {
@@ -523,15 +523,9 @@ export function CategoryPage() {
     );
 
   const mine = forPhones && model ? parseModel(model) : null;
-  const of = (kind: Fit) => rows.filter((i) => fitOf(i, mine!) === kind);
-  const matches: Array<[string, string, Item[]]> = mine
-    ? [
-        [`For your ${model}`, "", of("model")],
-        [mine.brand ? `For ${mine.brand} phones` : "", mine.key ? `Send an enquiry and we'll confirm it fits ${model}.` : "", of("brand")],
-        ["Ask if these fit", `Send an enquiry and we'll check for ${model}.`, of("ask")],
-      ]
-    : [];
-  const shown = mine ? matches[0][2].length + matches[1][2].length : rows.length;
+  // Only what the shop has marked for this phone. When just a brand is typed, everything for that brand.
+  const matches = mine ? rows.filter((i) => (mine.key ? fitOf(i, mine) === "model" : fitOf(i, mine))) : [];
+  const shown = mine ? matches.length : rows.length;
   const card = (i: Item) => (
     <ItemCard key={i.id} item={i} category={category} note={mine?.key && fitOf(i, mine) === "model" ? `Fits ${model}` : undefined} />
   );
@@ -577,6 +571,7 @@ export function CategoryPage() {
             {type} <X />
           </button>
         ) : null}
+        {shown ? (
         <Sort
           value={sort}
           onChange={(v) => f.set("sort", v)}
@@ -587,26 +582,25 @@ export function CategoryPage() {
             ["high", "Price: high to low"],
           ]}
         />
+        ) : null}
       </div>
       {mine ? (
         <>
-          {!shown ? (
+          {matches.length ? (
+            <section className="group shelf">
+              <h2>{mine.key ? `For your ${model}` : `For ${mine.brand || model} phones`}</h2>
+              <Grid rows={matches} resetKey={key} render={card} />
+            </section>
+          ) : (
             <div className="nofit">
-              <strong>No {l.label.toLowerCase()} saved for {model}</strong>
-              <p>Ask us. We may have it in the shop.</p>
+              <strong>
+                No {l.label.toLowerCase()} for {model} right now
+              </strong>
+              <p>Need one? Send us a message.</p>
               <Enquire shop={data.shop} need={`${l.label.toLowerCase()} for ${model}`}>
-                Ask on WhatsApp
+                Message on WhatsApp
               </Enquire>
             </div>
-          ) : null}
-          {matches.map(([title, note, list]) =>
-            list.length ? (
-              <section key={title} className="group shelf">
-                <h2>{title}</h2>
-                {note ? <p className="note">{note}</p> : null}
-                <Grid rows={list} resetKey={key} render={card} />
-              </section>
-            ) : null,
           )}
         </>
       ) : shelves.length > 1 ? (
@@ -868,8 +862,7 @@ export function PhonePage() {
     ...data.phones.filter((p) => p.brand !== phone.brand && p.condition === phone.condition),
   ].slice(0, 10);
   const model = parseModel(phone.brand === "Apple" ? `iPhone ${phone.name}` : phone.name);
-  const fitting = (kind: Fit) => data.items.filter((i) => i.fits.length && fitOf(i, model) === kind);
-  const extras = [...fitting("model"), ...fitting("brand")].slice(0, 10);
+  const extras = data.items.filter((i) => fitOf(i, model) === "model").slice(0, 10);
   const isNew = phone.condition === "new";
   const facts = [
     ["Condition", isNew ? "New" : "Old (second hand)"],

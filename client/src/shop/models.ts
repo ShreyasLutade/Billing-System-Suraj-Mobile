@@ -50,14 +50,30 @@ const split = (fit: string) => {
   return parts.map((m) => ({ ...m, brand: m.brand || parts[0].brand }));
 };
 
-/** model: made for it · brand: saved for the brand only · ask: nothing saved · "": does not fit */
-export type Fit = "model" | "brand" | "ask" | "";
+/** "iPhone 13 Clear Cover" names the iPhone 13; "iPhone 13 Pro Cover" does not. */
+function named(name: string, mine: Model) {
+  const it = parseModel(name);
+  if (!mine.key || !it.brand || it.brand !== mine.brand || (it.net && mine.net && it.net !== mine.net)) return false;
+  const words = name.toLowerCase().replace(/\+/g, " plus ").replace(NOISE, " ").split(/[^a-z0-9]+/).filter((w) => w && !/^[45]g$/.test(w));
+  return words.some((_, from) => {
+    let joined = "";
+    for (let i = from; i < words.length && joined.length < mine.key.length; i += 1) {
+      joined += words[i];
+      if (joined === mine.key) return !/^(pro|max|plus|ultra|mini|lite|fe|prime|power|neo|air|turbo|edge|fusion|[a-z])$/.test(words[i + 1] ?? "");
+    }
+    return false;
+  });
+}
+
+/** model: the shop named this phone on it · brand: only the brand is named · "": not named, so not shown for it */
+export type Fit = "model" | "brand" | "";
 
 export function fitOf(item: { name: string; fits: string[] }, mine: Model): Fit {
   const sameBrand = (b: string) => !b || !mine.brand || b === mine.brand;
   if (!item.fits.length) {
-    const named = parseModel(item.name).brand;
-    return !named ? "ask" : named === mine.brand ? "brand" : "";
+    if (named(item.name, mine)) return "model";
+    const { brand } = parseModel(item.name);
+    return brand && brand === mine.brand ? "brand" : "";
   }
   let best: Fit = "";
   for (const fit of item.fits.flatMap(split)) {
