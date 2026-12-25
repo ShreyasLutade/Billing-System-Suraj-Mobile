@@ -24,6 +24,7 @@ import { phoneModelsRouter } from "./routes/phoneModels";
 import { repairsRouter } from "./routes/repairs";
 import { accRouter } from "./routes/acc";
 import { shopPhotosRouter, shopRouter } from "./routes/shop";
+import { publicOrdersRouter, shopOrdersRouter } from "./routes/shopOrders";
 import { shopPageHtml } from "./services/shopPage";
 import { requireAccessories } from "./lib/accShop";
 import { requireAuth, requireAdmin, requireFullAccess } from "./middleware/auth";
@@ -89,7 +90,9 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/reports/cron", reportsCronRouter);
 
 // Public website (/shop): no login, safe fields only.
+app.use("/api/shop/orders", publicOrdersRouter);
 app.use("/api/shop", shopRouter);
+app.use("/api/shop-orders", requireAuth, requireFullAccess, requireAdmin, shopOrdersRouter);
 app.use("/api/shop-photos", requireAuth, shopPhotosRouter);
 
 app.use("/api/auth", authRouter);

@@ -25,6 +25,7 @@ import { AccCoverBoxesPage, AccSegregatePage } from "./acc/AccCovers";
 import { DuesPage } from "./pages/DuesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { StockPage } from "./pages/StockPage";
+import { ShopOrdersPage } from "./pages/ShopOrdersPage";
 import { ShopPhotosPage } from "./pages/ShopPhotosPage";
 import { SupplierDetailPage } from "./pages/SupplierDetailPage";
 import { SupplierDuePage } from "./pages/SupplierDuePage";
@@ -111,6 +112,7 @@ export default function App() {
                       <Route path="staff/:id/money" element={<StaffMoneyPage />} />
                       <Route path="dues/:id" element={<AccCustomerPage />} />
                       <Route element={<RequireAdmin />}>
+                        <Route path="online-shop" element={<ShopOrdersPage />} />
                         <Route path="analytics" element={<AccAnalyticsPage />} />
                         <Route path="analytics/customers" element={<AccCustomerStatsPage />} />
                         <Route path="analytics/view/:kind" element={<AccAnalyticsDetailPage />} />
@@ -145,6 +147,7 @@ export default function App() {
                   <Route path="staff" element={<StaffPage />} />
                   <Route path="staff/:id/money" element={<StaffMoneyPage />} />
                   <Route element={<RequireAdmin />}>
+                    <Route path="online-shop" element={<ShopOrdersPage />} />
                     <Route path="suppliers/:id/statement" element={<SupplierStatementPage />} />
                     <Route path="dues/suppliers/:id" element={<SupplierDuePage />} />
                     <Route path="bills/replace" element={<ReplaceProductPage />} />

@@ -5,6 +5,7 @@ import "@fontsource-variable/anek-latin/wdth.css";
 import "./shop.css";
 import { BASE, loadCatalog } from "./data";
 import { Layout } from "./Layout";
+import { CartPage, CheckoutPage, PlacedPage, SavedPage } from "./orderPages";
 import { AccessoriesPage, CategoryPage, HomePage, ItemPage, MobilesPage, PhonePage, SearchPage } from "./pages";
 
 void loadCatalog();
@@ -21,6 +22,10 @@ const router = createBrowserRouter(
         { path: "m/:id", element: <PhonePage /> },
         { path: "a/:id", element: <ItemPage /> },
         { path: "search", element: <SearchPage /> },
+        { path: "saved", element: <SavedPage /> },
+        { path: "cart", element: <CartPage /> },
+        { path: "checkout", element: <CheckoutPage /> },
+        { path: "placed", element: <PlacedPage /> },
         { path: "*", element: <Navigate to="/" replace /> },
       ],
     },

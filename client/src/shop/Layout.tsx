@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
-import { ArrowLeft, Headphones, House, MapPin, Phone as PhoneIcon, Search, Smartphone } from "lucide-react";
+import { ArrowLeft, Headphones, Heart, House, MapPin, Phone as PhoneIcon, Search, ShoppingCart, Smartphone } from "lucide-react";
+import { useBag } from "./cart";
 import { WHOLESALE, loadCatalog, mapsUrl, useCatalog, type Shop } from "./data";
 import { Empty, Enquire, Instagram } from "./parts";
 import { useGlass } from "./useGlass";
@@ -20,13 +21,15 @@ export function Layout() {
   useEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", home ? "#e2f2f9" : "#eef4f2");
   }, [home]);
+  const { cart, saved } = useBag();
+  const glass = useGlass<HTMLDivElement>(14, 9);
   return (
     <>
       <a href="#main" className="skip">
         Skip to products
       </a>
       <header className={home ? "top is-home" : "top"}>
-        <div className="wrap">
+        <div className="bar" ref={glass}>
           <Link to="/" viewTransition aria-label="Babu Mobile NX, home">
             <Wordmark />
             {WHOLESALE ? <em className="ws">Wholesale</em> : null}
@@ -39,12 +42,20 @@ export function Layout() {
               Accessories
             </NavLink>
           </nav>
-          <Link to="/search" viewTransition className="round" aria-label="Search">
+          <NavLink to="/search" viewTransition className="round only-wide" aria-label="Search">
             <Search />
-          </Link>
+          </NavLink>
+          <NavLink to="/saved" viewTransition className="round" aria-label={`Favourites, ${saved.length}`}>
+            <Heart />
+            {saved.length ? <b key={saved.length}>{saved.length}</b> : null}
+          </NavLink>
+          <NavLink to="/cart" viewTransition className="round" aria-label={`Cart, ${cart.length}`}>
+            <ShoppingCart />
+            {cart.length ? <b key={cart.length}>{cart.length}</b> : null}
+          </NavLink>
         </div>
       </header>
-      <main id="main">
+      <main id="main" className={home ? "is-home" : undefined}>
         {data ? (
           <Outlet context={data} />
         ) : closed ? (
@@ -73,8 +84,8 @@ export function Layout() {
 /** Floating glass bar: the four places, the same on every page. */
 function Dock() {
   const glass = useGlass<HTMLElement>(16, 5);
-  // A product page has its own enquiry bar in this spot.
-  if (/^\/[ma]\//.test(useLocation().pathname)) return null;
+  // A product page has its own bar here, and checkout should have no distractions.
+  if (/^\/([ma]\/|checkout)/.test(useLocation().pathname)) return null;
   return (
     <nav className="dock" aria-label="Shop" ref={glass}>
       <div className="dock-main">

@@ -930,6 +930,32 @@ model ShopSetting {
   value String
 }
 
+/// An order placed on the website (/shop). Nothing is billed and no stock is
+/// taken: staff call the customer, then make the bill as usual.
+model ShopOrder {
+  /// Shown to the customer as BM-1001 and up
+  id            Int      @id @default(autoincrement())
+  /// Made by the customer's browser, so a double tap can't order twice
+  token         String   @unique
+  name          String
+  phone         String
+  address       String
+  note          String   @default("")
+  wholesale     Boolean  @default(false)
+  /// JSON: what was ordered, with names and prices as they were then
+  lines         String
+  /// Sum of the lines that have a price
+  total         Float
+  /// NEW | CONFIRMED | DONE | CANCELLED
+  status        String   @default("NEW")
+  updatedByName String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([createdAt])
+}
+
 /// Website photos (/shop). Only the record lives here: the files sit in
 /// shop-photos/ beside the database so backups stay small (lib/shopPhotos).
 model ShopPhoto {

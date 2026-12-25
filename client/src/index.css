@@ -605,6 +605,31 @@ body,
   height: 20px;
 }
 
+.babu-new-orders {
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: #c02440;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.babu-mobile-menu-btn {
+  position: relative;
+}
+
+.babu-new-orders.is-dot {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  padding: 0 5px;
+  font-size: 11px;
+  line-height: 20px;
+  text-align: center;
+}
+
 .babu-drawer-backdrop {
   position: fixed;
   inset: 0;

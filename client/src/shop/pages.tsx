@@ -6,6 +6,8 @@ import { matchesElasticFields } from "../lib/elasticSearch";
 import heroPhoto from "./photos/hero.webp";
 import newPhones from "./photos/phones-new.webp";
 import oldPhones from "./photos/phones-old.webp";
+import { entryOf, same, useBag, type Product } from "./cart";
+import { CartButton, SaveButton } from "./cartParts";
 import { BackLink } from "./Layout";
 import { PhoneArt } from "./PhoneArt";
 import {
@@ -19,6 +21,7 @@ import {
   PhoneCard,
   Price,
   Rail,
+  WhatsApp,
 } from "./parts";
 import { fitOf, loadModelNames, parseModel, readMyModel, saveMyModel, suggestModels, type Fit } from "./models";
 import { toneOf } from "./tone";
@@ -26,6 +29,7 @@ import { useGlass } from "./useGlass";
 import {
   WHOLESALE,
   artHue,
+  enquiryUrl,
   fetchPhone,
   gb,
   look,
@@ -238,12 +242,12 @@ function HowAndVisit({ data }: { data: Catalog }) {
             <p>Everything here is in the shop right now.</p>
           </li>
           <li>
-            <strong>Tap Send enquiry</strong>
-            <p>WhatsApp opens with the item already filled in. Just press send.</p>
+            <strong>Tap Buy now</strong>
+            <p>Give your name, number and address. You pay nothing on the website.</p>
           </li>
           <li>
             <strong>We call you</strong>
-            <p>You get the price and details, then collect it from the shop.</p>
+            <p>The shop calls to confirm your order.</p>
           </li>
         </ol>
       </section>
@@ -802,14 +806,29 @@ function BuyBar({ data, phone, item, soldOut }: { data: Catalog; phone?: Phone; 
   const glass = useGlass<HTMLDivElement>(16, 5);
   const category = item && data.categories.find((c) => c.id === item.categoryId);
   const model = category && needsModel(look(category).icon) ? readMyModel() : "";
+  const product: Product = phone ? { kind: "m", phone } : { kind: "a", item: item! };
+  const entry = entryOf(product);
+  const qty = useBag().cart.find((e) => same(e, entry))?.qty ?? 1;
+  if (soldOut)
+    return (
+      <div className="buy" ref={glass}>
+        <a className="round" href={`tel:+91${data.shop.phone}`} aria-label="Call the shop">
+          <PhoneIcon />
+        </a>
+        <Enquire shop={data.shop} phone={phone} item={item}>
+          Ask for one like this
+        </Enquire>
+      </div>
+    );
   return (
     <div className="buy" ref={glass}>
-      <a className="round" href={`tel:+91${data.shop.phone}`} aria-label="Call the shop">
-        <PhoneIcon />
+      <a className="round is-wa" href={enquiryUrl(data.shop, { phone, item, model })} target="_blank" rel="noreferrer" aria-label="Ask about this on WhatsApp">
+        <WhatsApp />
       </a>
-      <Enquire shop={data.shop} phone={phone} item={item} model={model}>
-        {soldOut ? "Ask for one like this" : "Send enquiry"}
-      </Enquire>
+      <CartButton product={product} single={phone?.lastOne} className="btn is-soft" />
+      <Link to={`/checkout?buy=${entry.kind}:${entry.id}&qty=${phone?.lastOne ? 1 : qty}`} viewTransition className="btn">
+        Buy now
+      </Link>
     </div>
   );
 }
@@ -873,14 +892,17 @@ export function PhonePage() {
         <div className="info">
           <div className="title">
             <h1>{phone.name}</h1>
-            <ShareButton title={phone.name} />
+            <span className="acts">
+              {soldOut ? null : <SaveButton product={{ kind: "m", phone }} className="round heart" />}
+              <ShareButton title={phone.name} />
+            </span>
           </div>
           <p className="spec">{phoneSpecs(phone).join(" · ")}</p>
           <p className={soldOut ? "stock is-out" : "stock"}>
             {soldOut ? "Sold" : isNew ? (phone.lastOne ? "In the shop now, last one" : "In the shop now") : "In the shop now, only this one"}
           </p>
           <p className="ask">
-            {soldOut ? "This one is gone. Ask us for one like it." : "Send an enquiry and we’ll call you with today’s price."}
+            {soldOut ? "This one is gone. Ask us for one like it." : "Order it or ask on WhatsApp. We’ll call you with today’s price."}
           </p>
           {!phone.photos.length && !soldOut ? (
             <Enquire shop={data.shop} phone={phone} photos className="textlink">
@@ -953,7 +975,10 @@ export function ItemPage() {
         <div className="info">
           <div className="title">
             <h1>{item.name}</h1>
-            <ShareButton title={item.name} />
+            <span className="acts">
+              <SaveButton product={{ kind: "a", item }} className="round heart" />
+              <ShareButton title={item.name} />
+            </span>
           </div>
           <Price value={item.price} big />
           <p className="stock">In the shop now</p>

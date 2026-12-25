@@ -29,13 +29,13 @@ export type Shop = { name: string; phone: string; address: string; instagram: st
 export type Catalog = { wholesale: boolean; shop: Shop; phones: Phone[]; categories: Category[]; items: Item[] };
 
 /** /shop is the retail site; /shop/w/<code> is the same shop at wholesale rates. */
-const CODE = location.pathname.match(/^\/shop\/w\/([^/]+)/)?.[1] ?? "";
+export const CODE = location.pathname.match(/^\/shop\/w\/([^/]+)/)?.[1] ?? "";
 export const WHOLESALE = Boolean(CODE);
 export const BASE = CODE ? `/shop/w/${CODE}` : "/shop";
 /** Safe to pass on: always the retail page. */
 export const publicUrl = (path: string) => `${location.origin}/shop${path}`;
 
-const API = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
+export const API = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
 
 export const photoUrl = (id: string, size: "full" | "thumb") => `${API}/shop/photo/${id}/${size}`;
 

@@ -47,7 +47,7 @@ export function WebsiteLinks() {
             <p className="text-[14px] font-semibold text-ink-900">{name}</p>
             <p className="text-[12.5px] leading-snug text-ink-500">{note}</p>
             {name === "Wholesale link" && wholesale?.canReset ? (
-              <button type="button" onClick={() => void reset()} className="py-1.5 text-[12.5px] font-semibold text-tide-700">
+              <button type="button" onClick={() => void reset()} className="py-1.5 text-[12.5px] font-semibold text-tide-600">
                 Make a new link
               </button>
             ) : null}

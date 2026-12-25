@@ -36,6 +36,7 @@ import {
   Wrench,
   X,
   Landmark,
+  Globe,
 } from "lucide-react";
 import clsx from "clsx";
 import { useAuth } from "../auth/AuthContext";
@@ -44,6 +45,7 @@ import { BackendIssueNotice } from "./BackendIssueNotice";
 import { useTheme } from "../theme/ThemeContext";
 import { clearListUiSession } from "../hooks/useSessionState";
 import { api } from "../lib/api";
+import { useNewOrders } from "../lib/shopOrders";
 import { BrandName, BRAND_NAME_TEXT } from "./BrandName";
 
 type NavItem = {
@@ -78,6 +80,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
   const [openDueCount, setOpenDueCount] = useState<number | null>(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const newOrders = useNewOrders(isAdmin && !repairOnly);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -241,6 +244,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
         { to: "/acc/stock", label: "Stock", icon: Package },
         { to: "/acc/suppliers", label: "Suppliers", icon: Truck },
         { to: "/acc/pending-cost", label: "Pending cost", icon: Tag, desktopOnly: true },
+        ...(isAdmin ? [{ to: "/acc/online-shop", label: "Online shop", icon: Globe, desktopOnly: true }] : []),
         { to: "/acc/dues", label: "Dues", icon: Wallet },
         ...(isAdmin ? [{ to: "/acc/analytics", label: "Analytics", icon: BarChart3 }] : []),
         ...(isAdmin ? [{ to: "/acc/loans", label: "Loans", icon: Landmark, desktopOnly: true }] : []),
@@ -256,6 +260,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
     : [
         { to: "/", label: "New Bill", icon: FilePlus2, end: true, keepsInput: true },
         { to: "/bills", label: "Bills", icon: ReceiptText },
+        ...(isAdmin ? [{ to: "/online-shop", label: "Online shop", icon: Globe, desktopOnly: true }] : []),
         { to: "/dues", label: "Dues", icon: Wallet },
         { to: "/stock", label: "Stock", icon: Package },
         { to: "/suppliers", label: "Suppliers", icon: Truck },
@@ -273,6 +278,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
     {
       title: "Business",
       items: [
+        ...(isAdmin && !repairOnly ? [{ to: isAcc ? "/acc/online-shop" : "/online-shop", label: "Online shop", icon: Globe, tone: "teal" }] : []),
         ...(isAcc && isAdmin ? [{ to: "/acc/loans", label: "Loans", icon: Landmark, tone: "violet" }] : []),
         ...(isAcc ? [{ to: "/acc/pending-cost", label: "Pending cost", icon: Tag, tone: "amber" }] : []),
         ...(!repairOnly ? [{ to: isAcc ? "/acc/staff" : "/staff", label: "Staff attendance", icon: CalendarCheck, tone: "green" }] : []),
@@ -364,6 +370,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
               {link.to === "/dues" && openDueCount ? (
                 <b className="babu-nav-count">{openDueCount}</b>
               ) : null}
+              {link.to.endsWith("/online-shop") && newOrders ? <b className="babu-nav-count">{newOrders}</b> : null}
             </NavLink>,
           ])}
         </nav>
@@ -475,10 +482,11 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
           type="button"
           className="babu-mobile-menu-btn babu-mobile-menu-open"
           onClick={() => setMobileMenuOpen(true)}
-          aria-label="Open menu"
+          aria-label={newOrders ? `Open menu, ${newOrders} new online orders` : "Open menu"}
           aria-expanded={mobileMenuOpen}
         >
           <Menu />
+          {newOrders ? <b className="babu-new-orders is-dot">{newOrders}</b> : null}
         </button>
       </header>
 
@@ -566,6 +574,7 @@ export function AppShell({ section = "shop" }: { section?: "shop" | "repair" | "
                         >
                           <span className="babu-dr-ico"><item.icon /></span>
                           <span className="babu-dr-label">{item.label}</span>
+                          {item.to.endsWith("/online-shop") && newOrders ? <b className="babu-new-orders">{newOrders} new</b> : null}
                           <ChevronRight className="babu-dr-chev" />
                         </Link>
                       ))}

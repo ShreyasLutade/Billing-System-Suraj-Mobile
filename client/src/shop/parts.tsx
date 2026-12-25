@@ -12,6 +12,7 @@ import neckband from "./photos/neckband.webp";
 import powerbank from "./photos/powerbank.webp";
 import speaker from "./photos/speaker.webp";
 import watch from "./photos/watch.webp";
+import { ProductCard } from "./cartParts";
 import { PhoneArt } from "./PhoneArt";
 import { toneOf } from "./tone";
 import { WHOLESALE, artHue, enquiryUrl, look, photoUrl, rupees, shelfOf, shortSpecs, type Category, type Item, type Phone, type Shop } from "./data";
@@ -68,15 +69,17 @@ export function PhoneCard({ phone, tag }: { phone: Phone; tag?: boolean }) {
   const to = `/m/${phone.id}`;
   const morph = useViewTransitionState(to);
   return (
-    <Link to={to} viewTransition className="card">
+    <ProductCard product={{ kind: "m", phone }} single={phone.lastOne}>
+      <Link to={to} viewTransition className="card-link">
       <PhoneStage phone={phone} morph={morph} />
       {tag ? <span className={`tag is-${phone.condition}`}>{phone.condition === "new" ? "New" : "Old"}</span> : null}
       <span className="card-body">
         <strong>{phone.name}</strong>
         <small>{shortSpecs(phone)}</small>
-        <b className="price is-ask">Ask today’s price</b>
+        <b className="price is-ask">Price on call</b>
       </span>
-    </Link>
+      </Link>
+    </ProductCard>
   );
 }
 
@@ -115,14 +118,16 @@ export function ItemCard({ item, category, note }: { item: Item; category?: Cate
   const l = category ? look(category) : null;
   const fits = item.fits.length ? `Fits ${item.fits.slice(0, 2).join(", ")}${item.fits.length > 2 ? ` +${item.fits.length - 2}` : ""}` : "";
   return (
-    <Link to={to} viewTransition className="card">
+    <ProductCard product={{ kind: "a", item }}>
+      <Link to={to} viewTransition className="card-link">
       <ItemStage item={item} category={category} morph={morph} />
       <span className="card-body">
         <strong>{item.name}</strong>
         <small>{note || fits || [item.brand, shelfOf(item, category)].filter(Boolean).join(" · ") || l?.label}</small>
         <Price value={item.price} />
       </span>
-    </Link>
+      </Link>
+    </ProductCard>
   );
 }
 
