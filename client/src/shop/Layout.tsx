@@ -16,9 +16,9 @@ export function Wordmark() {
 export function Layout() {
   const { data, failed, closed } = useCatalog();
   const { pathname } = useLocation();
-  const home = pathname === "/";
+  const home = pathname === "/" && !failed;
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", home ? "#052a2d" : "#eef4f2");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", home ? "#e2f2f9" : "#eef4f2");
   }, [home]);
   return (
     <>

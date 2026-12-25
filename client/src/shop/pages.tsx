@@ -1,9 +1,11 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useOutletContext, useParams, useSearchParams } from "react-router-dom";
-import { ArrowUpRight, ChevronDown, MapPin, Phone as PhoneIcon, Search, Share2, X } from "lucide-react";
+import { Link, useLocation, useNavigate, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { ChevronDown, MapPin, Phone as PhoneIcon, Search, Share2, X } from "lucide-react";
 import { ProductArt } from "../acc/productArt";
 import { matchesElasticFields } from "../lib/elasticSearch";
-import { startGlassPhone } from "./glassPhone";
+import heroPhoto from "./photos/hero.webp";
+import newPhones from "./photos/phones-new.webp";
+import oldPhones from "./photos/phones-old.webp";
 import { BackLink } from "./Layout";
 import { PhoneArt } from "./PhoneArt";
 import {
@@ -22,6 +24,7 @@ import { fitOf, loadModelNames, parseModel, readMyModel, saveMyModel, suggestMod
 import { toneOf } from "./tone";
 import { useGlass } from "./useGlass";
 import {
+  WHOLESALE,
   artHue,
   fetchPhone,
   gb,
@@ -113,99 +116,120 @@ function Sort({ value, onChange, options }: { value: string; onChange: (v: strin
 
 /* ------------------------------------------------------------------ Home */
 
-function Door({ to, title, text, wide }: { to: string; title: string; text: string; wide?: boolean }) {
-  const glass = useGlass<HTMLAnchorElement>(20, 3);
-  return (
-    <Link to={to} viewTransition ref={glass} className={wide ? "door is-wide" : "door"}>
-      <strong>{title}</strong>
-      <small>{text}</small>
-      <ArrowUpRight />
-    </Link>
-  );
-}
-
-function Hero() {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    if (!canvas.current) return;
-    return startGlassPhone(canvas.current, () => setReady(true)) ?? undefined;
-  }, []);
-  return (
-    <section className="hero">
-      <canvas ref={canvas} className={ready ? "is-ready" : ""} aria-hidden />
-      <div className="wrap">
-        <h1>
-          Balaghat’s phone shop, <span>in your hand.</span>
-        </h1>
-        <div className="doors">
-          <Door to="/mobiles?type=new" title="New mobiles" text="Brand new" />
-          <Door to="/mobiles?type=old" title="Old mobiles" text="Second hand" />
-          <Door to="/accessories" title="Accessories" text="Covers, chargers, earbuds and more" wide />
-        </div>
-      </div>
-    </section>
-  );
-}
+/** Accessories by what they do, so a customer starts from the need. */
+const NEEDS: Array<[string, string[]]> = [
+  ["Protect your phone", ["smartphone", "shield"]],
+  ["Listen", ["headphones", "neckband", "ear", "speaker"]],
+  ["Charge", ["plug", "cable", "battery"]],
+  ["Wear and more", []],
+];
 
 export function HomePage() {
   useTitle("");
   const data = useShop();
-  const brands = useMemo(() => (data ? tally(data.phones, (p) => p.brand).filter(([b]) => b !== "Other").slice(0, 8) : []), [data]);
-  if (!data) return <Hero />;
-  const fresh = data.phones.filter((p) => p.condition === "new").slice(0, 10);
-  const old = data.phones.filter((p) => p.condition === "old").slice(0, 10);
+  const navigate = useNavigate();
+  const needs = useMemo(() => {
+    const named = new Set(NEEDS.flatMap(([, icons]) => icons));
+    return NEEDS.map(([title, icons]) => {
+      const list = (data?.categories ?? []).filter((c) => (icons.length ? icons.includes(look(c).icon) : !named.has(look(c).icon)));
+      return [title, list.sort((a, b) => icons.indexOf(look(a).icon) - icons.indexOf(look(b).icon))] as const;
+    }).filter(([, list]) => list.length);
+  }, [data]);
+  const fitted = data?.categories.filter((c) => needsModel(look(c).icon)) ?? [];
+  const withPhoto = <T extends { photos: string[] }>(list: T[]) => list.filter((x) => x.photos.length).slice(0, 10);
+  const items = withPhoto(data?.items ?? []);
+  const phones = withPhoto(data?.phones ?? []);
+  const inShop = (condition: Phone["condition"]) => data?.phones.filter((p) => p.condition === condition).length ?? 0;
   return (
     <>
-      <Hero />
-      {fresh.length ? (
-        <Rail title="New phones" to="/mobiles?type=new">
-          {fresh.map((p) => (
-            <PhoneCard key={p.id} phone={p} />
-          ))}
-        </Rail>
+      <section className="hero">
+        <img src={heroPhoto} alt="" />
+        <div className="wrap">
+          <h1>{WHOLESALE ? "Stock your shop here" : "Everything your phone needs"}</h1>
+          <p>
+            {WHOLESALE
+              ? "Covers, glass, chargers and sound at wholesale price per piece."
+              : "Covers, glass, chargers and sound, in the shop now in Balaghat."}
+          </p>
+        </div>
+      </section>
+      <div className="wrap start">
+        <ModelFinder
+          items={data?.items.filter((i) => fitted.some((c) => c.id === i.categoryId)) ?? []}
+          value=""
+          onChange={(v) => {
+            saveMyModel(v);
+            if (v && fitted[0]) navigate(`/accessories/${fitted[0].id}`, { viewTransition: true });
+          }}
+        />
+      </div>
+      {!data ? (
+        <div className="page wrap">
+          <Ghosts />
+        </div>
       ) : null}
-      {old.length ? (
-        <Rail title="Old phones" to="/mobiles?type=old">
-          {old.map((p) => (
-            <PhoneCard key={p.id} phone={p} />
-          ))}
-        </Rail>
-      ) : null}
-      {brands.length > 1 ? (
-        <section className="block wrap">
-          <h2>Pick your brand</h2>
-          <ul className="brands">
-            {brands.map(([brand, count]) => {
-              const sample = data.phones.find((p) => p.brand === brand)!;
-              return (
-                <li key={brand}>
-                  <Link to={`/mobiles?brand=${encodeURIComponent(brand)}`} viewTransition>
-                    <span>{brand}</span>
-                    <small>
-                      {count} {count === 1 ? "phone" : "phones"}
-                    </small>
-                    <PhoneArt color={sample.color} brand={brand} />
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+      {needs.map(([title, list]) => (
+        <section key={title} className="need wrap">
+          <h2>{title}</h2>
+          <div className="pair">
+            {list.map((c, i) => (
+              <CategoryTile key={c.id} category={c} items={data!.items} lead={i === 0 && list.length % 2 === 1} />
+            ))}
+          </div>
         </section>
+      ))}
+      {items.length > 1 ? (
+        <Rail title="See them up close" to="/accessories" more="All accessories">
+          {items.map((i) => (
+            <ItemCard key={i.id} item={i} category={data!.categories.find((c) => c.id === i.categoryId)} />
+          ))}
+        </Rail>
       ) : null}
-      {data.categories.length ? (
-        <section className="deep">
+      {data?.phones.length ? (
+        <section className="phones">
           <div className="wrap">
-            <h2>Accessories</h2>
-            <p>Every cover, cable and earbud in the shop, sorted so you find it in two taps.</p>
-            <div className="cats">
-              {data.categories.map((c) => (
-                <CategoryTile key={c.id} category={c} items={data.items} />
-              ))}
+            <h2>Mobiles too</h2>
+            <p>New and second hand, ready to see at the shop.</p>
+            <div className="pair">
+              {(
+                [
+                  ["new", "New mobiles", newPhones],
+                  ["old", "Old mobiles", oldPhones],
+                ] as const
+              ).map(([type, title, photo]) =>
+                inShop(type) ? (
+                  <Link key={type} to={`/mobiles?type=${type}`} viewTransition className="card cat">
+                    <span className="stage is-item">
+                      <img src={photo} alt="" loading="lazy" decoding="async" />
+                    </span>
+                    <span className="card-body">
+                      <strong>{title}</strong>
+                      <small>
+                        {inShop(type)} {inShop(type) === 1 ? "phone" : "phones"}
+                      </small>
+                    </span>
+                  </Link>
+                ) : null,
+              )}
             </div>
           </div>
         </section>
       ) : null}
+      {phones.length > 1 ? (
+        <Rail title="In the shop today" to="/mobiles?sort=photo">
+          {phones.map((p) => (
+            <PhoneCard key={p.id} phone={p} tag />
+          ))}
+        </Rail>
+      ) : null}
+      {data ? <HowAndVisit data={data} /> : null}
+    </>
+  );
+}
+
+function HowAndVisit({ data }: { data: Catalog }) {
+  return (
+    <>
       <section className="block wrap how">
         <h2>How to buy</h2>
         <ol>
@@ -330,7 +354,7 @@ export function MobilesPage() {
 const needsModel = (icon?: string) => icon === "smartphone" || icon === "shield";
 
 /** Covers and glass start here: the customer's own mobile, remembered on their phone. */
-function ModelFinder({ title, icon, items, value, onChange }: { title: string; icon: string; items: Item[]; value: string; onChange: (v: string) => void }) {
+function ModelFinder({ title, icon, items, value, onChange }: { title?: string; icon?: string; items: Item[]; value: string; onChange: (v: string) => void }) {
   const [text, setText] = useState(value);
   const [names, setNames] = useState<string[]>([]);
   const input = useRef<HTMLInputElement>(null);
@@ -352,10 +376,12 @@ function ModelFinder({ title, icon, items, value, onChange }: { title: string; i
   };
   return (
     <section className="finder">
-      <header>
-        <h1>{title}</h1>
-        <CategoryPhoto icon={icon} />
-      </header>
+      {title && icon ? (
+        <header>
+          <h1>{title}</h1>
+          <CategoryPhoto icon={icon} />
+        </header>
+      ) : null}
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -363,7 +389,7 @@ function ModelFinder({ title, icon, items, value, onChange }: { title: string; i
         }}
       >
         <label htmlFor="my-model">Which mobile do you have?</label>
-        <p>Type your model to see all {what} for it.</p>
+        <p>{icon ? `Type your model to see all ${what} for it.` : "See every cover and glass that fits."}</p>
         <div className="find">
           <Search />
           <input
@@ -403,7 +429,7 @@ function ModelFinder({ title, icon, items, value, onChange }: { title: string; i
                 <li key={name}>
                   <button type="button" onClick={() => pick(name)}>
                     {name}
-                    {n ? <small>{n} {n === 1 && icon !== "shield" ? "cover" : what}</small> : null}
+                    {n ? <small>{n} {icon === "shield" ? "glass" : icon ? (n === 1 ? "cover" : "covers") : n === 1 ? "item" : "items"}</small> : null}
                   </button>
                 </li>
               );

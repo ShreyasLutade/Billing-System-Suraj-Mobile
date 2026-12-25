@@ -7,6 +7,7 @@ import cover from "./photos/cover.webp";
 import earbuds from "./photos/earbuds.webp";
 import glass from "./photos/glass.webp";
 import headphones from "./photos/headphones.webp";
+import more from "./photos/more.webp";
 import neckband from "./photos/neckband.webp";
 import powerbank from "./photos/powerbank.webp";
 import speaker from "./photos/speaker.webp";
@@ -40,8 +41,9 @@ const CATEGORY_PHOTOS: Record<string, string> = {
   watch,
 };
 
-export const CategoryPhoto = ({ icon }: { icon: string }) =>
-  CATEGORY_PHOTOS[icon] ? <img className="catphoto" src={CATEGORY_PHOTOS[icon]} alt="" decoding="async" /> : <ProductArt kind={icon} />;
+export const CategoryPhoto = ({ icon }: { icon: string }) => (
+  <img className="catphoto" src={CATEGORY_PHOTOS[icon] ?? more} alt="" decoding="async" />
+);
 
 const tint = (value: string) => ({ "--tone": value }) as React.CSSProperties;
 
@@ -95,11 +97,12 @@ export function ItemStage({ item, category, morph }: { item: Item; category?: Ca
   );
 }
 
-export function Price({ value, big }: { value: number | null; big?: boolean }) {
+export function Price({ value, big, from }: { value: number | null; big?: boolean; from?: boolean }) {
   const size = big ? " is-big" : "";
   if (!value) return <b className={`price is-ask${size}`}>{WHOLESALE ? "Ask wholesale price" : "Ask price"}</b>;
   return (
     <b className={`price is-set${WHOLESALE ? " is-ws" : ""}${size}`}>
+      {from ? <small>From </small> : null}
       {rupees(value)}
       {WHOLESALE ? <small> / piece</small> : null}
     </b>
@@ -124,25 +127,23 @@ export function ItemCard({ item, category, note }: { item: Item; category?: Cate
 }
 
 /** One box per category: a real photo once there is one, name and how many. */
-export function CategoryTile({ category, items }: { category: Category; items: Item[] }) {
+export function CategoryTile({ category, items, lead }: { category: Category; items: Item[]; lead?: boolean }) {
   const l = look(category);
   const mine = items.filter((i) => i.categoryId === category.id);
+  const prices = mine.flatMap((i) => i.price ?? []);
   const own = mine.find((i) => i.photos.length)?.photos[0];
-  const photo = CATEGORY_PHOTOS[l.icon] ?? (own && photoUrl(own, "thumb"));
+  const photo = CATEGORY_PHOTOS[l.icon] ?? (own ? photoUrl(own, "thumb") : more);
   return (
-    <Link to={`/accessories/${category.id}`} viewTransition className="card cat">
+    <Link to={`/accessories/${category.id}`} viewTransition className={lead ? "card cat is-lead" : "card cat"}>
       <span className="stage is-item" style={tint(l.tint)}>
-        {photo ? (
-          <img src={photo} alt="" loading="lazy" decoding="async" />
-        ) : (
-          <ProductArt kind={l.icon} className="stage-art" />
-        )}
+        <img src={photo} alt="" loading="lazy" decoding="async" />
       </span>
       <span className="card-body">
         <strong>{l.label}</strong>
         <small>
           {mine.length} {mine.length === 1 ? "item" : "items"}
         </small>
+        {prices.length ? <Price value={Math.min(...prices)} from /> : null}
       </span>
     </Link>
   );
