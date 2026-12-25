@@ -16,7 +16,7 @@ type Updater = (update: (current: PhotoDraft[]) => PhotoDraft[]) => void;
 
 /**
  * "Add photo" box; each photo added appears as a tile with the next
- * "Add photo" box beside it, up to MAX_PHOTOS. Photos upload right away
+ * "Add photo" box beside it, up to `max`. Photos upload right away
  * (shrunk on the phone first) and show progress; a failed one can be
  * retried. The parent saves photoIdsOf(value) with its entry.
  */
@@ -25,17 +25,20 @@ export function PhotoPicker({
   onChange,
   label = "Photos",
   size = "md",
+  max = MAX_PHOTOS,
   disabled,
 }: {
   value: PhotoDraft[];
   onChange: Updater;
   label?: string;
   size?: "sm" | "md";
+  /** Most photos this picker takes. */
+  max?: number;
   disabled?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [viewing, setViewing] = useState<number | null>(null);
-  const left = MAX_PHOTOS - value.length;
+  const left = max - value.length;
   // Four boxes in a row (photos + "Add photo"), square, filling the width.
   const tile = "aspect-square w-full";
 
@@ -74,7 +77,7 @@ export function PhotoPicker({
       previews.current.add(previewUrl);
       return { key: crypto.randomUUID(), status: "uploading" as const, progress: 0, previewUrl, file };
     });
-    onChange((current) => [...current, ...drafts].slice(0, MAX_PHOTOS));
+    onChange((current) => [...current, ...drafts].slice(0, max));
     for (const draft of drafts) {
       const blob = await compressForUpload(draft.file as File);
       await send(draft.key, blob);
@@ -95,7 +98,7 @@ export function PhotoPicker({
         <span className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-ink-400">{label}</span>
         {value.length ? (
           <span className="text-[11px] font-semibold tabular-nums text-ink-400">
-            {value.length}/{MAX_PHOTOS}
+            {value.length}/{max}
           </span>
         ) : null}
       </div>
@@ -120,11 +123,7 @@ export function PhotoPicker({
                 className="block h-full w-full overflow-hidden rounded-xl bg-ink-900/[0.05] ring-1 ring-ink-100 dark:bg-white/[0.06] dark:ring-[rgb(var(--color-line))]"
                 aria-label="View photo"
               >
-                {draft.previewUrl ? (
-                  <img src={draft.previewUrl} alt="" className="h-full w-full object-cover" />
-                ) : draft.id ? (
-                  <PhotoImg id={draft.id} size="thumb" className="h-full w-full object-cover" />
-                ) : null}
+                <DraftThumb draft={draft} />
               </button>
 
               {draft.status === "uploading" ? (
@@ -196,6 +195,22 @@ export function PhotoPicker({
       </AnimatePresence>
     </div>
   );
+}
+
+/** The local preview; the uploaded photo once that preview is gone. */
+function DraftThumb({ draft }: { draft: PhotoDraft }) {
+  const [previewGone, setPreviewGone] = useState(false);
+  if (draft.previewUrl && !(previewGone && draft.id)) {
+    return (
+      <img
+        src={draft.previewUrl}
+        alt=""
+        className="h-full w-full object-cover"
+        onError={() => setPreviewGone(true)}
+      />
+    );
+  }
+  return draft.id ? <PhotoImg id={draft.id} size="thumb" className="h-full w-full object-cover" /> : null;
 }
 
 function ProgressRing({ value }: { value: number }) {

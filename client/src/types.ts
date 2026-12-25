@@ -480,6 +480,8 @@ export type StockItem = {
   /** Second hand: what came with it from the seller, "BOX,CHARGER". */
   /** Second hand from an exchange: the photos taken then. */
   photoIds?: string[];
+  /** Photos shown on the customer website. */
+  sitePhotoIds?: string[];
   receivedAccessories?: string | null;
   suppliers: string[];
   supplierId?: string | null;

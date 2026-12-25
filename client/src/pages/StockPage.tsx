@@ -6,6 +6,7 @@ import {
   ArrowDownUp,
   Boxes,
   Cable,
+  Camera,
   Check,
   ChevronDown,
   Download,
@@ -27,6 +28,7 @@ import { EditStockUnitModal } from "../components/EditStockUnitModal";
 import { AddStockFab } from "../components/AddStockFab";
 import { DangerConfirmModal, RECYCLE_BIN_DAYS } from "../components/RemoveConfirmModals";
 import { StockExportModal } from "../components/StockExportModal";
+import { StockPhotoSheet } from "../components/StockPhotoSheet";
 import { PhotoCountButton } from "../components/PhotoPicker";
 import { LoadMoreSentinel } from "../components/LoadMoreSentinel";
 import { useInfiniteReveal } from "../hooks/useInfiniteReveal";
@@ -254,6 +256,8 @@ export function StockPage() {
   const [repairUnit, setRepairUnit] = useState<StockItem | null>(null);
   /** Download icon → pick new / old mobiles, then save and share the PDF. */
   const [exportOpen, setExportOpen] = useState(false);
+  /** "Add photo": find or scan a phone, then photograph it for the website. */
+  const [photosOpen, setPhotosOpen] = useState(false);
   const [selectedKey, setSelectedKeyState] = useState<string | null>(
     () => itemFromUrl,
   );
@@ -556,6 +560,14 @@ export function StockPage() {
           <div className="flex items-center gap-2">
             <button
               type="button"
+              className="btn-secondary px-3"
+              onClick={() => setPhotosOpen(true)}
+            >
+              <Camera className="h-4 w-4" />
+              Add photo
+            </button>
+            <button
+              type="button"
               className="btn-secondary px-2.5"
               onClick={() => setExportOpen(true)}
               aria-label="Download stock PDF"
@@ -589,6 +601,14 @@ export function StockPage() {
       <AnimatePresence>
         {exportOpen ? (
           <StockExportModal onClose={() => setExportOpen(false)} />
+        ) : null}
+        {photosOpen ? (
+          <StockPhotoSheet
+            onClose={() => {
+              setPhotosOpen(false);
+              void loadStock(tab);
+            }}
+          />
         ) : null}
       </AnimatePresence>
 

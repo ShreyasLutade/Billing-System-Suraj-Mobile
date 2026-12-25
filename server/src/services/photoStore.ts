@@ -29,7 +29,7 @@ const TEMP_HOURS = 24;
 /** Photos of removed / deleted entries are kept this long (Recycle bin is 30 days). */
 const PURGE_DAYS = 45;
 
-export type PhotoOwnerType = "EXCHANGE" | "DUE_CHARGE" | "DUE_PAYMENT" | "LEASE" | "QUICK_BUY";
+export type PhotoOwnerType = "EXCHANGE" | "DUE_CHARGE" | "DUE_PAYMENT" | "LEASE" | "QUICK_BUY" | "STOCK";
 
 /** Folder for the photos: PHOTOS_DIR, else "photos" next to the database. */
 export function photosRoot() {
@@ -245,6 +245,81 @@ export async function photosByOwner(type: PhotoOwnerType, ownerIds: string[]) {
   return map;
 }
 
+type StockPhotoUnit = {
+  id: string;
+  condition: string;
+  mobileName: string;
+  storage: string;
+  ram: string;
+  color: string;
+};
+
+/**
+ * New phones of the same model, storage, RAM and colour look the same, so
+ * they share one set of website photos (this key). A second-hand phone's
+ * photos are only its own (null).
+ */
+export function stockPhotoKey(unit: Omit<StockPhotoUnit, "id">) {
+  if (unit.condition !== "NEW") return null;
+  return [unit.mobileName, unit.storage, unit.ram, unit.color]
+    .map((part) => (part || "").toLowerCase().replace(/\s+/g, ""))
+    .join("|");
+}
+
+/** Website photo ids per stock unit: its own, else the same new model's. */
+export async function stockPhotos(units: StockPhotoUnit[]) {
+  const map = new Map<string, string[]>();
+  if (!units.length) return map;
+  // Read them all: only phones photographed for the website have these rows,
+  // and an id list as long as the stock could pass SQLite's variable limit.
+  const rows = await prisma.photo.findMany({
+    where: { ownerType: "STOCK", status: { in: ["ATTACHED", "DETACHED"] } },
+    select: { id: true, ownerId: true, ownerKey: true },
+    orderBy: { createdAt: "asc" },
+  });
+  const byOwner = new Map<string, string[]>();
+  const ownerOfKey = new Map<string, string>();
+  for (const row of rows) {
+    if (!row.ownerId) continue;
+    byOwner.set(row.ownerId, [...(byOwner.get(row.ownerId) ?? []), row.id]);
+    if (row.ownerKey) ownerOfKey.set(row.ownerKey, row.ownerId);
+  }
+  for (const unit of units) {
+    const key = stockPhotoKey(unit);
+    const ids = byOwner.get(unit.id) ?? (key ? byOwner.get(ownerOfKey.get(key) ?? "") : undefined);
+    if (ids) map.set(unit.id, ids);
+  }
+  return map;
+}
+
+/** Save the website photos of one stock unit; ones left out are deleted. */
+export async function setStockPhotos(unit: StockPhotoUnit, ids: string[]) {
+  const current = (await stockPhotos([unit])).get(unit.id) ?? [];
+  const rows = await prisma.photo.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, status: true },
+  });
+  const usable = new Set(
+    rows.filter((row) => row.status === "TEMP" || current.includes(row.id)).map((row) => row.id),
+  );
+  const keep = ids.filter((id) => usable.has(id));
+  await prisma.photo.updateMany({
+    where: { id: { in: keep } },
+    data: {
+      status: "ATTACHED",
+      ownerType: "STOCK",
+      ownerId: unit.id,
+      ownerKey: stockPhotoKey(unit),
+      detachedAt: null,
+    },
+  });
+  for (const id of current.filter((old) => !keep.includes(old))) {
+    await prisma.photo.delete({ where: { id } }).catch(() => undefined);
+    await removeFiles(id);
+  }
+  return keep;
+}
+
 /** Remove an upload that was never saved (only TEMP ones, by anyone signed in). */
 export async function discardTempPhoto(id: string) {
   const row = await prisma.photo.findUnique({ where: { id }, select: { status: true } });
@@ -295,6 +370,15 @@ export async function reconcilePhotos() {
       : []
     ).map((q) => q.id),
   );
+  // Website photos stay while the phone (or the same new model) is in stock.
+  const stockUnits = photos.some((p) => p.ownerType === "STOCK")
+    ? await prisma.stockItem.findMany({
+        where: { status: { in: ["AVAILABLE", "LEASED"] }, NOT: { kind: "ACCESSORY" } },
+        select: { id: true, condition: true, mobileName: true, storage: true, ram: true, color: true },
+      })
+    : [];
+  const liveStock = new Set(stockUnits.map((unit) => unit.id));
+  const liveStockKeys = new Set(stockUnits.map((unit) => stockPhotoKey(unit)).filter(Boolean));
   const [bills, charges, payments] = await Promise.all([
     exchangeBillIds.length
       ? prisma.bill.findMany({
@@ -334,6 +418,8 @@ export async function reconcilePhotos() {
             ? liveLeases.has(photo.ownerId ?? "")
             : photo.ownerType === "DUE_PAYMENT"
             ? livePayments.has(photo.ownerId ?? "")
+            : photo.ownerType === "STOCK"
+            ? liveStock.has(photo.ownerId ?? "") || liveStockKeys.has(photo.ownerKey ?? "")
             : false;
     if (used) {
       if (photo.status !== "ATTACHED") toAttach.push(photo.id);

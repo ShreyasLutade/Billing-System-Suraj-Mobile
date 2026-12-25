@@ -16,6 +16,7 @@ import { quickBuysRouter } from "./routes/quickBuys";
 import { profitBonusesRouter } from "./routes/profitBonuses";
 import { duePersonRouter } from "./routes/duePerson";
 import { authRouter, seedUsers } from "./routes/auth";
+import { runWithTenant } from "./lib/tenant";
 import { tenantMiddleware } from "./middleware/tenant";
 import { prepareDemoDatabase } from "./services/demoDatabase";
 import { reportsRouter, reportsCronRouter } from "./routes/reports";
@@ -33,6 +34,8 @@ import { exchangesRouter } from "./routes/exchanges";
 import { moneyRouter } from "./routes/money";
 import { salesRouter } from "./routes/sales";
 import { photosRouter } from "./routes/photos";
+import { shopRouter } from "./routes/shop";
+import { shopPageHtml } from "./services/shopPage";
 import { leasesRouter } from "./routes/leases";
 import { startPhotoMaintenance } from "./services/photoStore";
 import { prisma } from "./lib/prisma";
@@ -96,6 +99,9 @@ app.get("/api/health", (_req, res) => {
 
 // Railway Cron Jobs can hit this without a user JWT (uses REPORT_CRON_SECRET).
 app.use("/api/reports/cron", reportsCronRouter);
+
+// Customer website: public, read-only (see services/shopfront).
+app.use("/api/shop", shopRouter);
 
 app.use("/api/auth", authRouter);
 app.use("/api/bills", requireAuth, billsRouter);
@@ -166,6 +172,16 @@ app.use(
 
 if (serveClient) {
   app.use(express.static(clientDist, { index: false }));
+  // Customer website: same app, with its own title and link preview.
+  app.get(["/shop", "/shop/*"], async (req, res) => {
+    const file = path.join(clientDist, "index.html");
+    try {
+      res.type("html").set("Cache-Control", "no-cache").send(await runWithTenant(false, () => shopPageHtml(req, file)));
+    } catch (error) {
+      console.warn("[shop] Page preview skipped:", error);
+      res.sendFile(file);
+    }
+  });
   app.get("*", (req, res, next) => {
     if (req.path.startsWith("/api")) {
       next();

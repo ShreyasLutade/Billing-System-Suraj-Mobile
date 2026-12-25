@@ -7,6 +7,8 @@ import { upsertSupplierByName } from "../services/suppliers";
 import { intakeKindFromNote, retireStockImei } from "../services/stockSync";
 import { parseIncludedAccessories, serializeIncludedAccessories } from "../lib/exchangeItems";
 import { holdsId } from "../lib/stockStatus";
+import { PhotoError, cleanPhotoIds, setStockPhotos, stockPhotos } from "../services/photoStore";
+import { clearShopfront } from "../services/shopfront";
 import { binStockItem } from "../services/recycleBin";
 import { buildStockExportPdf } from "../services/stockExportPdf";
 import { applyPendingReturnCredits } from "../services/productReturns";
@@ -217,9 +219,12 @@ stockRouter.get("/", async (req, res, next) => {
       if (row.ownerKey) photosByImei.set(row.ownerKey, [...(photosByImei.get(row.ownerKey) ?? []), row.id]);
     }
 
+    const sitePhotos = await stockPhotos(sorted.filter((item) => item.kind !== "ACCESSORY"));
+
     res.json({
       data: sorted.map((item) => ({
         ...mapStockItem(item),
+        sitePhotoIds: sitePhotos.get(item.id) ?? [],
         photoIds: item.condition === "USED" && item.imei ? photosByImei.get(item.imei) ?? [] : [],
       })),
     });
@@ -893,6 +898,33 @@ const updateStockSchema = z
 const repairSchema = z.object({
   repairCost: z.coerce.number().min(0).max(10_000_000).finite(),
   repairNote: z.string().trim().max(200).optional().nullable(),
+});
+
+/** Website photos of a phone in stock (any staff). Replaces the saved set. */
+stockRouter.put("/:id/photos", async (req, res, next) => {
+  try {
+    const ids = cleanPhotoIds(req.body?.photoIds);
+    const unit = await prisma.stockItem.findUnique({
+      where: { id: req.params.id },
+      select: {
+        id: true, kind: true, condition: true, status: true,
+        mobileName: true, storage: true, ram: true, color: true,
+      },
+    });
+    if (!unit || unit.kind === "ACCESSORY") {
+      res.status(404).json({ error: "Phone not found in stock" });
+      return;
+    }
+    const saved = await setStockPhotos(unit, ids);
+    clearShopfront();
+    res.json({ data: { id: unit.id, sitePhotoIds: saved } });
+  } catch (error) {
+    if (error instanceof PhotoError) {
+      res.status(error.status).json({ error: error.message });
+      return;
+    }
+    next(error);
+  }
 });
 
 /**

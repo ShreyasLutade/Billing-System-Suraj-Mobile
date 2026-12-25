@@ -18,6 +18,9 @@ import {
   recordPaymentAtPurchase,
 } from "../services/purchasePayment";
 
+import { cleanPhotoIds, setStockPhotos } from "../services/photoStore";
+import { clearShopfront } from "../services/shopfront";
+
 export const purchasesRouter = Router();
 
 function round2(value: number) {
@@ -44,6 +47,8 @@ const purchaseItemSchema = z
     purchasePrice: z.coerce.number().positive(),
     /** Second hand: what came with it, "BOX,CHARGER,CABLE,BILL". */
     receivedAccessories: z.string().trim().max(60).optional().nullable(),
+    /** Optional photos for the customer website (already uploaded). */
+    photoIds: z.array(z.string()).max(8).optional(),
   })
   .superRefine((data, ctx) => {
     if (data.platform === "ANDROID" && !data.ram?.trim()) {
@@ -423,6 +428,23 @@ purchasesRouter.post("/", async (req, res, next) => {
         },
       });
     });
+
+    // Website photos. The purchase is already saved, so a photo problem
+    // never blocks it; photos can be added again from the Stock page.
+    for (let i = 0; i < data.items.length; i++) {
+      const photoIds = cleanPhotoIds(data.items[i].photoIds ?? []);
+      if (!photoIds.length) continue;
+      const unit = purchase.items.find(({ stockItem }) =>
+        units[i].imei
+          ? stockItem.imei === units[i].imei
+          : stockItem.serialNumber === units[i].serialNumber,
+      )?.stockItem;
+      if (!unit) continue;
+      await setStockPhotos(unit, photoIds).catch((error) =>
+        console.warn("[photos] Stock photos not linked:", error),
+      );
+    }
+    clearShopfront();
 
     // Remember model variants (no color) for future stock search.
     for (const item of data.items) {

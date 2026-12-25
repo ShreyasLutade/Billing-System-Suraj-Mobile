@@ -3,6 +3,8 @@ import { getAuthToken } from "./api";
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
 export const MAX_PHOTOS = 8;
+/** Photos of a phone for the customer website. */
+export const MAX_SITE_PHOTOS = 4;
 /** Phone photos are shrunk to this longest side before upload (server makes 1600). */
 const UPLOAD_SIDE = 2000;
 

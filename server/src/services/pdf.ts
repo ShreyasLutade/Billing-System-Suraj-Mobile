@@ -36,6 +36,9 @@ const realShop = {
   gstin: process.env.SHOP_GSTIN || "23FAAPB2709A1ZP",
 };
 
+/** The shop's own details, for the public website. */
+export const shopContact = realShop;
+
 /** Shown on PDFs made from the demo login (never the real shop's details). */
 const demoShop: typeof realShop = {
   name: "Demo Mobile Shop",

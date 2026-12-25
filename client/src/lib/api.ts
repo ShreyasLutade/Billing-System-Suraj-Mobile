@@ -585,6 +585,12 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+  /** Photos of a phone on the customer website; replaces the saved set. */
+  setStockPhotos: (id: string, photoIds: string[]) =>
+    request<{ data: { id: string; sitePhotoIds: string[] } }>(
+      `/stock/${encodeURIComponent(id)}/photos`,
+      { method: "PUT", body: JSON.stringify({ photoIds }) },
+    ),
   updateStockItem: (
     id: string,
     payload: {
@@ -925,6 +931,8 @@ export const api = {
       purchasePrice: number;
       /** Second hand: what came with it, "BOX,CHARGER". */
       receivedAccessories?: string | null;
+      /** Optional photos for the customer website. */
+      photoIds?: string[];
     }>;
     payment?: PaymentAtPurchase | null;
   }) =>

@@ -213,9 +213,14 @@ const ACCESSORY_LABELS: Record<ExchangeAccessoryKey, string> = {
   BILL: "Bill",
 };
 
+/** ["Box", "Charger"] */
+export function includedAccessoriesList(raw?: string | null) {
+  return parseIncludedAccessories(raw).map((key) => ACCESSORY_LABELS[key]);
+}
+
 /** "Box, Charger & Cable" */
 export function includedAccessoriesLabel(raw?: string | null) {
-  const labels = parseIncludedAccessories(raw).map((key) => ACCESSORY_LABELS[key]);
+  const labels = includedAccessoriesList(raw);
   if (labels.length <= 1) return labels.join("");
   return `${labels.slice(0, -1).join(", ")} & ${labels[labels.length - 1]}`;
 }

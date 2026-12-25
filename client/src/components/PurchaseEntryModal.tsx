@@ -36,6 +36,8 @@ import {
 import { useAuth } from "../auth/AuthContext";
 import { api, formatINR } from "../lib/api";
 import type { PhoneModel, Purchase, Supplier } from "../types";
+import { PhotoPicker } from "./PhotoPicker";
+import { photoIdsOf, photosBusy, type PhotoDraft } from "../lib/photos";
 import { ReceivedWithStockPicker } from "./UsedPhoneAccessories";
 import clsx from "clsx";
 export type PurchasePrefill = Partial<
@@ -54,6 +56,8 @@ export type PurchasePrefill = Partial<
 type DraftUnit = {
   imei: string;
   serialNumber: string;
+  /** Optional photos for the customer website. */
+  photos: PhotoDraft[];
 };
 
 type DraftMobile = {
@@ -69,8 +73,14 @@ type DraftMobile = {
   receivedAccessories: string | null;
 };
 
+type PhotosChange = (
+  draftId: string,
+  unitIndex: number,
+  update: (photos: PhotoDraft[]) => PhotoDraft[],
+) => void;
+
 const MAX_QTY = 30;
-const blankUnit = (): DraftUnit => ({ imei: "", serialNumber: "" });
+const blankUnit = (): DraftUnit => ({ imei: "", serialNumber: "", photos: [] });
 
 function clampQty(value: number) {
   return Math.min(MAX_QTY, Math.max(1, Math.floor(value) || 1));
@@ -94,6 +104,7 @@ function draftUnits(draft: DraftMobile) {
   return draft.units.map((unit) => ({
     imei: cleanId(unit.imei),
     serialNumber: cleanId(unit.serialNumber),
+    photos: unit.photos,
   }));
 }
 
@@ -325,6 +336,28 @@ export function PurchaseEntryModal({
     }
   }
 
+  /**
+   * Photos upload in the background, and the phone may move from the form to
+   * the list meanwhile, so the change goes to the phone by id.
+   */
+  function updatePhotos(
+    draftId: string,
+    unitIndex: number,
+    update: (photos: PhotoDraft[]) => PhotoDraft[],
+  ) {
+    const apply = (item: DraftMobile): DraftMobile =>
+      item.id !== draftId
+        ? item
+        : {
+            ...item,
+            units: item.units.map((unit, i) =>
+              i === unitIndex ? { ...unit, photos: update(unit.photos) } : unit,
+            ),
+          };
+    setDraft(apply);
+    setQueued((current) => current.map(apply));
+  }
+
   function addAnother() {
     setError(null);
     clearIdHint();
@@ -406,6 +439,11 @@ export function PurchaseEntryModal({
       return;
     }
 
+    if ([...queued, draft].some((item) => item.units.some((unit) => photosBusy(unit.photos)))) {
+      setError("Photos are still uploading. Try again in a moment.");
+      return;
+    }
+
     const clash = collectClash(draft, queued);
     if (clash) {
       setError(clash);
@@ -466,6 +504,7 @@ export function PurchaseEntryModal({
           purchasePrice: Number(item.purchasePrice),
           receivedAccessories:
             condition === "USED" ? item.receivedAccessories : null,
+          photoIds: photoIdsOf(item.photos),
         })),
         payment: isAdmin ? paymentPayload(payment, purchaseTotal) : null,
       });
@@ -730,11 +769,12 @@ export function PurchaseEntryModal({
                       disabled={saving}
                       idPrefix={`q-${item.id}`}
                       onChange={(patch) => updateQueued(item.id, patch)}
+                      onPhotosChange={updatePhotos}
+                      condition={condition}
                       forceIdHintUnit={
                         idHint?.draftKey === item.id ? idHint.unitIndex : null
                       }
                       wide
-                      showReceived={condition === "USED"}
                     />
                   ) : null}
                 </section>
@@ -767,11 +807,12 @@ export function PurchaseEntryModal({
                 disabled={saving}
                 idPrefix="current"
                 onChange={updateDraft}
+                onPhotosChange={updatePhotos}
+                condition={condition}
                 forceIdHintUnit={
                   idHint?.draftKey === "current" ? idHint.unitIndex : null
                 }
                 wide
-                showReceived={condition === "USED"}
               />
             </section>
 
@@ -1062,12 +1103,13 @@ export function PurchaseEntryModal({
                           disabled={saving}
                           idPrefix={`q-${item.id}`}
                           onChange={(patch) => updateQueued(item.id, patch)}
+                          onPhotosChange={updatePhotos}
+                          condition={condition}
                           forceIdHintUnit={
                             idHint?.draftKey === item.id
                               ? idHint.unitIndex
                               : null
                           }
-                          showReceived={condition === "USED"}
                         />
                         <button
                           type="button"
@@ -1099,10 +1141,11 @@ export function PurchaseEntryModal({
               disabled={saving}
               idPrefix="current"
               onChange={updateDraft}
+              onPhotosChange={updatePhotos}
+              condition={condition}
               forceIdHintUnit={
                 idHint?.draftKey === "current" ? idHint.unitIndex : null
               }
-              showReceived={condition === "USED"}
             />
             {queued.length > 0 ? (
               <button
@@ -1428,7 +1471,8 @@ function DraftFields({
   autoFocusTarget = null,
   wide = false,
   forceIdHintUnit = null,
-  showReceived = false,
+  condition,
+  onPhotosChange,
 }: {
   draft: DraftMobile;
   disabled?: boolean;
@@ -1437,16 +1481,35 @@ function DraftFields({
   autoFocusTarget?: "name" | "imei" | null;
   wide?: boolean;
   forceIdHintUnit?: number | null;
-  /** Second-hand stock: ask what came with the phone. */
-  showReceived?: boolean;
+  condition: "NEW" | "USED";
+  onPhotosChange: PhotosChange;
 }) {
-  const received = showReceived ? (
+  // Second-hand stock: ask what came with the phone.
+  const received = condition === "USED" ? (
     <ReceivedWithStockPicker
       value={draft.receivedAccessories}
       disabled={disabled}
       onChange={(receivedAccessories) => onChange({ receivedAccessories })}
     />
   ) : null;
+  // New phones of one model look the same, so one set of photos is enough;
+  // every second-hand phone gets its own.
+  const photoUnits = condition === "USED" ? draft.units : draft.units.slice(0, 1);
+  const photos = (
+    <div className="space-y-3">
+      {photoUnits.map((unit, index) => (
+        <PhotoPicker
+          key={`${draft.id}-${index}`}
+          label={`Photos for website (optional)${photoUnits.length > 1 ? ` · Unit ${index + 1}` : ""}`}
+          size="sm"
+          max={2}
+          value={unit.photos}
+          disabled={disabled}
+          onChange={(update) => onPhotosChange(draft.id, index, update)}
+        />
+      ))}
+    </div>
+  );
   if (wide) {
     return (
       <div className="space-y-3">
@@ -1586,6 +1649,7 @@ function DraftFields({
           forceIdHintUnit={forceIdHintUnit}
         />
         {received}
+        {photos}
       </div>
     );
   }
@@ -1718,6 +1782,7 @@ function DraftFields({
         forceIdHintUnit={forceIdHintUnit}
       />
       {received}
+      {photos}
     </div>
   );
 }

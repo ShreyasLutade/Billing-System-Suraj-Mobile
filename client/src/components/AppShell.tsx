@@ -5,6 +5,7 @@ import {
   ArrowUp,
   BarChart3,
   FilePlus2,
+  Globe,
   LogOut,
   Moon,
   Package,
@@ -250,6 +251,17 @@ export function AppShell() {
                   {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                   {theme === "dark" ? "Light mode" : "Dark mode"}
                 </button>
+                <a
+                  href="/shop"
+                  target="_blank"
+                  rel="noreferrer"
+                  role="menuitem"
+                  className={menuItemClass}
+                  onClick={() => setAccountMenuOpen(false)}
+                >
+                  <Globe className="h-4 w-4" />
+                  Customer website
+                </a>
                 {isAdmin ? (
                   <Link
                     to="/users"
