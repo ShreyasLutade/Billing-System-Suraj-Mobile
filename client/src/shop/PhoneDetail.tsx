@@ -5,6 +5,8 @@ import {
   askLink, conditionLabel, enquiryLink, fetchPhone, mapLink, phoneUrl, photoUrl, specLine,
   type ShopInfo, type ShopPhone,
 } from "./data";
+import { Heart } from "./Heart";
+import { useOverlay } from "./overlay";
 import { Mark, Picture } from "./parts";
 import { PhoneCard } from "./PhoneCard";
 import { MEDIA_NAME } from "./route";
@@ -47,28 +49,7 @@ export function PhoneDetail({
       : null;
   const phone = found?.phone;
 
-  useEffect(() => {
-    page.current?.scrollTo(0, 0);
-    page.current?.focus({ preventScroll: true });
-  }, [id]);
-
-  useEffect(() => {
-    const before = document.title;
-    if (phone) document.title = `${phone.name} · ${shop.name}`;
-    return () => {
-      document.title = before;
-    };
-  }, [phone, shop.name]);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    document.documentElement.classList.add("sx-locked");
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.documentElement.classList.remove("sx-locked");
-    };
-  }, [onClose]);
+  useOverlay(page, id, onClose, phone ? `${phone.name} · ${shop.name}` : undefined);
 
   if (!phone) {
     return (
@@ -132,6 +113,7 @@ export function PhoneDetail({
       <button type="button" className="sx-round sx-glass sx-share" onClick={() => void share()} aria-label="Share this phone">
         <Share2 size={19} />
       </button>
+      <Heart phone={phone} />
 
       <div className="sx-detail-grid">
         <div className="sx-gallery-wrap" style={{ viewTransitionName: MEDIA_NAME }}>
@@ -139,13 +121,9 @@ export function PhoneDetail({
             <Gallery key={phone.id} phone={phone} />
           ) : (
             <Picture key={phone.id} phone={phone}>
-              <span className="sx-visit">
-                <b>Photo coming soon</b>
-                <span>Visit our shop to see it live.</span>
-                <a className="sx-glass" href={mapLink(shop)} target="_blank" rel="noreferrer">
-                  <MapPin size={17} /> Directions
-                </a>
-              </span>
+              <a className="sx-glass sx-see-live" href={mapLink(shop)} target="_blank" rel="noreferrer">
+                <MapPin size={17} /> See it live in our shop
+              </a>
             </Picture>
           )}
         </div>

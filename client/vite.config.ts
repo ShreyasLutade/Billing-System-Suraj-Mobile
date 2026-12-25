@@ -7,6 +7,8 @@ export default defineConfig({
     // Lazy import("barcode-detector/pure") needs a fresh prebundle after install.
     include: ["barcode-detector", "barcode-detector/pure"],
   },
+  // The server reads it to load the website's files ahead (services/shopPage.ts).
+  build: { manifest: true },
   server: {
     port: 5173,
     host: true,

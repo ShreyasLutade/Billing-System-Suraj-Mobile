@@ -84,6 +84,15 @@ export function enquiryLink(shop: ShopInfo, phone: ShopPhone) {
   );
 }
 
+/** One message for several favourites. */
+export const enquiryLinkForAll = (shop: ShopInfo, phones: ShopPhone[]) =>
+  whatsappLink(
+    shop,
+    `Hi ${shop.name}, I want to purchase one of these phones.\n\n${phones
+      .map((phone, i) => `${i + 1}. *${phone.name}*\n${specLine(phone)} · ${conditionLabel(phone)}\n${phoneUrl(phone)}`)
+      .join("\n\n")}\n\nPlease give me more details.`,
+  );
+
 export const askLink = (shop: ShopInfo, wanted?: string) =>
   whatsappLink(
     shop,
@@ -108,3 +117,6 @@ export function matchesSearch(phone: ShopPhone, query: string) {
     .split(/\s+/)
     .every((word) => text.includes(word) || joined.includes(word));
 }
+
+/** "9516533556" → "95165 33556" */
+export const readablePhone = (digits: string) => digits.slice(-10).replace(/^(\d{5})/, "$1 ");

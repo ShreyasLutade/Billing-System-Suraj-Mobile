@@ -1,0 +1,16 @@
+# pack.py <frames dir> <still.png> <target dir>: frames → opening.bin, scroll.bin, still.webp
+import sys, glob, io, struct
+from PIL import Image
+frames, still, target = sys.argv[1:4]
+OPEN = 48
+def webp(path, quality):
+    out = io.BytesIO(); Image.open(path).save(out, "WEBP", quality=quality, alpha_quality=50, method=6); return out.getvalue()
+def pack(paths, name):
+    data = [webp(p, 36) for p in paths]
+    with open(f"{target}/{name}", "wb") as f:
+        f.write(struct.pack(f"<{len(data) + 1}I", len(data), *map(len, data)) + b"".join(data))
+    print(name, len(data), "frames", sum(map(len, data)) // 1024, "KB")
+paths = sorted(glob.glob(frames + "/*.png"))
+pack(paths[: OPEN + 1], "opening.bin"); pack(paths[OPEN + 1 :], "scroll.bin")
+if still != "-":
+    open(f"{target}/still.webp", "wb").write(webp(still, 82))

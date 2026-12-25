@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
+/** The favourites page, in place of a phone id. */
+export const SAVED = "saved";
+
 /** /shop/<id> → id, /shop → null. */
 function idFromPath() {
   return /^\/shop\/([a-z0-9]+)/i.exec(window.location.pathname)?.[1] ?? null;
@@ -12,13 +15,20 @@ type ViewTransitionDocument = Document & {
   startViewTransition?: (update: () => void) => { finished: Promise<void> };
 };
 
+/** How many pages this visit has opened on top of the list. */
+const depth = () => Number((window.history.state as { depth?: number } | null)?.depth ?? 0);
+
+/** The card a closing picture shrinks back into: on the favourites page if that is open. */
+const cardPicture = (id: string) =>
+  document.querySelector<HTMLElement>(`.sx-saved [data-picture="${id}"]`) ??
+  document.querySelector<HTMLElement>(`[data-picture="${id}"]`);
+
 /**
- * Which phone is open, kept in the URL. The tapped picture grows into the
+ * Which phone (or the favourites) is open, kept in the URL. The tapped picture grows into the
  * phone's page (View Transitions); browsers without that just switch.
  */
 export function useOpenPhone() {
   const [openId, setOpenId] = useState(idFromPath);
-  const pushed = useRef(false);
   const animateNext = useRef(false);
   const shown = useRef(openId);
 
@@ -37,7 +47,7 @@ export function useOpenPhone() {
       if (picture) picture.style.viewTransitionName = "";
       flushSync(() => setOpenId(id));
       // Going back: the picture shrinks into its card, if that is on screen.
-      if (!id && last) card = document.querySelector<HTMLElement>(`[data-picture="${last}"]`);
+      if ((!id || id === SAVED) && last && last !== SAVED) card = cardPicture(last);
       if (card) card.style.viewTransitionName = MEDIA_NAME;
     });
     void transition.finished
@@ -54,7 +64,6 @@ export function useOpenPhone() {
         setOpenId(shown.current);
       }
       animateNext.current = false;
-      if (!idFromPath()) pushed.current = false;
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -63,18 +72,16 @@ export function useOpenPhone() {
   const open = useCallback(
     (id: string, picture?: HTMLElement | null) => {
       // Phone → similar phone replaces, so Back always returns to the list.
-      if (idFromPath()) window.history.replaceState(null, "", `/shop/${id}`);
-      else {
-        window.history.pushState(null, "", `/shop/${id}`);
-        pushed.current = true;
-      }
+      const now = idFromPath();
+      if (now && now !== SAVED) window.history.replaceState({ depth: depth() }, "", `/shop/${id}`);
+      else window.history.pushState({ depth: depth() + 1 }, "", `/shop/${id}`);
       show(id, picture);
     },
     [show],
   );
 
   const close = useCallback(() => {
-    if (pushed.current) {
+    if (depth() > 0) {
       animateNext.current = true;
       window.history.back();
       return;

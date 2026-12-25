@@ -1,7 +1,8 @@
-import type { MouseEvent } from "react";
-import { motion } from "framer-motion";
-import { enquiryLink, isJustIn, memoryLabel, type ShopInfo, type ShopPhone } from "./data";
+import { memo, type CSSProperties, type MouseEvent } from "react";
+import { askLink, enquiryLink, isJustIn, memoryLabel, specLine, type ShopInfo, type ShopPhone } from "./data";
+import { Heart } from "./Heart";
 import { Mark, Picture } from "./parts";
+import { reveal } from "./reveal";
 
 /** Follow the link inside the site; keep new-tab clicks as they are. */
 export function openHere(event: MouseEvent<HTMLElement>, go: (picture: HTMLElement | null) => void) {
@@ -10,29 +11,42 @@ export function openHere(event: MouseEvent<HTMLElement>, go: (picture: HTMLEleme
   go(event.currentTarget.closest("li")?.querySelector<HTMLElement>(".sx-picture") ?? null);
 }
 
-type Open = (id: string, picture?: HTMLElement | null) => void;
+export type Open = (id: string, picture?: HTMLElement | null) => void;
 
-export function PhoneCard({ phone, shop, order, onOpen }: { phone: ShopPhone; shop: ShopInfo; order: number; onOpen: Open }) {
+export const PhoneCard = memo(function PhoneCard({
+  phone,
+  shop,
+  order,
+  sold,
+  onOpen,
+}: {
+  phone: ShopPhone;
+  shop: ShopInfo;
+  order: number;
+  sold?: boolean;
+  onOpen: Open;
+}) {
   return (
-    <motion.li
-      className="sx-card"
-      initial={{ opacity: 0, y: 34 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "0px 0px -6% 0px" }}
-      transition={{ duration: 0.75, delay: (order % 4) * 0.06, ease: [0.16, 1, 0.3, 1] }}
+    <li
+      ref={reveal}
+      className="sx-card sx-rise"
+      style={{ "--turn": order % 4 } as CSSProperties}
+      data-sold={sold || undefined}
     >
       <div className="sx-media">
         <Picture phone={phone}>
-          {phone.condition === "USED" ? (
+          {sold ? (
+            <span className="sx-tag">Sold</span>
+          ) : phone.condition === "USED" ? (
             <span className="sx-tag">Second hand</span>
           ) : isJustIn(phone) ? (
             <span className="sx-tag">Just in</span>
           ) : null}
-          {phone.photos.length ? null : <span className="sx-soon">Photo coming soon</span>}
         </Picture>
+        <Heart phone={phone} />
         <a
           className="sx-quick"
-          href={enquiryLink(shop, phone)}
+          href={sold ? askLink(shop, [phone.name, specLine(phone)].join(", ")) : enquiryLink(shop, phone)}
           target="_blank"
           rel="noreferrer"
           aria-label={`Send enquiry for ${phone.name}`}
@@ -50,14 +64,15 @@ export function PhoneCard({ phone, shop, order, onOpen }: { phone: ShopPhone; sh
       </a>
       <span className="sx-spec">{memoryLabel(phone)}</span>
       <span className="sx-spec">{phone.color}</span>
-    </motion.li>
+    </li>
   );
-}
+});
 
 /** Wide card for the newest phones. */
-export function NewestCard({ phone, onOpen }: { phone: ShopPhone; onOpen: Open }) {
+export const NewestCard = memo(function NewestCard({ phone, onOpen }: { phone: ShopPhone; onOpen: Open }) {
   return (
     <li>
+      <Heart phone={phone} />
       <a
         className="sx-newest"
         href={`/shop/${phone.id}`}
@@ -74,4 +89,4 @@ export function NewestCard({ phone, onOpen }: { phone: ShopPhone; onOpen: Open }
       </a>
     </li>
   );
-}
+});

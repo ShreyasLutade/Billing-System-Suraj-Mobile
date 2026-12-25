@@ -171,6 +171,8 @@ app.use(
 );
 
 if (serveClient) {
+  // Built files carry a hash in their name, so browsers can keep them for good.
+  app.use("/assets", express.static(path.join(clientDist, "assets"), { immutable: true, maxAge: "1y" }));
   app.use(express.static(clientDist, { index: false }));
   // Customer website: same app, with its own title and link preview.
   app.get(["/shop", "/shop/*"], async (req, res) => {

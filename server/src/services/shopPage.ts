@@ -1,4 +1,5 @@
 import fs from "fs";
+import path from "path";
 import type { Request } from "express";
 import { phoneSpec, shopInfo, shopPhone } from "./shopfront";
 
@@ -12,6 +13,40 @@ function siteOrigin(req: Request) {
   return `${proto}://${req.get("host")}`;
 }
 
+type Chunk = { file: string; css?: string[]; assets?: string[]; imports?: string[] };
+
+/** Tags that load the website's own files with the page, not one after another. */
+async function preloads(indexFile: string) {
+  try {
+    const file = path.join(path.dirname(indexFile), ".vite", "manifest.json");
+    const manifest = JSON.parse(await fs.promises.readFile(file, "utf8")) as Record<string, Chunk>;
+    const page = manifest["src/shop/ShopApp.tsx"];
+    const scripts = [page.file, ...(page.imports ?? []).map((name) => manifest[name].file)];
+    const asset = (part: string) => page.assets?.find((name) => name.includes(part));
+    const font = asset("anek-latin");
+    const film = asset("opening");
+    return [
+      ...(page.css ?? []).map((name) => `<link rel="stylesheet" href="/${name}" />`),
+      ...scripts.map((name) => `<link rel="modulepreload" href="/${name}" />`),
+      font && `<link rel="preload" href="/${font}" as="font" type="font/woff2" crossorigin />`,
+      film && `<link rel="preload" href="/${film}" as="fetch" crossorigin />`,
+      `<link rel="preload" href="/api/shop" as="fetch" crossorigin />`,
+    ]
+      .filter(Boolean)
+      .join("\n    ");
+  } catch {
+    return ""; // Only slower without them.
+  }
+}
+
+async function readTemplate(indexFile: string) {
+  const [html, tags] = await Promise.all([fs.promises.readFile(indexFile, "utf8"), preloads(indexFile)]);
+  return html
+    .replace(/<link[^>]*fonts\.(googleapis|gstatic)\.com[^>]*>\s*/g, "")
+    .replace(/(<meta name="theme-color" content=")[^"]*/, "$1#020d13")
+    .replace("</head>", () => `  ${tags}\n  </head>`);
+}
+
 let template: Promise<string> | null = null;
 
 /**
@@ -19,7 +54,7 @@ let template: Promise<string> | null = null;
  * shop, or of the phone when its link is shared (WhatsApp reads only this).
  */
 export async function shopPageHtml(req: Request, indexFile: string) {
-  template ??= fs.promises.readFile(indexFile, "utf8");
+  template ??= readTemplate(indexFile);
   const html = await template;
   const shop = shopInfo();
   const origin = siteOrigin(req);
@@ -61,8 +96,5 @@ export async function shopPageHtml(req: Request, indexFile: string) {
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="application/ld+json">${JSON.stringify(store).replace(/</g, "\\u003c")}</script>`;
-  return html
-    .replace(/<title>[\s\S]*?<\/title>/, () => head)
-    .replace(/<link[^>]*fonts\.googleapis\.com\/css2[^>]*>/, "")
-    .replace(/(<meta name="theme-color" content=")[^"]*/, "$1#03141c");
+  return html.replace(/<title>[\s\S]*?<\/title>/, () => head);
 }

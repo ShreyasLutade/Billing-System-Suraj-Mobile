@@ -1,46 +1,58 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { MotionConfig, motion } from "framer-motion";
-import { Phone, Search, X } from "lucide-react";
+import {
+  memo, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState,
+} from "react";
+import { MotionConfig } from "framer-motion";
+import { ChevronDown, Phone, Search, X } from "lucide-react";
 import "./shop.css";
+import { Floats, KindSwitch, type Kind } from "./Controls";
 import { askLink, matchesSearch, useShopfront, type ShopPhone } from "./data";
+import { SavedButton } from "./Heart";
 import { Hero } from "./Hero";
 import { MARKS } from "./marks";
 import { Mark, ShopMark } from "./parts";
 import { NewestCard, PhoneCard } from "./PhoneCard";
 import { PhoneDetail } from "./PhoneDetail";
-import { useOpenPhone } from "./route";
+import { SAVED, useOpenPhone } from "./route";
+import { SavedPage } from "./SavedPage";
 import { HowItWorks, Visit } from "./Visit";
 
-type Kind = "ALL" | "NEW" | "USED";
-const KINDS: Array<[Kind, string]> = [
-  ["ALL", "All"],
-  ["NEW", "New"],
-  ["USED", "Second hand"],
-];
-const PAGE = 24;
+/** Phones shown at first, and added by each "See more". */
+const FIRST = 12;
+const MORE = 24;
+/** The opening has the page to itself this long, so nothing can make it stutter. */
+const OPENING = 2300;
 
 /** These marks are the brand's name already; the others get it written below. */
 const WORDMARKS = new Set(["Samsung", "vivo", "OPPO", "Nokia"]);
 
 export default function ShopApp() {
-  const { data, failed, reload } = useShopfront();
+  const { data: loaded, failed, reload } = useShopfront();
   const { openId, open, close } = useOpenPhone();
   const [kind, setKind] = useState<Kind>("ALL");
   const [brand, setBrand] = useState<string | null>(null);
   const [query, setQuery] = useState("");
-  const [shown, setShown] = useState(PAGE);
+  const [shown, setShown] = useState(FIRST);
+  /** The opening can play, and has played. */
+  const [lit, setLit] = useState(openId !== null);
+  const [settled, setSettled] = useState(openId !== null);
   /** The sky behind the header has turned light. */
   const [daylight, setDaylight] = useState(false);
   const [pastHero, setPastHero] = useState(false);
   const [searchAway, setSearchAway] = useState(false);
+  const [atFoot, setAtFoot] = useState(false);
   const stock = useRef<HTMLElement>(null);
+  const finder = useRef<HTMLElement>(null);
+  const bar = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const more = useRef<HTMLDivElement>(null);
 
+  const data = settled ? loaded : null;
   const phones = useMemo(() => data?.phones ?? [], [data]);
+  // The switch and the search box answer at once; the list follows.
+  const listKind = useDeferredValue(kind);
+  const listQuery = useDeferredValue(query).trim();
   const ofKind = useMemo(
-    () => phones.filter((phone) => kind === "ALL" || phone.condition === kind),
-    [phones, kind],
+    () => phones.filter((phone) => listKind === "ALL" || phone.condition === listKind),
+    [phones, listKind],
   );
   const brands = useMemo(() => {
     const count = new Map<string, number>();
@@ -51,41 +63,58 @@ export default function ShopApp() {
   }, [ofKind]);
   // A brand with nothing in this tab would show an empty page.
   const activeBrand = brand && brands.includes(brand) ? brand : null;
-  const browsing = kind === "ALL" && !activeBrand && !query.trim();
-  const newest = useMemo(() => (browsing && phones.length > 8 ? phones.slice(0, 7) : []), [browsing, phones]);
+  const browsing = listKind === "ALL" && !activeBrand && !listQuery;
+  const newest = useMemo(() => (phones.length > 8 ? phones.slice(0, 7) : []), [phones]);
   const results = useMemo(() => {
     const found = ofKind.filter(
-      (phone) => (!activeBrand || phone.brand === activeBrand) && (!query.trim() || matchesSearch(phone, query)),
+      (phone) => (!activeBrand || phone.brand === activeBrand) && (!listQuery || matchesSearch(phone, listQuery)),
     );
     // Real photos first, newest first within each.
     // The ones already shown in "Just came in" go to the end.
-    const rank = (phone: ShopPhone) => (newest.includes(phone) ? 2 : 0) + (phone.photos.length ? 0 : 1);
+    const rank = (phone: ShopPhone) =>
+      (browsing && newest.includes(phone) ? 2 : 0) + (phone.photos.length ? 0 : 1);
     return [...found].sort((a, b) => rank(a) - rank(b));
-  }, [ofKind, activeBrand, query, newest]);
+  }, [ofKind, activeBrand, listQuery, browsing, newest]);
 
   useEffect(() => {
-    document.documentElement.classList.add("sx-page");
-    return () => document.documentElement.classList.remove("sx-page");
+    const page = document.documentElement;
+    page.classList.add("sx-page");
+    return () => page.classList.remove("sx-page");
   }, []);
 
-  useEffect(() => setShown(PAGE), [kind, activeBrand, query]);
+  const onReady = useCallback(() => setLit(true), []);
+  useEffect(() => {
+    if (!lit) return;
+    document.documentElement.classList.add("sx-lit");
+    if (settled) return;
+    const settle = () => startTransition(() => setSettled(true));
+    const timer = window.setTimeout(settle, OPENING);
+    // Someone in a hurry gets the phones right away.
+    window.addEventListener("scroll", settle, { once: true, passive: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("scroll", settle);
+    };
+  }, [lit, settled]);
+
+  // A new choice starts from its first phones, right under the switch.
+  const choice = `${listKind}|${activeBrand}`;
+  const lastChoice = useRef(choice);
+  useEffect(() => setShown(FIRST), [choice, listQuery]);
+  useLayoutEffect(() => {
+    if (lastChoice.current === choice) return;
+    lastChoice.current = choice;
+    const list = bar.current?.nextElementSibling;
+    if (!bar.current || !list) return;
+    const hidden = bar.current.getBoundingClientRect().bottom - list.getBoundingClientRect().top;
+    if (hidden > 0) window.scrollBy({ top: -hidden - 18, behavior: "instant" });
+  }, [choice]);
 
   useEffect(() => {
-    if (!more.current) return;
-    const seen = new IntersectionObserver(
-      ([entry]) => entry.isIntersecting && setShown((n) => n + PAGE),
-      { rootMargin: "900px" },
-    );
-    seen.observe(more.current);
-    return () => seen.disconnect();
-  }, [results.length, shown]);
-
-  useEffect(() => {
-    if (!stock.current || !field.current) return;
     const onScroll = () => {
-      const top = stock.current?.getBoundingClientRect().top ?? 1;
       setDaylight(window.scrollY > window.innerHeight * 0.3);
-      setPastHero(top < 60);
+      setPastHero((stock.current?.getBoundingClientRect().top ?? 1) < 60);
+      setAtFoot((stock.current?.getBoundingClientRect().bottom ?? Infinity) < window.innerHeight - 70);
       setSearchAway((field.current?.getBoundingClientRect().bottom ?? 1) < 70);
     };
     onScroll();
@@ -93,11 +122,18 @@ export default function ShopApp() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const toStock = () => stock.current?.scrollIntoView({ behavior: "smooth" });
-  const toSearch = () => {
+  const toStock = useCallback(() => stock.current?.scrollIntoView({ behavior: "smooth" }), []);
+  const toSearch = useCallback(() => {
     field.current?.focus({ preventScroll: true });
-    toStock();
-  };
+    finder.current?.scrollIntoView({ behavior: "smooth" });
+  }, []);
+  const toKind = useCallback((next: Kind) => {
+    setKind(next);
+    setBrand(null);
+    setQuery("");
+    finder.current?.scrollIntoView({ behavior: "smooth" });
+  }, []);
+  const toSaved = useCallback(() => open(SAVED), [open]);
   const reset = () => {
     setKind("ALL");
     setBrand(null);
@@ -107,6 +143,7 @@ export default function ShopApp() {
   const wanted = [query.trim(), activeBrand, kind === "ALL" ? "" : kind === "NEW" ? "New" : "Second hand"]
     .filter(Boolean)
     .join(", ");
+  const visible = Math.min(shown, results.length);
 
   return (
     <MotionConfig reducedMotion="user">
@@ -116,14 +153,17 @@ export default function ShopApp() {
             <ShopMark />
             <span>Suraj Mobile</span>
           </a>
-          {data ? (
-            <a className="sx-call" href={`tel:+91${data.shop.phone}`} aria-label="Call the shop">
-              <Phone size={18} />
-            </a>
-          ) : null}
+          <div>
+            <SavedButton className="sx-call" onOpen={toSaved} />
+            {loaded ? (
+              <a className="sx-call" href={`tel:+91${loaded.shop.phone}`} aria-label="Call the shop">
+                <Phone size={18} />
+              </a>
+            ) : null}
+          </div>
         </header>
 
-        <Hero phones={phones} onOpen={(id) => open(id)} onSearch={toSearch} onBrowse={toStock} />
+        <Hero lit={lit} onReady={onReady} onSearch={toSearch} onBrowse={toStock} />
 
         <main ref={stock} className="sx-stock" id="phones">
           {newest.length ? (
@@ -135,9 +175,17 @@ export default function ShopApp() {
                 ))}
               </ul>
             </section>
-          ) : null}
+          ) : data || failed ? null : (
+            <section className="sx-newest-row" aria-hidden>
+              <h2>Just came in</h2>
+              <ul>
+                <li className="sx-ghost" />
+                <li className="sx-ghost" />
+              </ul>
+            </section>
+          )}
 
-          <section className="sx-all">
+          <section ref={finder} className="sx-all">
             <h2>Find your phone</h2>
             <label className="sx-search">
               <Search size={20} strokeWidth={2.2} />
@@ -161,26 +209,14 @@ export default function ShopApp() {
               <BrandRail brands={brands} active={activeBrand} onPick={setBrand} />
             ) : null}
 
-            <div className="sx-bar">
-              <div className="sx-seg sx-glass" role="group" aria-label="New or second hand">
-                {KINDS.map(([value, label]) => (
-                  <button key={value} type="button" aria-pressed={kind === value} onClick={() => setKind(value)}>
-                    {kind === value ? (
-                      <motion.span layoutId="kind" className="sx-seg-on" transition={{ type: "spring", stiffness: 420, damping: 34 }} />
-                    ) : null}
-                    <span>{label}</span>
-                  </button>
-                ))}
-              </div>
+            <div ref={bar} className="sx-bar">
+              <KindSwitch kind={kind} onPick={setKind} />
               <button
                 type="button"
                 className="sx-round sx-glass sx-bar-search"
                 data-on={searchAway || undefined}
                 tabIndex={searchAway ? 0 : -1}
-                onClick={() => {
-                  field.current?.focus({ preventScroll: true });
-                  field.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-                }}
+                onClick={toSearch}
                 aria-label="Search"
               >
                 <Search size={19} />
@@ -201,8 +237,8 @@ export default function ShopApp() {
                 ))}
               </ul>
             ) : results.length ? (
-              <ul className="sx-grid">
-                {results.slice(0, shown).map((phone, i) => (
+              <ul key={choice} className="sx-grid">
+                {results.slice(0, visible).map((phone, i) => (
                   <PhoneCard key={phone.id} phone={phone} shop={data.shop} order={i} onOpen={open} />
                 ))}
               </ul>
@@ -220,22 +256,39 @@ export default function ShopApp() {
                 )}
               </div>
             )}
-            {results.length > shown ? <div ref={more} aria-hidden /> : null}
+            {results.length > visible ? (
+              <div className="sx-more">
+                <span className="sx-more-bar" aria-hidden>
+                  <span style={{ transform: `scaleX(${visible / results.length})` }} />
+                </span>
+                <p>
+                  {visible} of {results.length} phones
+                </p>
+                <button type="button" onClick={() => startTransition(() => setShown(visible + MORE))}>
+                  See more <ChevronDown size={20} strokeWidth={2.4} />
+                </button>
+              </div>
+            ) : null}
           </section>
 
           <HowItWorks />
         </main>
-        {data ? <Visit shop={data.shop} /> : null}
+        {data ? <Visit shop={data.shop} inStock={phones.length} onKind={toKind} onSaved={toSaved} /> : null}
+        <Floats on={pastHero} night={atFoot} onSaved={toSaved} />
       </div>
 
-      {openId && data ? (
-        <PhoneDetail id={openId} phones={phones} shop={data.shop} onOpen={open} onClose={close} />
+      {openId && loaded ? (
+        openId === SAVED ? (
+          <SavedPage phones={loaded.phones} shop={loaded.shop} onOpen={open} onClose={close} />
+        ) : (
+          <PhoneDetail id={openId} phones={loaded.phones} shop={loaded.shop} onOpen={open} onClose={close} />
+        )
       ) : null}
     </MotionConfig>
   );
 }
 
-function BrandRail({
+const BrandRail = memo(function BrandRail({
   brands,
   active,
   onPick,
@@ -260,4 +313,4 @@ function BrandRail({
       ))}
     </div>
   );
-}
+});

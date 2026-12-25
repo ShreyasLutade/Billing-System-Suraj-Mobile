@@ -27,15 +27,15 @@ const SHADES: Array<[RegExp, Rgb]> = [
 
 const UNKNOWN: Rgb = [86, 126, 142];
 
-export function shadeOf(color: string): Rgb {
+function shadeOf(color: string): Rgb {
   const name = color.toLowerCase();
   return SHADES.find(([rule]) => rule.test(name))?.[1] ?? UNKNOWN;
 }
 
-export const mix = (a: Rgb, b: Rgb, t: number): Rgb =>
+const mix = (a: Rgb, b: Rgb, t: number): Rgb =>
   a.map((v, i) => Math.round(v + (b[i] - v) * t)) as Rgb;
 
-export const css = (c: Rgb, alpha = 1) => `rgba(${c.join(",")},${alpha})`;
+const css = (c: Rgb, alpha = 1) => `rgba(${c.join(",")},${alpha})`;
 
 /** Soft backdrop for a phone's picture, tinted by the phone. */
 export function backdropOf(color: string) {
@@ -43,4 +43,12 @@ export function backdropOf(color: string) {
   const light = mix(shade, [240, 246, 249], 0.78);
   const deep = mix(shade, [214, 227, 234], 0.52);
   return `linear-gradient(165deg, ${css(light)} 0%, ${css(deep)} 100%)`;
+}
+
+/** Satin in the phone's colour, and whether light words read better on it. */
+export function satinOf(color: string) {
+  const [r, g, b] = shadeOf(color);
+  // Near black would hide the folds.
+  const cloth = mix([r, g, b], [120, 140, 152], r + g + b < 180 ? 0.16 : 0);
+  return { color: css(cloth), dark: 0.3 * r + 0.59 * g + 0.11 * b < 150 };
 }

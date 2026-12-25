@@ -1,7 +1,6 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { backdropOf } from "./colors";
+import { useState, type ReactNode } from "react";
+import { backdropOf, satinOf } from "./colors";
 import { photoUrl, type ShopPhone } from "./data";
-import { glassArt } from "./glassArt";
 import { MARKS } from "./marks";
 
 export function Mark({ name, size = 20 }: { name: string; size?: number }) {
@@ -24,24 +23,23 @@ export function ShopMark({ size = 30 }: { size?: number }) {
   );
 }
 
-function GlassArt({ phone }: { phone: ShopPhone }) {
-  const [src, setSrc] = useState("");
-  useEffect(() => {
-    let alive = true;
-    void glassArt(phone).then((next) => alive && setSrc(next));
-    return () => {
-      alive = false;
-    };
-  }, [phone]);
+/** Holds the place of a photo: satin in the phone's colour, like a phone not yet unveiled. */
+function Soon({ phone }: { phone: ShopPhone }) {
+  const satin = satinOf(phone.color);
   return (
-    <>
-      {src ? <img src={src} alt="" className="sx-art" draggable={false} /> : null}
-      <span className="sx-sweep" aria-hidden />
-    </>
+    <span className="sx-soon" data-dark={satin.dark || undefined}>
+      <span className="sx-satin" style={{ backgroundColor: satin.color }} />
+      {MARKS[phone.brand] ? <Mark name={phone.brand} /> : <ShopMark />}
+      <span className="sx-soon-words">
+        Photo
+        <br />
+        coming soon
+      </span>
+    </span>
   );
 }
 
-/** The phone's photo, or its fluted-glass teaser until it has one. */
+/** The phone's photo, or satin and "coming soon" until it has one. */
 export function Picture({ phone, children }: { phone: ShopPhone; children?: ReactNode }) {
   const cover = phone.photos[0];
   const [ready, setReady] = useState(false);
@@ -62,7 +60,7 @@ export function Picture({ phone, children }: { phone: ShopPhone; children?: Reac
           }}
         />
       ) : (
-        <GlassArt phone={phone} />
+        <Soon phone={phone} />
       )}
       {children}
     </span>
