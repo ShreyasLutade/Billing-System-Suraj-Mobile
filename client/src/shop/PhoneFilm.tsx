@@ -182,7 +182,7 @@ export function PhoneFilm({
     readFrames(openingUrl, (frames, left) => {
       blobs = frames;
       // The rest arrives while the first part plays.
-      if (started || gone || frames.length <= AHEAD || left > SECONDS * 600) return;
+      if (started || gone || frames.length <= AHEAD || left > SECONDS * 850) return;
       started = true;
       start().catch(toStill);
     })

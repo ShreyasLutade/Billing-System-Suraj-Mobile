@@ -7,7 +7,7 @@ Output goes to `client/src/shop/film/`.
 uv venv --python 3.13 v && uv pip install --python v/bin/python bpy==5.2.6 pillow numpy fonttools brotli
 v/bin/python wallpaper.py                              # wall.png, the lit screen
 v/bin/python anim.py 1080 1350 28 $PWD/out 0-82         # the film: 0-56 opening, 57-82 scroll
-v/bin/python anim.py 1440 1800 90 $PWD/big 56          # the sharp picture it ends on
+v/bin/python anim.py 1440 1800 90 $PWD/big 56            # still.webp, for visitors who get no film
 v/bin/python pack.py out big/056.png ../../client/src/shop/film
 ```
 

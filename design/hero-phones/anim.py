@@ -34,5 +34,9 @@ for f in range(END+1):
         o.keyframe_insert("location",frame=f); o.keyframe_insert("rotation_euler",frame=f)
 settings(W_,H_,N_); S.render.use_motion_blur=True; S.render.motion_blur_shutter=.3
 frames=range(int(FR.split('-')[0]),int(FR.split('-')[1])+1) if '-' in FR else [int(x) for x in FR.split(',')]
+# The first picture after motion blur goes off comes out without some lights: draw it twice.
+blur=None
 for f in frames:
-    S.frame_set(f); S.render.use_motion_blur=f<INTRO-12; S.render.filepath=f"{OUT}/{f:03d}.png"; bpy.ops.render.render(write_still=True)
+    now=f<INTRO-12; S.frame_set(f); S.render.use_motion_blur=now; S.render.filepath=f"{OUT}/{f:03d}.png"; bpy.ops.render.render(write_still=True)
+    if blur and not now: bpy.ops.render.render(write_still=True)
+    blur=now
