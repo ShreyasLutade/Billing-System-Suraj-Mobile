@@ -41,7 +41,7 @@ const BRANDS: Array<[RegExp, string]> = [
   [/^(samsung|galaxy)/i, "Samsung"],
   [/^(redmi|xiaomi|mi)\b/i, "Xiaomi"],
   [/^poco/i, "POCO"],
-  [/^realme/i, "realme"],
+  [/^(realme|relame)/i, "realme"],
   [/^iqoo/i, "iQOO"],
   [/^vivo/i, "vivo"],
   [/^(oppo|reno)/i, "OPPO"],
@@ -51,7 +51,7 @@ const BRANDS: Array<[RegExp, string]> = [
   [/^(google|pixel)/i, "Google"],
   [/^nokia/i, "Nokia"],
   [/^infinix/i, "Infinix"],
-  [/^tecno/i, "Tecno"],
+  [/^tech?no/i, "Tecno"],
   [/^itel/i, "itel"],
   [/^lava/i, "Lava"],
   [/^honor/i, "Honor"],
@@ -70,15 +70,16 @@ for (const seed of PHONE_MODEL_SEEDS) {
 }
 
 function brandOf(name: string, platform: string) {
-  if (platform === "IOS") return "Apple";
-  return (
-    BRANDS.find(([rule]) => rule.test(name.trim()))?.[1] ?? SEED_BRANDS.get(squash(name)) ?? "Other"
-  );
+  // The name wins: some Android phones were saved under iPhone by mistake.
+  const named = BRANDS.find(([rule]) => rule.test(name.trim()))?.[1];
+  if (named) return named;
+  return platform === "IOS" ? "Apple" : (SEED_BRANDS.get(squash(name)) ?? "Other");
 }
 
 const WORDS: Record<string, string> = {
   iphone: "iPhone", ipad: "iPad", oppo: "OPPO", vivo: "vivo", iqoo: "iQOO", poco: "POCO",
-  realme: "realme", oneplus: "OnePlus", cmf: "CMF", se: "SE", fe: "FE", ce: "CE", gt: "GT",
+  realme: "realme", oneplus: "OnePlus", cmf: "CMF",
+  relame: "realme", techno: "Tecno", se: "SE", fe: "FE", ce: "CE", gt: "GT",
 };
 
 /** Tidy names typed in all small or all capital letters: "IPHONE 13 PRO" → "iPhone 13 Pro". */
