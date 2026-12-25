@@ -2,6 +2,7 @@ import crypto from "crypto";
 import fs from "fs";
 import path from "path";
 import sharp from "sharp";
+import type { Request, Response } from "express";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { isDemoRequest, runWithTenant } from "../lib/tenant";
@@ -9,7 +10,7 @@ import { demoDatabaseUrl } from "../lib/prisma";
 import { getSqliteFilePath, isSqliteDatabaseUrl } from "./sqliteBackup";
 
 /**
- * Photos are compressed WebP files on the same volume as the database
+ * Photos are compressed AVIF files (older ones WebP) on the same volume as the database
  * (never inside it, so the .db stays small and backups stay fast). A Photo
  * row tracks each file: TEMP while the entry isn't saved yet, ATTACHED once
  * it belongs to an exchange phone / khata entry, DETACHED when no longer used
@@ -22,7 +23,8 @@ export const MAX_PHOTOS_PER_ENTRY = 8;
 /** Longest side of the stored photo / thumbnail (px). */
 const FULL_SIZE = 1600;
 const THUMB_SIZE = 360;
-const FULL_QUALITY = 78;
+/** AVIF: as good to the eye as the WebP (78) used before, at about 60% of its size. */
+const FULL_QUALITY = 50;
 const THUMB_QUALITY = 68;
 /** Uploads not saved with an entry within this time are removed. */
 const TEMP_HOURS = 24;
@@ -47,7 +49,9 @@ function filePaths(id: string) {
   const dir = path.join(photosRoot(), id.slice(-2));
   return {
     dir,
-    full: path.join(dir, `${id}.webp`),
+    full: path.join(dir, `${id}.avif`),
+    /** Photos saved before AVIF. */
+    oldFull: path.join(dir, `${id}.webp`),
     thumb: path.join(dir, `${id}.thumb.webp`),
   };
 }
@@ -66,9 +70,9 @@ async function writeAtomic(target: string, data: Buffer) {
 }
 
 async function removeFiles(id: string) {
-  const { full, thumb } = filePaths(id);
+  const { full, oldFull, thumb } = filePaths(id);
   await Promise.all(
-    [full, thumb].map((file) => fs.promises.rm(file, { force: true }).catch(() => undefined)),
+    [full, oldFull, thumb].map((file) => fs.promises.rm(file, { force: true }).catch(() => undefined)),
   );
 }
 
@@ -105,7 +109,7 @@ export async function savePhoto(
     full = await source
       .clone()
       .resize({ width: FULL_SIZE, height: FULL_SIZE, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: FULL_QUALITY, effort: 4 })
+      .avif({ quality: FULL_QUALITY, effort: 4 })
       .toBuffer({ resolveWithObject: true });
     thumb = await source
       .clone()
@@ -148,12 +152,26 @@ export async function photoFile(id: string, size: "full" | "thumb") {
   const row = await prisma.photo.findUnique({ where: { id }, select: { id: true } });
   if (!row) return null;
   const paths = filePaths(id);
-  const file = size === "thumb" ? paths.thumb : paths.full;
-  try {
-    await fs.promises.access(file, fs.constants.R_OK);
-    return file;
-  } catch {
-    return null;
+  for (const file of size === "thumb" ? [paths.thumb] : [paths.full, paths.oldFull]) {
+    try {
+      await fs.promises.access(file, fs.constants.R_OK);
+      return file;
+    } catch {
+      // Try the next one.
+    }
+  }
+  return null;
+}
+
+/** Send a stored photo; browsers that can't show AVIF get it as WebP. */
+export async function sendPhoto(req: Request, res: Response, file: string) {
+  res.vary("Accept");
+  if (!file.endsWith(".avif")) {
+    res.type("image/webp").sendFile(file);
+  } else if ((req.headers.accept ?? "").includes("image/avif")) {
+    res.type("image/avif").sendFile(file);
+  } else {
+    res.type("image/webp").send(await sharp(file).webp({ quality: 80 }).toBuffer());
   }
 }
 
@@ -455,16 +473,28 @@ export async function reconcilePhotos() {
   return { attached: toAttach.length, detached: toDetach.length, purged: toPurge.length };
 }
 
-/** Storage used by photos (from the table, so it's instant). */
+/** Storage used by photos (from the table, so it's instant), by the database, and what the disk has. */
 export async function photoUsage() {
   const agg = await prisma.photo.aggregate({
     where: { status: { not: "TEMP" } },
     _count: { _all: true },
     _sum: { bytes: true, thumbBytes: true },
   });
+  const live = isSqliteDatabaseUrl() ? getSqliteFilePath() : null;
+  const sizes = await Promise.all(
+    (live ? [live, `${live}-wal`] : []).map((file) =>
+      fs.promises.stat(file).then((s) => s.size, () => 0),
+    ),
+  );
+  const disk = await fs.promises
+    .statfs(live ? path.dirname(live) : photosRoot())
+    .then((d) => ({ total: d.blocks * d.bsize, free: d.bavail * d.bsize }))
+    .catch(() => null);
   return {
     count: agg._count._all,
     bytes: (agg._sum.bytes ?? 0) + (agg._sum.thumbBytes ?? 0),
+    databaseBytes: sizes.reduce((sum, size) => sum + size, 0),
+    disk,
   };
 }
 
@@ -475,7 +505,10 @@ export async function listPhotoFiles() {
     select: { id: true, sha256: true },
     orderBy: { createdAt: "asc" },
   });
-  return rows.map((row) => ({ ...row, file: filePaths(row.id).full }));
+  return rows.map((row) => {
+    const { full, oldFull } = filePaths(row.id);
+    return { ...row, file: !fs.existsSync(full) && fs.existsSync(oldFull) ? oldFull : full };
+  });
 }
 
 /** Run reconcile at start and then every 6 hours. */

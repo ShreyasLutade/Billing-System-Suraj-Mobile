@@ -64,7 +64,6 @@ export const Hero = memo(function Hero({
               </span>
             ))}
           </h1>
-          <p>New and second hand, in Balaghat.</p>
         </motion.div>
 
         <div ref={phones} className="sx-phones">

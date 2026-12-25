@@ -101,12 +101,26 @@ body {
   background: rgba(255, 255, 255, 0.34);
   -webkit-backdrop-filter: blur(18px) saturate(190%) brightness(1.08);
   backdrop-filter: blur(18px) saturate(190%) brightness(1.08);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    inset 0 -1px 1px rgba(255, 255, 255, 0.28),
-    inset 7px 0 14px -10px rgba(255, 255, 255, 0.9),
-    inset -7px 0 14px -10px rgba(255, 255, 255, 0.9),
-    0 14px 34px -16px rgba(4, 40, 54, 0.42);
+  box-shadow: inset 0 0 12px -2px rgba(255, 255, 255, 0.35), 0 14px 34px -16px rgba(4, 40, 54, 0.42);
+}
+/* The rim catches light at two corners, as thick glass does. */
+.sx-glass::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    115deg,
+    rgba(255, 255, 255, 0.95),
+    rgba(255, 255, 255, 0.18) 32%,
+    rgba(255, 255, 255, 0.12) 64%,
+    rgba(255, 255, 255, 0.75)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  pointer-events: none;
 }
 
 .sx-cta {
@@ -141,29 +155,36 @@ body {
 .sx-head {
   position: fixed;
   z-index: 20;
-  top: calc(env(safe-area-inset-top) + 12px);
+  top: calc(env(safe-area-inset-top) + 14px);
   left: var(--edge);
   right: var(--edge);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 54px;
-  padding: 0 7px 0 13px;
-  border-radius: 99px;
+  height: 48px;
   color: #fff;
-  background: rgba(190, 225, 238, 0.1);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.4),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.1),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.2);
-  transition: transform 0.6s var(--ease), opacity 0.3s, color 0.3s, background 0.3s;
+  transition: transform 0.6s var(--ease), opacity 0.3s, color 0.3s;
+}
+/* No bar: the page softens under the name while it scrolls by. */
+.sx-head::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: calc(-14px - env(safe-area-inset-top)) calc(var(--edge) * -1) -34px;
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  background: linear-gradient(rgba(234, 242, 245, 0.85), rgba(234, 242, 245, 0));
+  -webkit-mask: linear-gradient(#000 45%, transparent);
+  mask: linear-gradient(#000 45%, transparent);
+  opacity: 0;
+  transition: opacity 0.4s;
+  pointer-events: none;
 }
 .sx-head[data-day] {
   color: var(--ink);
-  background: rgba(255, 255, 255, 0.36);
 }
-.sx-head[data-day] .sx-call {
-  background: rgba(255, 255, 255, 0.6) !important;
+.sx-head[data-day]::before {
+  opacity: 1;
 }
 .sx-head[data-away] {
   transform: translateY(-160%);
@@ -173,23 +194,45 @@ body {
 .sx-head > a:first-child {
   display: flex;
   align-items: center;
-  gap: 9px;
-  font-stretch: 112%;
-  font-weight: 650;
-  font-size: 18px;
-  letter-spacing: -0.01em;
+  height: 48px;
 }
-.sx-head > div {
+.sx-word {
+  height: 26px;
+  width: auto;
+  overflow: visible;
+}
+.sx-word-sun {
+  fill: var(--coral);
+  transform-origin: 269.5px 18px;
+  animation: sx-word-rise 1.2s 1.1s both cubic-bezier(0.2, 1.3, 0.4, 1);
+}
+@keyframes sx-word-rise {
+  from {
+    transform: scale(0);
+  }
+}
+.sx-tools {
   display: flex;
-  gap: 6px;
+  height: 48px;
+  padding: 0 5px;
+  border-radius: 99px;
 }
-.sx-call {
+.sx-tool {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.14) !important;
+  width: 46px;
+  height: 48px;
+  transition: transform 0.4s var(--ease);
+}
+.sx-tool:active {
+  transform: scale(0.84);
+}
+.sx-head:not([data-day]) .sx-tools {
+  background: rgba(170, 215, 232, 0.12);
+}
+.sx-tools .sx-saved-button b {
+  top: 4px;
+  right: 1px;
 }
 
 /* ── Hero ─────────────────────────────────── */
@@ -251,12 +294,6 @@ body {
 .sx-hero[data-lit] .sx-line > span {
   animation: sx-up 1.1s both var(--ease);
 }
-.sx-words p {
-  opacity: 0;
-}
-.sx-hero[data-lit] .sx-words p {
-  animation: sx-show 0.9s 0.95s both;
-}
 .sx-dock {
   opacity: 0;
   transform: translateY(90px);
@@ -270,18 +307,9 @@ body {
     transform: none;
   }
 }
-@keyframes sx-show {
-  to {
-    opacity: 1;
-  }
-}
-.sx-words p {
-  margin-top: 12px;
-  font-size: 18px;
-  color: rgba(255, 255, 255, 0.82);
-}
 .sx-phones {
-  --w: min(106vw, 62svh, 700px);
+  /* Whole phones between the words and the search, on short screens too. */
+  --w: min(106vw, 62svh, (100svh - 318px) * 0.95, 700px);
   position: absolute;
   z-index: 1;
   top: max(236px, 30svh);
@@ -307,13 +335,6 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
-}
-.sx-film > img {
-  opacity: 0;
-}
-.sx-film[data-mode="rest"] > img {
-  opacity: 1;
-  transition: opacity 0.3s;
 }
 .sx-film[data-mode="still"] > canvas {
   display: none;
@@ -350,9 +371,6 @@ body {
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   backdrop-filter: blur(20px) saturate(180%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.14),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.24),
     0 18px 44px -14px rgba(0, 0, 0, 0.6);
 }
 .sx-dock-search {
@@ -640,9 +658,13 @@ body {
   position: absolute;
   z-index: -1;
   inset: -14%;
-  background: url("./silk.webp") center / cover;
+  background: url("./silk-small.webp") center / cover;
   background-blend-mode: hard-light;
   animation: sx-satin 13s infinite alternate ease-in-out;
+}
+.sx-newest .sx-satin,
+.sx-gallery-wrap .sx-satin {
+  background-image: url("./silk.webp");
 }
 .sx-card:nth-child(3n + 1) .sx-satin {
   animation-delay: -5s;
@@ -1540,6 +1562,9 @@ body {
   }
 }
 @media (min-width: 900px) {
+  .sx-word {
+    height: 33px;
+  }
   .sx-words {
     top: 50%;
     right: 46%;
@@ -1547,10 +1572,6 @@ body {
   }
   .sx-words h1 {
     font-size: clamp(54px, 6.3vw, 112px);
-  }
-  .sx-words p {
-    margin-top: 20px;
-    font-size: 23px;
   }
   .sx-phones {
     --w: min(50vw, 80svh, 860px);
@@ -1706,7 +1727,6 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .sx-line > span,
-  .sx-words p,
   .sx-dock,
   .sx-rise {
     opacity: 1;

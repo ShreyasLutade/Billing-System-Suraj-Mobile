@@ -1,7 +1,7 @@
 import { Router } from "express";
 import sharp from "sharp";
 import { runWithTenant } from "../lib/tenant";
-import { photoFile } from "../services/photoStore";
+import { photoFile, sendPhoto } from "../services/photoStore";
 import { shopInfo, shopPhone, shopfront } from "../services/shopfront";
 
 /** The customer website's data. No login: read-only, public fields only. */
@@ -66,7 +66,7 @@ shopRouter.get("/photos/:id", async (req, res, next) => {
     res.set("Cache-Control", "public, max-age=604800, immutable");
     const size = req.query.size;
     if (size !== "card" && size !== "preview") {
-      res.type("image/webp").sendFile(file);
+      await sendPhoto(req, res, file);
       return;
     }
     const key = `${id}:${size}`;

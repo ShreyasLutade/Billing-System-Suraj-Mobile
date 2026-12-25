@@ -107,6 +107,18 @@ export function discardPhoto(id: string) {
   }).catch(() => undefined);
 }
 
+/** AVIF is what the server keeps; older browsers get WebP. */
+let avif: Promise<boolean> | undefined;
+function showsAvif() {
+  avif ??= new Promise((resolve) => {
+    const test = new Image();
+    test.onload = () => resolve(test.width > 0);
+    test.onerror = () => resolve(false);
+    test.src = "data:image/avif;base64,AAAAHGZ0eXBhdmlmAAAAAG1pZjFhdmlmbWlhZgAAANZtZXRhAAAAAAAAACFoZGxyAAAAAAAAAABwaWN0AAAAAAAAAAAAAAAAAAAAAA5waXRtAAAAAAABAAAAImlsb2MAAAAAREAAAQABAAAAAAD6AAEAAAAAAAAAFgAAACNpaW5mAAAAAAABAAAAFWluZmUCAAAAAAEAAGF2MDEAAAAAVmlwcnAAAAA4aXBjbwAAAAxhdjFDgSACAAAAABRpc3BlAAAAAAAAAAIAAAACAAAAEHBpeGkAAAAAAwgICAAAABZpcG1hAAAAAAAAAAEAAQOBAgMAAAAebWRhdBIACgc4ADYQENBpMgkcgCmmmkQAAFg=";
+  });
+  return avif;
+}
+
 // Photos need the login token, so <img> gets them as object URLs (cached).
 const urlCache = new Map<string, Promise<string>>();
 
@@ -115,9 +127,13 @@ export function photoObjectUrl(id: string, size: "thumb" | "full"): Promise<stri
   const cached = urlCache.get(key);
   if (cached) return cached;
   const token = getAuthToken();
-  const promise = fetch(
-    `${API_BASE}/photos/${encodeURIComponent(id)}${size === "thumb" ? "?size=thumb" : ""}`,
-    { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+  const promise = showsAvif().then((ok) =>
+    fetch(`${API_BASE}/photos/${encodeURIComponent(id)}${size === "thumb" ? "?size=thumb" : ""}`, {
+      headers: {
+        Accept: ok ? "image/avif,image/webp,*/*" : "image/webp,*/*",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    }),
   ).then(async (response) => {
     if (!response.ok) throw new Error(response.status === 404 ? "Photo not found" : "Could not load photo");
     return URL.createObjectURL(await response.blob());

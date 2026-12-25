@@ -1,5 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { motion, useScroll } from "framer-motion";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { animate, motion, useMotionValue } from "framer-motion";
 import { ArrowUp } from "lucide-react";
 import { SavedButton } from "./Heart";
 
@@ -51,9 +51,65 @@ export function KindSwitch({ kind, onPick }: { kind: Kind; onPick: (kind: Kind) 
   );
 }
 
+/**
+ * How much of the opened list has been seen, 0 → 1. When See more makes the
+ * list longer the value runs back to its new place instead of jumping.
+ */
+function useSeen(list: RefObject<HTMLElement>) {
+  const seen = useMotionValue(0);
+  useEffect(() => {
+    const element = list.current;
+    if (!element) return;
+    let lag = 0;
+    let glide: ReturnType<typeof animate> | undefined;
+    const place = () => {
+      const end = element.getBoundingClientRect().bottom + window.scrollY - window.innerHeight;
+      return end > 0 ? Math.min(1, Math.max(0, window.scrollY / end)) : 1;
+    };
+    const show = () => seen.set(Math.min(1, Math.max(0, place() + lag)));
+    let height = element.offsetHeight;
+    /** Scrolling or a running glide can notice the longer list before the observer does. */
+    const follow = () => {
+      if (Math.abs(element.offsetHeight - height) < 2) return show();
+      height = element.offsetHeight;
+      glide?.stop();
+      lag = seen.get() - place();
+      glide = animate(lag, 0, {
+        duration: 1.1,
+        ease: [0.3, 0.7, 0.15, 1],
+        onUpdate: (value) => {
+          lag = value;
+          follow();
+        },
+      });
+    };
+    const sized = new ResizeObserver(follow);
+    sized.observe(element);
+    follow();
+    window.addEventListener("scroll", follow, { passive: true });
+    return () => {
+      glide?.stop();
+      sized.disconnect();
+      window.removeEventListener("scroll", follow);
+    };
+  }, [list, seen]);
+  return seen;
+}
+
 /** Always at hand once the header is gone: the favourites and the way up. */
-export function Floats({ on, night, onSaved }: { on: boolean; night: boolean; onSaved: () => void }) {
-  const { scrollYProgress } = useScroll();
+export function Floats({
+  on,
+  night,
+  list,
+  onSaved,
+}: {
+  on: boolean;
+  night: boolean;
+  /** The phones shown so far: the ring fills up to their end. */
+  list: RefObject<HTMLElement>;
+  onSaved: () => void;
+}) {
+  const seen = useSeen(list);
   return (
     <div className="sx-floats" data-on={on || undefined} data-night={night || undefined} {...(on ? {} : { inert: "" })}>
       <SavedButton className="sx-glass" onOpen={onSaved} />
@@ -64,7 +120,7 @@ export function Floats({ on, night, onSaved }: { on: boolean; night: boolean; on
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       >
         <svg viewBox="0 0 52 52" aria-hidden>
-          <motion.circle cx="26" cy="26" r="24.2" style={{ pathLength: scrollYProgress }} />
+          <motion.circle cx="26" cy="26" r="24.2" style={{ pathLength: seen }} />
         </svg>
         <ArrowUp size={21} strokeWidth={2.3} />
       </button>

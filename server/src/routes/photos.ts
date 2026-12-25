@@ -1,5 +1,6 @@
 import { Router } from "express";
 import fs from "fs";
+import path from "path";
 import multer from "multer";
 import JSZip from "jszip";
 import { requireAdmin } from "../middleware/auth";
@@ -10,6 +11,7 @@ import {
   photoFile,
   photoUsage,
   savePhoto,
+  sendPhoto,
 } from "../services/photoStore";
 import { istDateString } from "../lib/ist";
 
@@ -63,7 +65,7 @@ photosRouter.get("/backup", requireAdmin, async (_req, res, next) => {
     const manifest: Array<{ id: string; sha256: string; missing?: boolean }> = [];
     for (const row of files) {
       if (fs.existsSync(row.file)) {
-        zip.file(`photos/${row.id}.webp`, fs.createReadStream(row.file));
+        zip.file(`photos/${path.basename(row.file)}`, fs.createReadStream(row.file));
         manifest.push({ id: row.id, sha256: row.sha256 });
       } else {
         manifest.push({ id: row.id, sha256: row.sha256, missing: true });
@@ -96,9 +98,8 @@ photosRouter.get("/:id", async (req, res, next) => {
       res.status(404).json({ error: "Photo not found" });
       return;
     }
-    res.setHeader("Content-Type", "image/webp");
     res.setHeader("Cache-Control", "private, max-age=31536000, immutable");
-    res.sendFile(file);
+    await sendPhoto(req, res, file);
   } catch (error) {
     next(error);
   }

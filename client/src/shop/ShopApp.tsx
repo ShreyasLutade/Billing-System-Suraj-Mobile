@@ -9,7 +9,7 @@ import { askLink, matchesSearch, useShopfront, type ShopPhone } from "./data";
 import { SavedButton } from "./Heart";
 import { Hero } from "./Hero";
 import { MARKS } from "./marks";
-import { Mark, ShopMark } from "./parts";
+import { Mark, Wordmark } from "./parts";
 import { NewestCard, PhoneCard } from "./PhoneCard";
 import { PhoneDetail } from "./PhoneDetail";
 import { SAVED, useOpenPhone } from "./route";
@@ -148,16 +148,15 @@ export default function ShopApp() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="sx" {...(openId ? { inert: "" } : {})}>
-        <header className="sx-head sx-glass" data-day={daylight || undefined} data-away={pastHero || undefined}>
+        <header className="sx-head" data-day={daylight || undefined} data-away={pastHero || undefined}>
           <a href="/shop" aria-label="Suraj Mobile">
-            <ShopMark />
-            <span>Suraj Mobile</span>
+            <Wordmark />
           </a>
-          <div>
-            <SavedButton className="sx-call" onOpen={toSaved} />
+          <div className="sx-tools sx-glass">
+            <SavedButton className="sx-tool" onOpen={toSaved} />
             {loaded ? (
-              <a className="sx-call" href={`tel:+91${loaded.shop.phone}`} aria-label="Call the shop">
-                <Phone size={18} />
+              <a className="sx-tool" href={`tel:+91${loaded.shop.phone}`} aria-label="Call the shop">
+                <Phone size={21} strokeWidth={1.9} />
               </a>
             ) : null}
           </div>
@@ -274,7 +273,7 @@ export default function ShopApp() {
           <HowItWorks />
         </main>
         {data ? <Visit shop={data.shop} inStock={phones.length} onKind={toKind} onSaved={toSaved} /> : null}
-        <Floats on={pastHero} night={atFoot} onSaved={toSaved} />
+        <Floats on={pastHero} night={atFoot} list={finder} onSaved={toSaved} />
       </div>
 
       {openId && loaded ? (

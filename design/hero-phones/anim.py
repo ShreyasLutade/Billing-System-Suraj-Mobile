@@ -1,7 +1,10 @@
 # anim.py <w> <h> <samples> <outdir> <frames: a-b or list>
 import os, sys; exec(open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])),'scene.py')).read())
 W_,H_,N_,OUT,FR=int(sys.argv[1]),int(sys.argv[2]),int(sys.argv[3]),sys.argv[4],sys.argv[5]
-INTRO,END=48,78
+# Opening 0-INTRO, then the scroll to END. Pictures are close together in time while the
+# phones turn fast and further apart as they settle; PhoneFilm.tsx plays them back the same way.
+INTRO,END=56,82
+def when(u): return .55*u+.45*u**2.2
 a=pro17("pro",WINE); b=ring("ring",PETROL); c=slab("slab",PEARL); studio(); camera(70,103,.1)
 D=math.radians
 def ease(t): t=max(0,min(1,t)); return 1-(1-t)**3.4
@@ -19,7 +22,7 @@ def pose(f):
         s,h,e=P[k]
         if f<=INTRO:
             # they move apart first, then turn, so they never touch
-            t=f/INTRO; r=ease((t-delay)/(1-delay)); m=ease(t*1.12) if k!='a' else ease(t)
+            t=when(f/INTRO); r=ease((t-delay)/(1-delay)); m=ease(t*1.12) if k!='a' else ease(t)
             p=mix(s,h,m)[:3]+mix(s,h,r)[3:]
         else: p=mix(h,e,soft((f-INTRO)/(END-INTRO)))
         out[k]=p
@@ -29,7 +32,7 @@ for f in range(END+1):
     for k,o in (('a',a),('b',b),('c',c)):
         p=pose(f)[k]; o.location=p[:3]; o.rotation_euler=[D(v) for v in p[3:]]
         o.keyframe_insert("location",frame=f); o.keyframe_insert("rotation_euler",frame=f)
-settings(W_,H_,N_); S.render.use_motion_blur=True; S.render.motion_blur_shutter=.5
+settings(W_,H_,N_); S.render.use_motion_blur=True; S.render.motion_blur_shutter=.3
 frames=range(int(FR.split('-')[0]),int(FR.split('-')[1])+1) if '-' in FR else [int(x) for x in FR.split(',')]
 for f in frames:
-    S.frame_set(f); S.render.use_motion_blur=f<INTRO-6; S.render.filepath=f"{OUT}/{f:03d}.png"; bpy.ops.render.render(write_still=True)
+    S.frame_set(f); S.render.use_motion_blur=f<INTRO-12; S.render.filepath=f"{OUT}/{f:03d}.png"; bpy.ops.render.render(write_still=True)
