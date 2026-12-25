@@ -42,8 +42,11 @@ export function PhoneCard({ phone, tag }: { phone: Phone; tag?: boolean }) {
     <Link to={to} viewTransition className="card">
       <PhoneStage phone={phone} morph={morph} />
       {tag ? <span className={`tag is-${phone.condition}`}>{phone.condition === "new" ? "New" : "Old"}</span> : null}
-      <strong>{phone.name}</strong>
-      <small>{phoneSpecs(phone).join(" · ")}</small>
+      <span className="card-body">
+        <strong>{phone.name}</strong>
+        <small>{phoneSpecs(phone).join(" · ")}</small>
+        <b className="price is-ask">Ask today’s price</b>
+      </span>
     </Link>
   );
 }
@@ -68,13 +71,16 @@ export function ItemStage({ item, category, morph }: { item: Item; category?: Ca
 export function ItemCard({ item, category }: { item: Item; category?: Category }) {
   const to = `/a/${item.id}`;
   const morph = useViewTransitionState(to);
+  const l = category ? look(category) : null;
   const fits = item.fits.length ? `Fits ${item.fits.slice(0, 2).join(", ")}${item.fits.length > 2 ? ` +${item.fits.length - 2}` : ""}` : "";
   return (
     <Link to={to} viewTransition className="card">
       <ItemStage item={item} category={category} morph={morph} />
-      <strong>{item.name}</strong>
-      <small>{fits || [item.brand, item.type].filter(Boolean).join(" · ") || (category ? look(category).label : "")}</small>
-      <b className="price">{item.price ? rupees(item.price) : "Ask price"}</b>
+      <span className="card-body">
+        <strong>{item.name}</strong>
+        <small>{fits || [item.brand, item.type].filter(Boolean).join(" · ") || l?.label}</small>
+        {item.price ? <b className="price">{rupees(item.price)}</b> : <b className="price is-ask">Ask price</b>}
+      </span>
     </Link>
   );
 }
@@ -137,14 +143,12 @@ export function Chips({
   value,
   onChange,
   all = "All",
-  className = "",
 }: {
   label: string;
   options: Array<[string, number]>;
   value: string;
   onChange: (value: string) => void;
   all?: string;
-  className?: string;
 }) {
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -153,7 +157,7 @@ export function Chips({
   }, [value]);
   if (options.length < 2 && !value) return null;
   return (
-    <div className={`chips ${className}`} role="group" aria-label={label} ref={row}>
+    <div className="chips" role="group" aria-label={label} ref={row}>
       <button type="button" aria-pressed={!value} onClick={() => onChange("")}>
         {all}
       </button>

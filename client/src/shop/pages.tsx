@@ -276,7 +276,7 @@ export function MobilesPage() {
         ))}
       </div>
       <SearchBox value={q} onChange={setQ} placeholder="Search model, colour or storage" />
-      <Chips label="Brand" options={tally(ofType, (p) => p.brand)} value={brand} onChange={(v) => f.set("brand", v)} all="All brands" className="is-wide-only" />
+      <Chips label="Brand" options={tally(ofType, (p) => p.brand)} value={brand} onChange={(v) => f.set("brand", v)} all="All brands" />
       {!data ? (
         <Ghosts />
       ) : (
