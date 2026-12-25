@@ -75,6 +75,15 @@ server/   Express API + Prisma
 4. Set `DATABASE_URL` from Railway
 5. Deploy `server` + serve `client` build (or host client on Railway static)
 
+## Customer website (`/shop`)
+
+Public, no login: new mobiles, old mobiles and accessories that are in stock now, with a
+WhatsApp enquiry button (uses `SHOP_PHONE`). Its own page and bundle: `client/shop.html`, `client/src/shop`.
+The public feed (`server/src/services/shopCatalog.ts`) lists its fields by hand: never add IMEI, cost,
+wholesale price, supplier or stock counts to it.
+Website photos (two per item) are files in `shop-photos/` beside the database, or `SHOP_PHOTO_DIR`.
+They are not part of the database backup.
+
 ## Shop details
 
 Edit in `server/.env`:

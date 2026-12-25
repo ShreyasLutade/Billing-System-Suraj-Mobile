@@ -41,7 +41,7 @@ function toBlob(canvas: HTMLCanvasElement, type: string, quality: number) {
   return new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
-export async function compressImage(file: File): Promise<CompressedImage> {
+export async function compressImage(file: File, maxSide = MAX_SIDE): Promise<CompressedImage> {
   if (!file.type.startsWith("image/")) {
     throw new Error("Choose a photo (JPG, PNG or HEIC from the camera).");
   }
@@ -51,7 +51,7 @@ export async function compressImage(file: File): Promise<CompressedImage> {
   const srcH = "naturalHeight" in source ? source.naturalHeight : source.height;
   if (!srcW || !srcH) throw new Error("Couldn't read that photo. Try another one.");
 
-  let scale = Math.min(1, MAX_SIDE / Math.max(srcW, srcH));
+  let scale = Math.min(1, maxSide / Math.max(srcW, srcH));
   let quality = QUALITY;
 
   for (let attempt = 0; attempt < 4; attempt += 1) {

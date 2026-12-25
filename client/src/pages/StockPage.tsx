@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { AnimatePresence } from "framer-motion";
 import {
   ArrowDownUp,
+  Camera,
   Cable,
   Check,
   ChevronDown,
@@ -527,6 +528,14 @@ export function StockPage() {
         eyebrow="Inventory"
         title="Stock"
         titleAction={
+          <div className="flex shrink-0 items-center gap-2">
+          <Link
+            to="/stock/photos"
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-ink-100 bg-white/80 px-3.5 text-[13px] font-semibold text-ink-700 shadow-sm backdrop-blur transition hover:border-tide-400 hover:text-tide-600 dark:bg-white/5"
+          >
+            <Camera className="h-[17px] w-[17px]" />
+            Add photo
+          </Link>
           <button
             type="button"
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-ink-100 bg-white/80 text-ink-700 shadow-sm backdrop-blur transition hover:border-tide-400 hover:text-tide-600 dark:bg-white/5"
@@ -536,6 +545,7 @@ export function StockPage() {
           >
             <Download className="h-[18px] w-[18px]" />
           </button>
+          </div>
         }
         action={
           // Phones use the floating + instead (AddStockFab).

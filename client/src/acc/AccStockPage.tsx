@@ -3,7 +3,7 @@ import { textMatch } from "../lib/textMatch";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
 import clsx from "clsx";
-import { Check, ChevronDown, Grid3x3, FileDown, Loader2, PackagePlus, Plus, Search, SlidersHorizontal, Star } from "lucide-react";
+import { Camera, Check, ChevronDown, Grid3x3, FileDown, Loader2, PackagePlus, Plus, Search, SlidersHorizontal, Star } from "lucide-react";
 import { SearchClearButton } from "../components/ui";
 import { useAuth } from "../auth/AuthContext";
 import { accApi, type AccCategory, type AccProduct } from "./accApi";
@@ -139,6 +139,9 @@ export function AccStockPage() {
       <div className="acc-title-row">
         <h1>Stock</h1>
         <div className="acc-head-actions">
+          <Link to="/acc/stock/photos" className="acc-icon-btn" aria-label="Add website photos" title="Add website photos">
+            <Camera />
+          </Link>
           <button type="button" className="acc-icon-btn" onClick={() => setPdfOpen(true)} aria-label="Download or share stock" title="Download or share">
             <FileDown />
           </button>

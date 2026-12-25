@@ -25,6 +25,8 @@ import {
   invalidatePhoneModelCache,
 } from "./MobileNameSearch";
 import { BackButton } from "./ui";
+import { PhotoPair } from "./PhotoPair";
+import { uploadShopPhoto } from "../lib/shopPhotos";
 import {
   PaymentAtPurchaseField,
   blankPayment,
@@ -68,6 +70,8 @@ type DraftMobile = {
   color: string;
   units: DraftUnit[];
   purchasePrice: string;
+  /** Optional website photos, uploaded after the purchase is saved. */
+  photos: [File | null, File | null];
 };
 
 const MAX_QTY = 30;
@@ -118,6 +122,7 @@ function blankDraft(
     color: prefill?.color || "",
     units: [blankUnit()],
     purchasePrice: "",
+    photos: [null, null],
   };
 }
 
@@ -227,6 +232,38 @@ function collectClash(
     }
   }
   return null;
+}
+
+/**
+ * Website photos for the mobiles just saved. New phones of one entry look the
+ * same, so one unit carries the photos; every old phone gets its own copy.
+ * The purchase is already saved, so a failed upload only asks to retry later.
+ */
+async function uploadDraftPhotos(drafts: DraftMobile[], purchase: Purchase) {
+  let failed = false;
+  for (const draft of drafts) {
+    if (!draft.photos.some(Boolean)) continue;
+    const units = draft.condition === "NEW" ? draft.units.slice(0, 1) : draft.units;
+    for (const unit of units) {
+      const stock = purchase.items?.find(
+        ({ stockItem }) =>
+          (unit.imei && stockItem?.imei === unit.imei) ||
+          (unit.serialNumber && stockItem?.serialNumber === unit.serialNumber),
+      )?.stockItem;
+      for (const [index, file] of draft.photos.entries()) {
+        if (!file) continue;
+        try {
+          if (!stock) throw new Error("not found");
+          await uploadShopPhoto("MOBILE", stock.id, index === 0 ? 1 : 2, file);
+        } catch {
+          failed = true;
+        }
+      }
+    }
+  }
+  if (failed) {
+    window.alert("The purchase is saved, but a photo didn't upload. Add it from Stock, Add photo.");
+  }
 }
 
 export function PurchaseEntryModal({
@@ -472,6 +509,7 @@ export function PurchaseEntryModal({
           payment: paymentBody,
         });
         invalidatePhoneModelCache();
+        await uploadDraftPhotos(allDrafts, data);
         onCreated(data);
         return;
       }
@@ -493,6 +531,7 @@ export function PurchaseEntryModal({
         payment: paymentBody,
       });
       invalidatePhoneModelCache();
+      await uploadDraftPhotos(allDrafts, data);
       onCreated(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to save purchase");
@@ -1518,6 +1557,32 @@ function QuantityAndImeiFields({
   );
 }
 
+function DraftPhotos({
+  draft,
+  disabled,
+  onChange,
+}: {
+  draft: DraftMobile;
+  disabled?: boolean;
+  onChange: (patch: Partial<DraftMobile>) => void;
+}) {
+  const urls = useMemo(
+    () => draft.photos.map((file) => (file ? URL.createObjectURL(file) : null)),
+    [draft.photos],
+  );
+  useEffect(() => () => urls.forEach((url) => url && URL.revokeObjectURL(url)), [urls]);
+  const set = (slot: 1 | 2, file: File | null) =>
+    onChange({
+      photos: slot === 1 ? [file, draft.photos[1]] : [draft.photos[0], file],
+    });
+  return (
+    <div>
+      <span className="label">Website photos (optional)</span>
+      <PhotoPair urls={urls} disabled={disabled} onPick={set} onRemove={(slot) => set(slot, null)} />
+    </div>
+  );
+}
+
 function DraftFields({
   draft,
   disabled,
@@ -1673,6 +1738,7 @@ function DraftFields({
           autoFocusTarget={autoFocusTarget}
           forceIdHintUnit={forceIdHintUnit}
         />
+        <DraftPhotos draft={draft} disabled={disabled} onChange={onChange} />
       </div>
     );
   }
@@ -1804,6 +1870,7 @@ function DraftFields({
         autoFocusTarget={autoFocusTarget}
         forceIdHintUnit={forceIdHintUnit}
       />
+      <DraftPhotos draft={draft} disabled={disabled} onChange={onChange} />
     </div>
   );
 }

@@ -923,3 +923,21 @@ model AccLoanEntry {
   @@index([lenderId])
   @@index([loanId])
 }
+
+/// Website photos (/shop). Only the record lives here: the files sit in
+/// shop-photos/ beside the database so backups stay small (lib/shopPhotos).
+model ShopPhoto {
+  id            String   @id @default(cuid())
+  /// MOBILE = StockItem, ACC = AccProduct
+  kind          String
+  /// StockItem.id or AccProduct.id
+  refId         String
+  /// 1 or 2
+  slot          Int
+  /// webp | jpg
+  ext           String   @default("webp")
+  createdByName String?
+  createdAt     DateTime @default(now())
+
+  @@unique([kind, refId, slot])
+}

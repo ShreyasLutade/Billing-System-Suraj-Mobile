@@ -25,6 +25,7 @@ import { AccCoverBoxesPage, AccSegregatePage } from "./acc/AccCovers";
 import { DuesPage } from "./pages/DuesPage";
 import { LoginPage } from "./pages/LoginPage";
 import { StockPage } from "./pages/StockPage";
+import { ShopPhotosPage } from "./pages/ShopPhotosPage";
 import { SupplierDetailPage } from "./pages/SupplierDetailPage";
 import { SupplierDuePage } from "./pages/SupplierDuePage";
 import { PurchaseDetailPage } from "./pages/PurchaseDetailPage";
@@ -90,6 +91,7 @@ export default function App() {
                       {/* New products are added with their stock on Add stock. */}
                       <Route path="stock/new" element={<Navigate to="/acc/stock/in" replace />} />
                       <Route path="stock/in" element={<AccStockInPage />} />
+                      <Route path="stock/photos" element={<ShopPhotosPage kind="ACC" />} />
                       <Route path="purchases/:purchaseId/edit" element={<AccStockInPage />} />
                       <Route path="stock/:id" element={<AccProductPage />} />
                       <Route path="stock/:id/edit" element={<AccProductFormPage key="edit-product" />} />
@@ -129,6 +131,7 @@ export default function App() {
                   <Route path="dues" element={<DuesPage />} />
                   <Route path="stock" element={<StockPage />} />
                   <Route path="stock/add" element={<AddStockPage />} />
+                  <Route path="stock/photos" element={<ShopPhotosPage kind="MOBILE" />} />
                   <Route
                     path="stock/accessories/add"
                     element={<AddAccessoriesPage />}

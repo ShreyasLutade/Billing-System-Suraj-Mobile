@@ -23,6 +23,8 @@ import { purchasesRouter } from "./routes/purchases";
 import { phoneModelsRouter } from "./routes/phoneModels";
 import { repairsRouter } from "./routes/repairs";
 import { accRouter } from "./routes/acc";
+import { shopPhotosRouter, shopRouter } from "./routes/shop";
+import { shopPageHtml } from "./services/shopPage";
 import { requireAccessories } from "./lib/accShop";
 import { requireAuth, requireAdmin, requireFullAccess } from "./middleware/auth";
 import { startDailyReportScheduler } from "./services/dailyReports";
@@ -85,6 +87,10 @@ app.get("/api/health", (_req, res) => {
 
 // Railway Cron Jobs can hit this without a user JWT (uses REPORT_CRON_SECRET).
 app.use("/api/reports/cron", reportsCronRouter);
+
+// Public website (/shop): no login, safe fields only.
+app.use("/api/shop", shopRouter);
+app.use("/api/shop-photos", requireAuth, shopPhotosRouter);
 
 app.use("/api/auth", authRouter);
 app.use("/api/bills", requireAuth, requireFullAccess, billsRouter);
@@ -173,6 +179,16 @@ app.get("/b/:id", async (req, res, next) => {
 });
 
 if (serveClient) {
+  /** Customer website: its own page, separate from the billing app. */
+  app.get(["/shop", "/shop/*"], async (req, res, next) => {
+    try {
+      const page = await shopPageHtml(req, clientDist);
+      res.status(page.status).setHeader("Cache-Control", "no-cache").type("html").send(page.html);
+    } catch (error) {
+      next(error);
+    }
+  });
+
   app.get("*", (req, res, next) => {
     if (req.path.startsWith("/api")) {
       next();
