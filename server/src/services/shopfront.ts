@@ -31,8 +31,8 @@ export function shopInfo() {
     phone: shopContact.phone,
     instagram: shopContact.instagram.replace(/^@/, ""),
     gstin: shopContact.gstin,
-    /** Enquiries go to the owner's WhatsApp. */
-    whatsapp: `91${(process.env.SHOP_ENQUIRY_PHONE || "9302222585").replace(/\D/g, "").slice(-10)}`,
+    /** One number for calls and WhatsApp. */
+    whatsapp: `91${shopContact.phone.replace(/\D/g, "").slice(-10)}`,
   };
 }
 

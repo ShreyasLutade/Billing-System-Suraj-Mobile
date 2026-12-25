@@ -1,6 +1,5 @@
-import type { ReactNode } from "react";
 import { motion } from "framer-motion";
-import { ArrowUp, Navigation, Phone } from "lucide-react";
+import { ArrowUp, ArrowUpRight, Navigation, Phone } from "lucide-react";
 import { askLink, mapLink, readablePhone, type ShopInfo } from "./data";
 import { Mark, Wordmark } from "./parts";
 import { reveal } from "./reveal";
@@ -40,12 +39,6 @@ export function HowItWorks() {
 
 /** Night falls again: the way to the shop, how to reach it, and who runs it. */
 export function Visit({ shop }: { shop: ShopInfo }) {
-  const ways: Array<[label: string, value: string, href: string, icon: ReactNode]> = [
-    ["Call", readablePhone(shop.phone), `tel:+91${shop.phone}`, <Phone size={20} strokeWidth={2.1} />],
-    ["WhatsApp", readablePhone(shop.whatsapp), askLink(shop), <Mark name="WhatsApp" size={21} />],
-    ["Instagram", `@${shop.instagram}`, `https://www.instagram.com/${shop.instagram}`, <Mark name="Instagram" size={20} />],
-  ];
-
   return (
     <footer className="sx-foot">
       <section className="sx-find">
@@ -62,17 +55,20 @@ export function Visit({ shop }: { shop: ShopInfo }) {
       <div className="sx-foot-body">
         <section ref={reveal} className="sx-paper sx-rise" aria-label="Contact">
           <Wordmark />
-          <ul>
-            {ways.map(([label, value, href, icon]) => (
-              <li key={label}>
-                <a href={href} target={href.startsWith("tel:") ? undefined : "_blank"} rel="noreferrer">
-                  {icon}
-                  <span>{label}</span>
-                  <b>{value}</b>
-                </a>
-              </li>
-            ))}
-          </ul>
+          <div className="sx-reach">
+            <b>{readablePhone(shop.phone)}</b>
+            <a href={`tel:+91${shop.phone}`}>
+              <Phone size={19} strokeWidth={2.2} /> Call
+            </a>
+            <a href={askLink(shop)} target="_blank" rel="noreferrer">
+              <Mark name="WhatsApp" size={20} /> WhatsApp
+            </a>
+          </div>
+          <a className="sx-insta" href={`https://www.instagram.com/${shop.instagram}`} target="_blank" rel="noreferrer">
+            <Mark name="Instagram" size={20} />
+            <b>@{shop.instagram}</b>
+            <ArrowUpRight size={20} aria-hidden />
+          </a>
         </section>
 
         <div className="sx-foot-end">
