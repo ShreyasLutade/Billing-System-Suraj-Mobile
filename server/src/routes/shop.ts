@@ -12,26 +12,34 @@ import {
   shopPhotoPath,
   type ShopPhotoKind,
 } from "../lib/shopPhotos";
-import { clearShopCatalog, findShopPhone, shopCatalog, type ShopCatalog } from "../services/shopCatalog";
+import { clearShopCatalog, findShopPhone, shopCatalog, wholesaleCatalog, type ShopCatalog } from "../services/shopCatalog";
+
+import { isWholesaleCode, resetWholesaleCode, wholesaleCode } from "../services/shopLink";
 
 /** Public website data: no login. */
 export const shopRouter = Router();
 
-let zipped: { from: ShopCatalog; body: Buffer } | null = null;
+const zipped = new WeakMap<ShopCatalog, Buffer>();
 
 shopRouter.get("/catalog", async (req, res, next) => {
   try {
-    const data = await shopCatalog();
-    res.setHeader("Cache-Control", "public, max-age=20");
+    const code = req.query.w;
+    if (code !== undefined && !(typeof code === "string" && (await isWholesaleCode(code)))) {
+      res.status(403).json({ error: "This wholesale link is no longer active" });
+      return;
+    }
+    const data = code === undefined ? await shopCatalog() : await wholesaleCatalog();
+    res.setHeader("Cache-Control", code === undefined ? "public, max-age=20" : "private, no-store");
     res.setHeader("Vary", "Accept-Encoding");
     if (!req.acceptsEncodings("gzip")) {
       res.json({ data });
       return;
     }
-    if (zipped?.from !== data) zipped = { from: data, body: zlib.gzipSync(JSON.stringify({ data })) };
+    const body = zipped.get(data) ?? zlib.gzipSync(JSON.stringify({ data }));
+    zipped.set(data, body);
     res.setHeader("Content-Type", "application/json; charset=utf-8");
     res.setHeader("Content-Encoding", "gzip");
-    res.send(zipped.body);
+    res.send(body);
   } catch (error) {
     next(error);
   }
@@ -104,6 +112,28 @@ shopPhotosRouter.use((req, res, next) => {
     return;
   }
   next();
+});
+
+/** The secret part of the wholesale link, for staff to copy and send. */
+shopPhotosRouter.get("/wholesale-link", async (req, res, next) => {
+  try {
+    res.json({ data: { code: await wholesaleCode(), canReset: req.user?.role === "ADMIN" } });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/** New code: the link sent before stops working at once. */
+shopPhotosRouter.post("/wholesale-link", async (req, res, next) => {
+  try {
+    if (req.user?.role !== "ADMIN") {
+      res.status(403).json({ error: "Only admin can change the wholesale link" });
+      return;
+    }
+    res.json({ data: { code: await resetWholesaleCode(), canReset: true } });
+  } catch (error) {
+    next(error);
+  }
 });
 
 shopPhotosRouter.get("/:kind", async (req, res, next) => {

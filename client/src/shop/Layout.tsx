@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 import { ArrowLeft, Headphones, House, MapPin, Phone as PhoneIcon, Search, Smartphone } from "lucide-react";
-import { loadCatalog, mapsUrl, useCatalog, type Shop } from "./data";
+import { WHOLESALE, loadCatalog, mapsUrl, useCatalog, type Shop } from "./data";
 import { Empty, Enquire, Instagram } from "./parts";
 import { useGlass } from "./useGlass";
 
@@ -14,7 +14,7 @@ export function Wordmark() {
 }
 
 export function Layout() {
-  const { data, failed } = useCatalog();
+  const { data, failed, closed } = useCatalog();
   const { pathname } = useLocation();
   const home = pathname === "/";
   useEffect(() => {
@@ -29,6 +29,7 @@ export function Layout() {
         <div className="wrap">
           <Link to="/" viewTransition aria-label="Babu Mobile NX, home">
             <Wordmark />
+            {WHOLESALE ? <em className="ws">Wholesale</em> : null}
           </Link>
           <nav aria-label="Main">
             <NavLink to="/mobiles" viewTransition>
@@ -46,6 +47,12 @@ export function Layout() {
       <main id="main">
         {data ? (
           <Outlet context={data} />
+        ) : closed ? (
+          <Empty title="This wholesale link has changed" text="Ask Babu Mobile NX for the new link.">
+            <a href="/shop" className="btn">
+              See the retail shop
+            </a>
+          </Empty>
         ) : failed ? (
           <Empty title="The shop didn't load" text="Check your internet and try again.">
             <button type="button" className="btn" onClick={() => void loadCatalog()}>

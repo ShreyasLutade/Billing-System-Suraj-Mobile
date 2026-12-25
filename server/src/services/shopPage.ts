@@ -22,7 +22,12 @@ export async function shopPageHtml(req: Request, clientDist: string) {
   let description = `See what is in the shop right now and send an enquiry on WhatsApp. ${shop.address}.`;
   let image = `${origin}/shop-preview.jpg`;
 
-  const [, type, id] = req.path.match(/^\/shop\/(m|a)\/([\w-]+)\/?$/) ?? [];
+  // Wholesale link: no price in the preview, and never in search results.
+  const wholesale = /^\/shop\/w\//.test(req.path);
+  const page = req.path.replace(/^\/shop\/w\/[^/]+/, "/shop");
+  if (wholesale) title = `Wholesale · ${shopName}`;
+
+  const [, type, id] = page.match(/^\/shop\/(m|a)\/([\w-]+)\/?$/) ?? [];
   if (type === "m") {
     const found = await findShopPhone(id);
     if (!found) status = 404;
@@ -37,7 +42,7 @@ export async function shopPageHtml(req: Request, clientDist: string) {
     const item = (await shopCatalog()).items.find((i) => i.id === id);
     if (item) {
       title = `${item.name} · ${shopName}`;
-      description = `${item.price ? `₹${item.price.toLocaleString("en-IN")}. ` : ""}In the shop now. Send an enquiry on WhatsApp.`;
+      description = `${item.price && !wholesale ? `₹${item.price.toLocaleString("en-IN")}. ` : ""}In the shop now. Send an enquiry on WhatsApp.`;
       if (item.photos[0]) image = `${origin}/api/shop/photo/${item.photos[0]}/full`;
     }
   }
@@ -50,8 +55,9 @@ export async function shopPageHtml(req: Request, clientDist: string) {
     `<meta property="og:title" content="${esc(title)}" />`,
     `<meta property="og:description" content="${esc(description)}" />`,
     `<meta property="og:image" content="${esc(image)}" />`,
-    `<meta property="og:url" content="${esc(origin + req.path)}" />`,
+    `<meta property="og:url" content="${esc(origin + page)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
+    ...(wholesale ? [`<meta name="robots" content="noindex, nofollow" />`] : []),
   ].join("\n    ");
   return { status, html: html.replace(/<title>[\s\S]*?<\/title>/, () => head) };
 }

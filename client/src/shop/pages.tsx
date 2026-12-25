@@ -1,5 +1,5 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useOutletContext, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useOutletContext, useParams, useSearchParams } from "react-router-dom";
 import { ArrowUpRight, ChevronDown, MapPin, Phone as PhoneIcon, Search, Share2, X } from "lucide-react";
 import { ProductArt } from "../acc/productArt";
 import { matchesElasticFields } from "../lib/elasticSearch";
@@ -7,6 +7,7 @@ import { startGlassPhone } from "./glassPhone";
 import { BackLink } from "./Layout";
 import { PhoneArt } from "./PhoneArt";
 import {
+  CategoryPhoto,
   CategoryTile,
   Chips,
   Empty,
@@ -14,6 +15,7 @@ import {
   Grid,
   ItemCard,
   PhoneCard,
+  Price,
   Rail,
 } from "./parts";
 import { fitOf, loadModelNames, parseModel, readMyModel, saveMyModel, suggestModels, type Fit } from "./models";
@@ -27,7 +29,7 @@ import {
   mapsUrl,
   phoneSpecs,
   photoUrl,
-  rupees,
+  publicUrl,
   shelfOf,
   tally,
   type Catalog,
@@ -246,6 +248,7 @@ export function MobilesPage() {
   const f = useFilters();
   const type = f.get("type");
   const brand = f.get("brand");
+  const os = f.get("os");
   const sort = f.get("sort");
   const [q, setQ] = useState("");
   const query = useDeferredValue(q);
@@ -254,11 +257,11 @@ export function MobilesPage() {
 
   const ofType = useMemo(() => (data?.phones ?? []).filter((p) => !type || p.condition === type), [data, type]);
   const rows = useMemo(() => {
-    const list = ofType.filter((p) => (!brand || p.brand === brand) && matchesElasticFields(phoneFields(p), query));
+    const list = ofType.filter((p) => (!brand || p.brand === brand) && (!os || (p.brand === "Apple") === (os === "ios")) && matchesElasticFields(phoneFields(p), query));
     if (sort === "name") return [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
     if (sort === "photo") return [...list].sort((a, b) => Number(b.photos.length > 0) - Number(a.photos.length > 0));
     return list;
-  }, [ofType, brand, query, sort]);
+  }, [ofType, brand, os, query, sort]);
 
   return (
     <div className="page wrap">
@@ -275,7 +278,22 @@ export function MobilesPage() {
         ))}
       </div>
       <SearchBox value={q} onChange={setQ} placeholder="Search model, colour or storage" />
-      <Chips label="Brand" options={tally(ofType, (p) => p.brand)} value={brand} onChange={(v) => f.set("brand", v)} all="All brands" />
+      {brand ? (
+        <button type="button" className="picked" onClick={() => f.set("brand", "")} aria-label={`Stop showing only ${brand}`}>
+          Only {brand} <X />
+        </button>
+      ) : (
+        <div className="os" role="group" aria-label="Android or iPhone">
+          {[
+            ["android", "Android"],
+            ["ios", "iPhone (iOS)"],
+          ].map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={os === key} onClick={() => f.set("os", os === key ? "" : key)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {!data ? (
         <Ghosts />
       ) : (
@@ -295,7 +313,7 @@ export function MobilesPage() {
             />
           </div>
           {rows.length ? (
-            <Grid rows={rows} resetKey={`${type}|${brand}|${query}|${sort}`} render={(p) => <PhoneCard key={p.id} phone={p} tag={!type} />} />
+            <Grid rows={rows} resetKey={`${type}|${brand}|${os}|${query}|${sort}`} render={(p) => <PhoneCard key={p.id} phone={p} tag={!type} />} />
           ) : (
             <Empty title="Not in the shop right now" text="Tell us the phone you want and we'll check for you.">
               <Enquire shop={data.shop}>Ask on WhatsApp</Enquire>
@@ -336,7 +354,7 @@ function ModelFinder({ title, icon, items, value, onChange }: { title: string; i
     <section className="finder">
       <header>
         <h1>{title}</h1>
-        <ProductArt kind={icon} />
+        <CategoryPhoto icon={icon} />
       </header>
       <form
         onSubmit={(e) => {
@@ -513,7 +531,7 @@ export function CategoryPage() {
               <h1>{l.label}</h1>
               <p>{l.hint || `${all.length} to choose from`}</p>
             </div>
-            <ProductArt kind={l.icon} />
+            <CategoryPhoto icon={l.icon} />
           </header>
           <SearchBox value={q} onChange={setQ} placeholder={`Search ${l.label.toLowerCase()}`} />
           <Chips label="Brand" options={tally(all, (i) => i.brand)} value={brand} onChange={(v) => f.set("brand", v)} all="All brands" />
@@ -732,11 +750,13 @@ function Gallery({ photos, alt, tone, hue, children }: { photos: string[]; alt: 
 
 function ShareButton({ title }: { title: string }) {
   const [copied, setCopied] = useState(false);
+  // Always the retail page, so a wholesale link is not passed on by mistake.
+  const url = publicUrl(useLocation().pathname);
   async function share() {
     try {
-      if (navigator.share) await navigator.share({ title, url: location.href });
+      if (navigator.share) await navigator.share({ title, url });
       else {
-        await navigator.clipboard.writeText(location.href);
+        await navigator.clipboard.writeText(url);
         setCopied(true);
         setTimeout(() => setCopied(false), 1800);
       }
@@ -909,7 +929,7 @@ export function ItemPage() {
             <h1>{item.name}</h1>
             <ShareButton title={item.name} />
           </div>
-          <p className="big-price">{item.price ? rupees(item.price) : "Ask for price"}</p>
+          <Price value={item.price} big />
           <p className="stock">In the shop now</p>
           {item.fits.length ? (
             <div className="fits">

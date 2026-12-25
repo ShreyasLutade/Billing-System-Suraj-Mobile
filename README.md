@@ -80,7 +80,8 @@ server/   Express API + Prisma
 Public, no login: new mobiles, old mobiles and accessories that are in stock now, with a
 WhatsApp enquiry button (uses `SHOP_PHONE`). Its own page and bundle: `client/shop.html`, `client/src/shop`.
 The public feed (`server/src/services/shopCatalog.ts`) lists its fields by hand: never add IMEI, cost,
-wholesale price, supplier or stock counts to it.
+supplier or stock counts to it. Wholesale prices are only in the wholesale site, `/shop/w/<code>`; staff copy
+the link from Stock > Add photo and admin can replace the code there.
 Website photos (two per item) are files in `shop-photos/` beside the database, or `SHOP_PHOTO_DIR`.
 They are not part of the database backup.
 

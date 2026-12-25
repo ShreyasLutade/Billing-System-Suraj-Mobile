@@ -924,6 +924,12 @@ model AccLoanEntry {
   @@index([loanId])
 }
 
+/// Small website settings, e.g. the secret code in the wholesale link.
+model ShopSetting {
+  key   String @id
+  value String
+}
+
 /// Website photos (/shop). Only the record lives here: the files sit in
 /// shop-photos/ beside the database so backups stay small (lib/shopPhotos).
 model ShopPhoto {

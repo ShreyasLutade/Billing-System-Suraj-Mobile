@@ -407,6 +407,47 @@ select {
   line-height: 1.2;
   letter-spacing: -0.01em;
 }
+/* The price is what people scan for: retail on mint, wholesale on dark. */
+.price.is-set {
+  align-self: flex-start;
+  padding: 3px 10px 4px;
+  margin-left: -3px;
+  border-radius: 10px;
+  background: linear-gradient(100deg, #8ff7e1, #c9fbef);
+}
+.price.is-ws {
+  background: var(--deep);
+  color: var(--mint);
+}
+.price small,
+.card .price small {
+  margin: 0;
+  font-size: 0.76rem;
+  font-weight: 560;
+  color: inherit;
+}
+.price.is-big {
+  display: inline-block;
+  margin: 10px 0 2px;
+  font-size: 1.8rem;
+}
+.price.is-big.is-set {
+  padding: 6px 16px 7px;
+  border-radius: 16px;
+}
+.price.is-big small {
+  font-size: 1rem;
+}
+.ws {
+  margin-left: 9px;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--mint);
+  color: var(--deep);
+  font-style: normal;
+  font-size: 0.74rem;
+  font-weight: 650;
+}
 .price.is-ask {
   font-size: 0.88rem;
   font-weight: 620;
@@ -619,6 +660,18 @@ select {
   width: 84px;
   margin: -6px 0 -4px;
 }
+.catphoto {
+  width: clamp(112px, 34vw, 190px);
+  aspect-ratio: 1;
+  flex: none;
+  object-fit: cover;
+  border-radius: 22px;
+}
+.finder .catphoto {
+  width: 76px;
+  margin-bottom: 8px;
+  border-radius: 20px;
+}
 .finder label {
   font-size: 1.14rem;
   font-weight: 640;
@@ -770,6 +823,28 @@ select {
 }
 .switch button[aria-pressed="true"] {
   color: #fff;
+}
+.os {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  max-width: 420px;
+  margin-bottom: 4px;
+}
+.os button {
+  min-height: 48px;
+  border-radius: 18px;
+  font-weight: 600;
+  background: var(--white);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition:
+    background 0.25s,
+    color 0.25s;
+}
+.os button[aria-pressed="true"] {
+  background: var(--teal);
+  color: #fff;
+  box-shadow: none;
 }
 .find {
   display: flex;
@@ -1028,14 +1103,6 @@ select {
   margin-top: 8px;
   font-size: 1.1rem;
   color: var(--soft);
-}
-.big-price {
-  margin-top: 8px;
-  font-stretch: 115%;
-  font-weight: 680;
-  font-size: 1.8rem;
-  letter-spacing: -0.03em;
-  line-height: 1.2;
 }
 .stock {
   display: flex;

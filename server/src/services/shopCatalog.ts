@@ -4,8 +4,9 @@ import { shop } from "./pdf";
 
 /**
  * Everything the public website (/shop) shows. This is open to anyone, so
- * every field is picked by hand: never add IMEI / serial, purchase or
- * wholesale price, supplier, staff names or exact stock counts here.
+ * every field is picked by hand: never add IMEI / serial, purchase price,
+ * supplier, staff names or exact stock counts here. Wholesale prices go only
+ * into the wholesale copy, which needs the secret link (services/shopLink).
  */
 const norm = (value: string) => value.trim().toLowerCase().replace(/\s+/g, "");
 
@@ -69,6 +70,7 @@ async function build() {
         model: true,
         color: true,
         sellingPrice: true,
+        wholesalePrice: true,
         createdAt: true,
         models: { where: { qty: { gt: 0 } }, select: { model: true } },
       },
@@ -159,7 +161,8 @@ async function build() {
   }
 
   const count = (id: string) => items.filter((i) => i.categoryId === id).length;
-  return {
+  const retail = {
+    wholesale: false,
     shop: {
       name: [shop.name, shop.nameSuffix].filter(Boolean).join(" "),
       phone: shop.phone.replace(/\D/g, "").slice(-10),
@@ -174,15 +177,25 @@ async function build() {
     ].filter((c) => count(c.id) > 0),
     items,
   };
+  // Same shop with the wholesale rate in place of the retail one. No rate
+  // saved means "ask", never the retail price.
+  const rate = new Map(products.map((p) => [p.id, p.wholesalePrice > 0 ? p.wholesalePrice : null]));
+  const wholesale: typeof retail = {
+    ...retail,
+    wholesale: true,
+    items: items.map((i) => ({ ...i, price: rate.get(i.id) ?? null })),
+  };
+  return { retail, wholesale };
 }
 
-export type ShopCatalog = Awaited<ReturnType<typeof build>>;
+type Built = Awaited<ReturnType<typeof build>>;
+export type ShopCatalog = Built["retail"];
 
 /** Kept for a few seconds so a busy moment doesn't re-read the shop each time. */
 const TTL_MS = 20_000;
-let cached: { at: number; data: Promise<ShopCatalog> } | null = null;
+let cached: { at: number; data: Promise<Built> } | null = null;
 
-export function shopCatalog(): Promise<ShopCatalog> {
+function current(): Promise<Built> {
   if (!cached || Date.now() - cached.at > TTL_MS) {
     const entry = { at: Date.now(), data: build() };
     entry.data.catch(() => {
@@ -192,6 +205,10 @@ export function shopCatalog(): Promise<ShopCatalog> {
   }
   return cached.data;
 }
+
+export const shopCatalog = async () => (await current()).retail;
+/** Only after isWholesaleCode() said yes. */
+export const wholesaleCatalog = async () => (await current()).wholesale;
 
 export function clearShopCatalog() {
   cached = null;

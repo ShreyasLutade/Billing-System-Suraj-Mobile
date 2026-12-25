@@ -26,13 +26,20 @@ export type Item = {
 };
 export type Category = { id: string; name: string; icon: string };
 export type Shop = { name: string; phone: string; address: string; instagram: string; gstin: string };
-export type Catalog = { shop: Shop; phones: Phone[]; categories: Category[]; items: Item[] };
+export type Catalog = { wholesale: boolean; shop: Shop; phones: Phone[]; categories: Category[]; items: Item[] };
+
+/** /shop is the retail site; /shop/w/<code> is the same shop at wholesale rates. */
+const CODE = location.pathname.match(/^\/shop\/w\/([^/]+)/)?.[1] ?? "";
+export const WHOLESALE = Boolean(CODE);
+export const BASE = CODE ? `/shop/w/${CODE}` : "/shop";
+/** Safe to pass on: always the retail page. */
+export const publicUrl = (path: string) => `${location.origin}/shop${path}`;
 
 const API = (import.meta.env.VITE_API_URL || "/api").replace(/\/$/, "");
 
 export const photoUrl = (id: string, size: "full" | "thumb") => `${API}/shop/photo/${id}/${size}`;
 
-type State = { data: Catalog | null; failed: boolean };
+type State = { data: Catalog | null; failed: boolean; closed?: boolean };
 let state: State = { data: null, failed: false };
 let loadedAt = 0;
 let loading = false;
@@ -47,7 +54,8 @@ export async function loadCatalog() {
   if (loading) return;
   loading = true;
   try {
-    const response = await fetch(`${API}/shop/catalog`);
+    const response = await fetch(`${API}/shop/catalog${CODE ? `?w=${CODE}` : ""}`);
+    if (response.status === 403) return set({ data: null, failed: true, closed: true });
     if (!response.ok) throw new Error(String(response.status));
     set({ data: ((await response.json()) as { data: Catalog }).data, failed: false });
     loadedAt = Date.now();
@@ -183,14 +191,14 @@ export function artHue(item: Item, icon?: string) {
 export function enquiryUrl(shop: Shop, what: { phone?: Phone; item?: Item; photos?: boolean; need?: string; model?: string }) {
   const { phone, item } = what;
   const lines = [
-    `Hi ${shop.name}, I want to purchase this. Please give me more details.`,
+    `Hi ${shop.name}, I want to purchase this${WHOLESALE ? " in wholesale" : ""}. Please give me more details.`,
     "",
     ...(phone
       ? [`*${phone.name}* (${phone.condition === "new" ? "New" : "Old"})`, phoneSpecs(phone).join(" · ")]
       : item
-        ? [`*${item.name}*`, item.price ? rupees(item.price) : ""]
+        ? [`*${item.name}*`, item.price ? `${rupees(item.price)}${WHOLESALE ? " per piece (wholesale)" : ""}` : ""]
         : []),
-    phone || item ? `${location.origin}/shop/${phone ? "m" : "a"}/${(phone ?? item)!.id}` : "",
+    phone || item ? publicUrl(`/${phone ? "m" : "a"}/${(phone ?? item)!.id}`) : "",
     what.model ? `My mobile: ${what.model}` : "",
     what.photos ? "\nPlease send me its photos also." : "",
   ];

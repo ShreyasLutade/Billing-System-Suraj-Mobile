@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import { Navigate, RouterProvider, createBrowserRouter } from "react-router-dom";
 import "@fontsource-variable/anek-latin/wdth.css";
 import "./shop.css";
-import { loadCatalog } from "./data";
+import { BASE, loadCatalog } from "./data";
 import { Layout } from "./Layout";
 import { AccessoriesPage, CategoryPage, HomePage, ItemPage, MobilesPage, PhonePage, SearchPage } from "./pages";
 
@@ -25,7 +25,7 @@ const router = createBrowserRouter(
       ],
     },
   ],
-  { basename: "/shop" },
+  { basename: BASE },
 );
 
 createRoot(document.getElementById("shop")!).render(

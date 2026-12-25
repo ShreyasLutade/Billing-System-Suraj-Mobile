@@ -28,6 +28,11 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const listShopPhotos = (kind: ShopPhotoKind) => call<ShopPhoto[]>(kind);
 
+/** The secret code in the wholesale website link. */
+export type WholesaleLink = { code: string; canReset: boolean };
+export const getWholesaleLink = () => call<WholesaleLink>("wholesale-link");
+export const resetWholesaleLink = () => call<WholesaleLink>("wholesale-link", { method: "POST" });
+
 /** Shrinks the photo on the phone (large + small copy) and saves it. */
 export async function uploadShopPhoto(kind: ShopPhotoKind, refId: string, slot: ShopPhotoSlot, file: File) {
   const [full, thumb] = [await compressImage(file), await compressImage(file, 520)];

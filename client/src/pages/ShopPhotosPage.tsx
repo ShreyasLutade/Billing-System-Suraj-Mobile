@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
-import { ArrowUpRight, Camera, Check, Search } from "lucide-react";
+import { Camera, Check, Search } from "lucide-react";
 import { ImeiScanFieldButton } from "../components/BarcodeImeiScanner";
+import { WebsiteLinks } from "../components/WebsiteLinks";
 import { PhotoPair } from "../components/PhotoPair";
 import { BackButton, EmptyState, LoadingBlock, SearchClearButton } from "../components/ui";
 import { LoadMoreSentinel } from "../components/LoadMoreSentinel";
@@ -124,15 +125,9 @@ export function ShopPhotosPage({ kind }: { kind: ShopPhotoKind }) {
             {rows ? `${doneCount} of ${rows.length} have photos` : "Loading stock…"}
           </p>
         </div>
-        <a
-          href="/shop"
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex h-10 items-center gap-1 rounded-full border border-ink-100 bg-white dark:bg-surface px-3.5 text-[13px] font-semibold text-ink-700"
-        >
-          Open website <ArrowUpRight className="h-4 w-4" />
-        </a>
       </div>
+
+      <WebsiteLinks />
 
       <div className="mb-2.5 flex items-center gap-2">
         <div className="flex min-h-[48px] min-w-0 flex-1 items-center gap-2 rounded-2xl border border-ink-100 bg-white dark:bg-surface pl-3.5 pr-1.5 focus-within:border-tide-500">
