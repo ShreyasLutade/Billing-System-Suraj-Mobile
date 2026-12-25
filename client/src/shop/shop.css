@@ -542,44 +542,30 @@ select {
 .cats {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(150px, 44%), 1fr));
+  padding-top: 6px;
   gap: 12px;
 }
 .cat {
-  position: relative;
-  display: grid;
-  align-content: end;
-  min-height: 168px;
-  padding: 14px 16px;
-  overflow: hidden;
-  border-radius: var(--r);
   color: var(--ink);
-  background: radial-gradient(80% 70% at 20% 0, rgb(255 255 255 / 0.75), transparent 75%), var(--tone);
-  transition: scale 0.35s var(--out);
 }
-.cat:active {
-  scale: 0.97;
-}
-.cat-art {
-  position: absolute;
-  top: 8px;
-  right: 6px;
-  width: 104px;
-  height: 104px;
-  transition: transform 0.7s var(--out);
-}
-.cat:is(:hover, :active) .cat-art {
-  transform: translateY(-5px) rotate(-5deg) scale(1.07);
+.cat .stage-art {
+  width: 74%;
+  height: 74%;
+  margin: 0;
 }
 .cat strong {
-  font-stretch: 112%;
+  font-stretch: 110%;
   font-weight: 640;
-  font-size: 1.12rem;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
+  font-size: 1.1rem;
 }
 .cat small {
-  font-size: 0.92rem;
-  color: #2a4a4f;
+  margin-bottom: 0;
+}
+.shelf .block-head {
+  margin-bottom: 14px;
+}
+.shelf h2 {
+  font-size: 1.35rem;
 }
 .group {
   padding-top: 38px;
@@ -1218,13 +1204,6 @@ dd {
   .cats {
     grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
     gap: 16px;
-  }
-  .cat {
-    min-height: 206px;
-  }
-  .cat-art {
-    width: 138px;
-    height: 138px;
   }
   .how ol {
     grid-template-columns: repeat(3, 1fr);

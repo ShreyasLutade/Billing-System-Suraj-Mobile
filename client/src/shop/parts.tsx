@@ -3,7 +3,7 @@ import { Link, useViewTransitionState } from "react-router-dom";
 import { ProductArt } from "../acc/productArt";
 import { PhoneArt } from "./PhoneArt";
 import { toneOf } from "./tone";
-import { artHue, enquiryUrl, look, phoneSpecs, photoUrl, rupees, type Category, type Item, type Phone, type Shop } from "./data";
+import { artHue, enquiryUrl, look, phoneSpecs, photoUrl, rupees, shelfOf, type Category, type Item, type Phone, type Shop } from "./data";
 
 export const WhatsApp = () => (
   <svg viewBox="0 0 24 24" className="ic" fill="currentColor" aria-hidden>
@@ -78,22 +78,33 @@ export function ItemCard({ item, category }: { item: Item; category?: Category }
       <ItemStage item={item} category={category} morph={morph} />
       <span className="card-body">
         <strong>{item.name}</strong>
-        <small>{fits || [item.brand, item.type].filter(Boolean).join(" · ") || l?.label}</small>
+        <small>{fits || [item.brand, shelfOf(item, category)].filter(Boolean).join(" · ") || l?.label}</small>
         {item.price ? <b className="price">{rupees(item.price)}</b> : <b className="price is-ask">Ask price</b>}
       </span>
     </Link>
   );
 }
 
+/** One box per category: a real photo once there is one, name and how many. */
 export function CategoryTile({ category, items }: { category: Category; items: Item[] }) {
   const l = look(category);
   const mine = items.filter((i) => i.categoryId === category.id);
-  const prices = mine.map((i) => i.price).filter((p): p is number => Boolean(p));
+  const photo = mine.find((i) => i.photos.length)?.photos[0];
   return (
-    <Link to={`/accessories/${category.id}`} viewTransition className="cat" style={tint(l.tint)}>
-      <ProductArt kind={l.icon} className="cat-art" />
-      <strong>{l.label}</strong>
-      <small>{prices.length ? `From ${rupees(Math.min(...prices))}` : l.hint || "See all"}</small>
+    <Link to={`/accessories/${category.id}`} viewTransition className="card cat">
+      <span className="stage is-item" style={tint(l.tint)}>
+        {photo ? (
+          <img src={photoUrl(photo, "thumb")} alt="" loading="lazy" decoding="async" />
+        ) : (
+          <ProductArt kind={l.icon} className="stage-art" />
+        )}
+      </span>
+      <span className="card-body">
+        <strong>{l.label}</strong>
+        <small>
+          {mine.length} {mine.length === 1 ? "item" : "items"}
+        </small>
+      </span>
     </Link>
   );
 }

@@ -19,7 +19,6 @@ import {
 import { toneOf } from "./tone";
 import { useGlass } from "./useGlass";
 import {
-  GROUPS,
   artHue,
   fetchPhone,
   gb,
@@ -30,6 +29,7 @@ import {
   readMyBrand,
   rupees,
   saveMyBrand,
+  shelfOf,
   tally,
   type Catalog,
   type Item,
@@ -338,7 +338,6 @@ export function AccessoriesPage() {
   const data = useShop();
   const [q, setQ] = useState("");
   const query = useDeferredValue(q);
-  const [mine, setMine] = useMyBrand();
   const found = useMemo(() => (data && query.trim() ? searchItems(data, query) : null), [data, query]);
   if (!data)
     return (
@@ -348,9 +347,7 @@ export function AccessoriesPage() {
       </div>
     );
   const cat = (id: string) => data.categories.find((c) => c.id === id);
-  const fitted = mine ? data.items.filter((i) => i.fitBrands.includes(mine)) : [];
   return (
-    <>
       <div className="page wrap">
         <h1>Accessories</h1>
         <SearchBox value={q} onChange={setQ} placeholder="Search cover, charger, earbuds" />
@@ -363,47 +360,18 @@ export function AccessoriesPage() {
             </Empty>
           )
         ) : (
-          GROUPS.map((g) => {
-            const list = data.categories.filter((c) => look(c).group === g.key);
-            return list.length ? (
-              <section key={g.key} className="group">
-                <h2>{g.title}</h2>
-                <p>{g.text}</p>
-                {g.key === "protect" ? <MyPhone items={data.items} value={mine} onChange={setMine} /> : null}
-                <div className="cats">
-                  {list.map((c) => (
-                    <CategoryTile key={c.id} category={c} items={data.items} />
-                  ))}
-                </div>
-              </section>
-            ) : null;
-          })
+          <div className="cats">
+            {data.categories.map((c) => (
+              <CategoryTile key={c.id} category={c} items={data.items} />
+            ))}
+          </div>
         )}
       </div>
-      {!found ? (
-        <>
-          {fitted.length ? (
-            <Rail title={`Fits your ${mine}`}>
-              {fitted.slice(0, 12).map((i) => (
-                <ItemCard key={i.id} item={i} category={cat(i.categoryId)} />
-              ))}
-            </Rail>
-          ) : null}
-          {data.categories.map((c) => (
-            <Rail key={c.id} title={look(c).label} to={`/accessories/${c.id}`}>
-              {data.items
-                .filter((i) => i.categoryId === c.id)
-                .slice(0, 10)
-                .map((i) => (
-                  <ItemCard key={i.id} item={i} category={c} />
-                ))}
-            </Rail>
-          ))}
-        </>
-      ) : null}
-    </>
   );
 }
+
+/** Items shown per type before "See all". */
+const SHELF = 4;
 
 export function CategoryPage() {
   const data = useShop();
@@ -424,13 +392,13 @@ export function CategoryPage() {
   const forPhones = all.some((i) => i.fitBrands.length);
   const rows = useMemo(() => {
     const list = all.filter(
-      (i) => (!type || i.type === type) && (!brand || i.brand === brand) && matchesElasticFields([i.name, i.type, i.brand, i.color, ...i.fits], query),
+      (i) => (!type || shelfOf(i, category) === type) && (!brand || i.brand === brand) && matchesElasticFields([i.name, i.type, i.brand, i.color, ...i.fits], query),
     );
     if (sort === "low") return [...list].sort((a, b) => (a.price ?? Infinity) - (b.price ?? Infinity));
     if (sort === "high") return [...list].sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
     if (sort === "new") return [...list].sort((a, b) => b.addedAt.localeCompare(a.addedAt));
     return list;
-  }, [all, type, brand, query, sort]);
+  }, [all, category, type, brand, query, sort]);
 
   if (!data) return <div className="page wrap"><Ghosts /></div>;
   if (!category || !l)
@@ -445,6 +413,8 @@ export function CategoryPage() {
   const fitting = forPhones && mine ? rows.filter((i) => i.fitBrands.includes(mine)) : rows;
   const unsure = forPhones && mine ? rows.filter((i) => !i.fitBrands.length) : [];
   const card = (i: Item) => <ItemCard key={i.id} item={i} category={category} />;
+  // Grouped by type until the customer searches or picks one.
+  const shelves = type || query.trim() || sort ? [] : tally(fitting, (i) => shelfOf(i, category));
   const key = `${id}|${type}|${brand}|${query}|${sort}|${mine}`;
   return (
     <div className="page wrap">
@@ -459,7 +429,7 @@ export function CategoryPage() {
       {forPhones ? <MyPhone items={all} value={mine} onChange={setMine} /> : null}
       <SearchBox value={q} onChange={setQ} placeholder={`Search ${l.label.toLowerCase()}`} />
       <Chips label="Brand" options={tally(all, (i) => i.brand)} value={brand} onChange={(v) => f.set("brand", v)} all="All brands" />
-      <Chips label="Type" options={tally(all, (i) => i.type)} value={type} onChange={(v) => f.set("type", v)} all="All types" />
+      <Chips label="Type" options={tally(all, (i) => shelfOf(i, category))} value={type} onChange={(v) => f.set("type", v)} all="All types" />
       <div className="count">
         <span aria-live="polite">
           {fitting.length} {forPhones && mine ? `for ${mine}` : fitting.length === 1 ? "item" : "items"}
@@ -475,7 +445,26 @@ export function CategoryPage() {
           ]}
         />
       </div>
-      {fitting.length ? <Grid rows={fitting} resetKey={key} render={card} /> : null}
+      {shelves.length > 1
+        ? shelves.map(([name, count]) => {
+            const row = fitting.filter((i) => shelfOf(i, category) === name);
+            return (
+              <section key={name} className="group shelf">
+                <header className="block-head">
+                  <h2>{name}</h2>
+                  {count > SHELF ? (
+                    <button type="button" className="more" onClick={() => f.set("type", name)}>
+                      See all {count}
+                    </button>
+                  ) : null}
+                </header>
+                <div className="grid">{row.slice(0, SHELF).map(card)}</div>
+              </section>
+            );
+          })
+        : fitting.length
+          ? <Grid rows={fitting} resetKey={key} render={card} />
+          : null}
       {unsure.length ? (
         <section className="group">
           <h2>Ask if it fits your {mine}</h2>
@@ -786,7 +775,7 @@ export function ItemPage() {
   const facts = [
     ["Category", l?.label ?? ""],
     ["Brand", item.brand],
-    ["Type", item.type],
+    ["Type", shelfOf(item, category)],
     ["Colour", item.color],
   ].filter(([, v]) => v);
   return (

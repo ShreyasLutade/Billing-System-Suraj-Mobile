@@ -100,27 +100,18 @@ export function tally<T>(list: T[], of: (row: T) => string | string[]) {
 
 /* ---- Accessory categories, in the words a customer looks for ---- */
 
-type Look = { icon: string; label: string; hint: string; group: GroupKey; tint: string };
-type GroupKey = "protect" | "listen" | "power" | "more";
-
-export const GROUPS: Array<{ key: GroupKey; title: string; text: string }> = [
-  { key: "protect", title: "Protect your phone", text: "Covers and screen glass" },
-  { key: "listen", title: "Listen", text: "Earbuds, neckbands, headphones and speakers" },
-  { key: "power", title: "Charge", text: "Chargers, cables and power banks" },
-  { key: "more", title: "Wear and more", text: "Watches and everything else" },
-];
-
+type Look = { icon: string; label: string; hint: string; tint: string };
 const LOOKS: Record<string, Omit<Look, "icon">> = {
-  smartphone: { label: "Covers", hint: "Back covers", group: "protect", tint: "#dcd6fb" },
-  shield: { label: "Screen glass", hint: "Tempered and privacy glass", group: "protect", tint: "#c5ecec" },
-  headphones: { label: "Headphones", hint: "Over the ear", group: "listen", tint: "#cfdcf8" },
-  neckband: { label: "Neckbands", hint: "Wireless, round the neck", group: "listen", tint: "#c9eadb" },
-  ear: { label: "Earbuds", hint: "True wireless", group: "listen", tint: "#e3e6e6" },
-  speaker: { label: "Speakers", hint: "Bluetooth speakers", group: "listen", tint: "#f6dbc8" },
-  plug: { label: "Chargers", hint: "Adapters and fast chargers", group: "power", tint: "#d5e5e8" },
-  cable: { label: "Cables", hint: "Type-C, Lightning and more", group: "power", tint: "#d3e9d8" },
-  battery: { label: "Power banks", hint: "Charge on the go", group: "power", tint: "#d2def5" },
-  watch: { label: "Smart watches", hint: "On your wrist", group: "more", tint: "#e6dbf3" },
+  smartphone: { label: "Covers", hint: "Back covers", tint: "#dcd6fb" },
+  shield: { label: "Screen glass", hint: "Tempered and privacy glass", tint: "#c5ecec" },
+  headphones: { label: "Headphones", hint: "Over the ear", tint: "#cfdcf8" },
+  neckband: { label: "Neckbands", hint: "Wireless, round the neck", tint: "#c9eadb" },
+  ear: { label: "Earbuds", hint: "True wireless", tint: "#e3e6e6" },
+  speaker: { label: "Speakers", hint: "Bluetooth speakers", tint: "#f6dbc8" },
+  plug: { label: "Chargers", hint: "Adapters and fast chargers", tint: "#d5e5e8" },
+  cable: { label: "Cables", hint: "Type-C, Lightning and more", tint: "#d3e9d8" },
+  battery: { label: "Power banks", hint: "Charge on the go", tint: "#d2def5" },
+  watch: { label: "Smart watches", hint: "On your wrist", tint: "#e6dbf3" },
 };
 const STARTER: Record<string, string> = {
   cover: "smartphone",
@@ -140,7 +131,39 @@ export function look(c: Category): Look {
   const starter = STARTER[c.name.trim().toLowerCase()];
   if (starter) return { icon: starter, ...LOOKS[starter] };
   const near = LOOKS[c.icon];
-  return { icon: c.icon, label: c.name, hint: "", group: near?.group ?? "more", tint: near?.tint ?? "#d9e4e2" };
+  return { icon: c.icon, label: c.name, hint: "", tint: near?.tint ?? "#d9e4e2" };
+}
+
+/**
+ * The shelf an item sits on inside its category. The type staff saved wins;
+ * cables, chargers and power banks are saved by brand, so read it off the name.
+ */
+const SHELVES: Record<string, Array<[RegExp, string]>> = {
+  cable: [
+    [/\b(3|4|2)\s*-?\s*in\s*-?\s*1\b|multi/i, "3-in-1 and multi"],
+    [/\b(aux|hdmi|otg|audio|3\.5)/i, "AUX, OTG and HDMI"],
+    [/lightning|iphone|apple|\bios\b|c\s*(to|-)\s*l\b/i, "For iPhone"],
+    [/(type\s*-?\s*)?\bc\s*(to|-|2)\s*(type\s*-?\s*)?c\b/i, "Type-C to Type-C"],
+    [/type\s*-?\s*c\b|usb\s*-?\s*c\b|\bc\s*-?\s*type\b/i, "Type-C"],
+    [/micro|\bv8\b/i, "Micro USB"],
+  ],
+  plug: [
+    [/\bcar\b/i, "Car chargers"],
+    [/wireless|magsafe/i, "Wireless chargers"],
+    [/iphone|apple|lightning/i, "For iPhone"],
+    [/\b([2-9]\d|1\d\d)\s*w\b|fast|turbo|dart|vooc|warp|gan|\bpd\b/i, "Fast chargers"],
+  ],
+  battery: [
+    [/magsafe|wireless/i, "Wireless"],
+    [/\b[2-9]\d[ ,]?000|\b[2-9]\dk\b/i, "20,000 mAh and above"],
+    [/\b1\d[ ,]?000|\b1\dk\b/i, "10,000 mAh"],
+  ],
+};
+export function shelfOf(item: Item, category?: Category) {
+  if (item.type) return item.type;
+  const rules = category && SHELVES[look(category).icon];
+  if (!rules) return "";
+  return rules.find(([re]) => re.test(item.name))?.[1] ?? `Other ${look(category).label.toLowerCase()}`;
 }
 
 /** Covers without a photo are drawn in different colours, so a shelf of them doesn't look copied. */
