@@ -22,7 +22,7 @@ export function Wordmark() {
   );
 }
 
-export function ShopMark({ size = 30 }: { size?: number }) {
+function ShopMark({ size = 30 }: { size?: number }) {
   return (
     <svg viewBox="0 0 32 32" width={size} height={size} aria-hidden>
       <rect x="7.5" y="2.5" width="17" height="27" rx="4.6" fill="none" stroke="currentColor" strokeWidth="2.2" />

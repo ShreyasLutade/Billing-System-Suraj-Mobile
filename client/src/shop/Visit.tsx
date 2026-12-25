@@ -1,9 +1,9 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { motion } from "framer-motion";
-import { ArrowUpRight, BadgeCheck, Check, Copy, Navigation, Phone } from "lucide-react";
+import { ArrowUp, Navigation, Phone } from "lucide-react";
 import type { Kind } from "./Controls";
 import { askLink, mapLink, readablePhone, type ShopInfo } from "./data";
-import { Mark, ShopMark } from "./parts";
+import { Mark, Wordmark } from "./parts";
 import { reveal } from "./reveal";
 import { Road } from "./Road";
 
@@ -39,9 +39,6 @@ export function HowItWorks() {
   );
 }
 
-/** The official page where anyone can look up a GSTIN. */
-const GST_SEARCH = "https://services.gst.gov.in/services/searchtp";
-
 /** Night falls again: the way to the shop, how to reach it, and who runs it. */
 export function Visit({
   shop,
@@ -54,18 +51,11 @@ export function Visit({
   onKind: (kind: Kind) => void;
   onSaved: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
   const ways: Array<[label: string, value: string, href: string, icon: ReactNode]> = [
-    ["Call", readablePhone(shop.phone), `tel:+91${shop.phone}`, <Phone size={21} />],
-    ["WhatsApp", readablePhone(shop.whatsapp), askLink(shop), <Mark name="WhatsApp" size={22} />],
-    ["Instagram", `@${shop.instagram}`, `https://www.instagram.com/${shop.instagram}`, <Mark name="Instagram" size={21} />],
+    ["Call", readablePhone(shop.phone), `tel:+91${shop.phone}`, <Phone size={20} strokeWidth={2.1} />],
+    ["WhatsApp", readablePhone(shop.whatsapp), askLink(shop), <Mark name="WhatsApp" size={21} />],
+    ["Instagram", `@${shop.instagram}`, `https://www.instagram.com/${shop.instagram}`, <Mark name="Instagram" size={20} />],
   ];
-
-  async function copy() {
-    await navigator.clipboard?.writeText(shop.gstin).catch(() => undefined);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1800);
-  }
 
   return (
     <footer className="sx-foot">
@@ -81,33 +71,20 @@ export function Visit({
       </section>
 
       <div className="sx-foot-body">
-        <ul className="sx-ways">
-          {ways.map(([label, value, href, icon]) => (
-            <li key={label} ref={reveal} className="sx-rise">
-              <a href={href} target={href.startsWith("tel:") ? undefined : "_blank"} rel="noreferrer">
-                <span className="sx-way-icon">{icon}</span>
-                <span className="sx-way-words">
-                  <small>{label}</small>
+        <section ref={reveal} id="shop-card" className="sx-paper sx-rise" aria-label="Contact">
+          <Wordmark />
+          <ul>
+            {ways.map(([label, value, href, icon]) => (
+              <li key={label}>
+                <a href={href} target={href.startsWith("tel:") ? undefined : "_blank"} rel="noreferrer">
+                  {icon}
+                  <span>{label}</span>
                   <b>{value}</b>
-                </span>
-                <ArrowUpRight size={22} aria-hidden />
-              </a>
-            </li>
-          ))}
-        </ul>
-
-        <div ref={reveal} className="sx-gst sx-rise">
-          <BadgeCheck size={34} strokeWidth={1.7} aria-hidden />
-          <div>
-            <h3>GST registered shop</h3>
-            <button type="button" onClick={() => void copy()} aria-label="Copy the GST number">
-              {shop.gstin} {copied ? <Check size={17} /> : <Copy size={16} />}
-            </button>
-            <a href={GST_SEARCH} target="_blank" rel="noreferrer">
-              Check it on the GST portal
-            </a>
-          </div>
-        </div>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </section>
 
         <nav className="sx-foot-nav" aria-label="Phones in the shop">
           <button type="button" onClick={() => onKind("ALL")}>
@@ -119,11 +96,21 @@ export function Visit({
         </nav>
 
         <div className="sx-foot-end">
-          <ShopMark size={34} />
           <p>
-            <b>{shop.name}</b>
-            <br />© {new Date().getFullYear()} · Balaghat, Madhya Pradesh
+            <b>
+              © {new Date().getFullYear()} {shop.name}. All rights reserved.
+            </b>
+            <br />
+            GST registered: {shop.gstin}
           </p>
+          <button
+            type="button"
+            className="sx-foot-up"
+            aria-label="Go to top"
+            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          >
+            <ArrowUp size={21} strokeWidth={2.2} />
+          </button>
         </div>
       </div>
     </footer>

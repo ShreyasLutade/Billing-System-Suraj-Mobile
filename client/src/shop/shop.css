@@ -1226,112 +1226,104 @@ body {
   position: relative;
   padding: 26px var(--edge) calc(env(safe-area-inset-bottom) + 40px);
 }
-.sx-ways li + li {
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+/* The shop's card: paper on the night, tapped like a list. */
+.sx-paper {
+  position: relative;
+  padding: 30px 24px 10px;
+  border-radius: 26px;
+  color: var(--ink);
+  background: linear-gradient(158deg, #fff, #eef3f5 58%, #dfe8ec);
+  box-shadow: inset 0 1px 0 #fff, 0 2px 0 #b9c8cf, 0 40px 70px -30px rgba(255, 106, 92, 0.4);
 }
-.sx-ways a {
+.sx-paper .sx-word {
+  height: 34px;
+}
+.sx-paper .sx-word-sun {
+  animation: none;
+}
+.sx-paper ul {
+  margin-top: 22px;
+}
+.sx-paper li {
+  border-top: 1px solid rgba(6, 34, 45, 0.13);
+}
+.sx-paper li a {
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 17px 0;
+  gap: 11px;
+  min-height: 60px;
+  font-size: 16.5px;
+  color: var(--mute);
+  transition: color 0.2s;
 }
-.sx-ways a > svg {
+.sx-paper li a > svg {
   flex: none;
-  margin-right: 4px;
-  color: rgba(255, 255, 255, 0.6);
-  transition: transform 0.4s var(--ease), color 0.2s;
+  width: 21px;
+  color: var(--ink);
 }
-.sx-ways a:hover > svg {
-  color: var(--coral);
-  transform: translate(3px, -3px);
+.sx-paper li b {
+  margin-left: auto;
+  font-size: clamp(16px, 4.7vw, 20px);
+  font-weight: 660;
+  font-stretch: 104%;
+  letter-spacing: -0.012em;
+  color: var(--ink);
+  transition: transform 0.4s var(--ease);
 }
-.sx-way-icon {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.09);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
+.sx-paper li a:hover b {
+  transform: translateX(-5px);
 }
-.sx-way-words {
-  flex: 1;
-  min-width: 0;
-  display: grid;
-  line-height: 1.2;
-}
-.sx-way-words small {
-  font-size: 15px;
-  color: rgba(255, 255, 255, 0.7);
-}
-.sx-way-words b {
-  font-size: clamp(18px, 5.6vw, 24px);
-  font-weight: 640;
-  font-stretch: 108%;
-  letter-spacing: -0.015em;
-  overflow-wrap: anywhere;
-}
-.sx-gst {
-  display: flex;
-  gap: 15px;
-  margin-top: 26px;
-  padding: 21px 20px 17px;
-  border-radius: 28px;
-  background: linear-gradient(140deg, rgba(120, 190, 212, 0.2), rgba(120, 190, 212, 0.07));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), inset 0 0 0 0.5px rgba(255, 255, 255, 0.16);
-}
-.sx-gst > svg {
-  flex: none;
-  color: var(--coral);
-}
-.sx-gst h3 {
-  font-size: 21px;
-  line-height: 1.2;
-}
-.sx-gst button {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  min-height: 40px;
-  font-size: 18px;
-  font-weight: 560;
-  letter-spacing: 0.03em;
-  color: rgba(255, 255, 255, 0.92);
-}
-.sx-gst a {
-  display: inline-block;
-  padding: 7px 0;
-  color: rgba(255, 255, 255, 0.82);
-  text-decoration: underline;
-  text-decoration-color: rgba(255, 255, 255, 0.4);
-  text-underline-offset: 4px;
+.sx-paper li a:active {
+  opacity: 0.55;
 }
 .sx-foot-nav {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 22px;
-  margin-top: 28px;
+  justify-content: space-between;
+  gap: 0 14px;
+  margin-top: 34px;
 }
 .sx-foot-nav button {
-  min-height: 44px;
-  font-size: 18px;
+  min-height: 48px;
+  font-size: 17.5px;
   font-weight: 560;
+  transition: color 0.2s;
+}
+.sx-foot-nav button:hover {
+  color: var(--coral);
 }
 .sx-foot-end {
   display: flex;
   align-items: center;
-  gap: 12px;
+  justify-content: space-between;
+  gap: 16px;
   margin-top: 22px;
-  padding: 22px 76px 0 0;
+  padding-top: 26px;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
-  font-size: 15.5px;
-  line-height: 1.35;
-  color: rgba(255, 255, 255, 0.72);
+  font-size: clamp(13.5px, 3.7vw, 14.5px);
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.66);
+}
+.sx-foot-end p {
+  text-wrap: balance;
 }
 .sx-foot-end b {
-  font-size: 18px;
+  font-weight: 560;
   color: #fff;
+}
+.sx-foot-up {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  color: var(--ink) !important;
+  background: #fff !important;
+  transition: transform 0.4s var(--ease);
+}
+.sx-foot-up:active {
+  transform: scale(0.88);
 }
 
 /* ── One phone ────────────────────────────── */
@@ -1630,36 +1622,37 @@ body {
     top: 64px;
     font-size: 68px;
   }
-  .sx-ways {
+  .sx-paper {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 40px;
+    grid-template-columns: 1fr 1.15fr;
+    align-items: center;
+    gap: 0 72px;
+    padding: 48px 52px;
+    border-radius: 36px;
   }
-  .sx-ways li + li {
+  .sx-paper .sx-word {
+    height: 64px;
+  }
+  .sx-paper ul {
+    margin: -14px 0;
+  }
+  .sx-paper li:first-child {
     border-top: 0;
   }
-  .sx-way-words b {
-    font-size: 22px;
+  .sx-paper li a {
+    min-height: 82px;
+    font-size: 19px;
   }
-  .sx-foot-body {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-  }
-  .sx-ways,
-  .sx-foot-end {
-    grid-column: 1 / -1;
-  }
-  .sx-gst {
-    padding-right: 34px;
+  .sx-paper li b {
+    font-size: 25px;
   }
   .sx-foot-nav {
-    justify-content: flex-end;
-    gap: 4px 34px;
-    margin-top: 26px;
+    justify-content: flex-start;
+    gap: 0 38px;
+    margin-top: 44px;
   }
   .sx-foot-end {
-    margin-top: 34px;
+    font-size: 16px;
   }
   .sx-how ol {
     display: grid;

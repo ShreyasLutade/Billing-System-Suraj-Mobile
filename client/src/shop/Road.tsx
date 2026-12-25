@@ -124,6 +124,7 @@ export function Road() {
       });
     };
 
+    /** `gone`: how far the way is lit; `drive`: where the light is. */
     const draw = (gone: number, drive: number) => {
       ctx.clearRect(0, 0, w, h);
       ctx.drawImage(ground, 0, 0, w, h);
@@ -137,8 +138,8 @@ export function Road() {
         strip(ctx, 0, gone, 0, 0.34);
         ctx.fillStyle = rgba(CORAL, 0.95);
         strip(ctx, 0, gone, 0, 0.085);
-        const p = roadAt(gone, w, h);
-        const r = p.half * 0.9;
+        const p = roadAt(drive, w, h);
+        const r = Math.min(p.half * 0.9, 24);
         const glow = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 2.4);
         glow.addColorStop(0, rgba(PALE, 0.95));
         glow.addColorStop(0.16, rgba(CORAL, 0.75));
@@ -147,7 +148,7 @@ export function Road() {
         ctx.fillRect(p.x - r * 2.4, p.y - r * 2.4, r * 4.8, r * 4.8);
       }
       place.querySelectorAll<HTMLElement>("[data-at]").forEach((sign) => {
-        sign.toggleAttribute("data-lit", drive >= Number(sign.dataset.at) - 0.02);
+        sign.toggleAttribute("data-lit", gone >= Number(sign.dataset.at) - 0.02);
       });
       place.toggleAttribute("data-there", drive >= 0.97);
     };
@@ -159,20 +160,23 @@ export function Road() {
       const t = clock % (DRIVE + STAY);
       const x = Math.min(1, t / DRIVE);
       const drive = x * x * (3 - 2 * x);
-      draw(drive * 0.985, drive);
+      // Once driven, the way stays lit; the light sets out again on it.
+      draw(clock < DRIVE ? drive * 0.985 : 0.985, drive);
     };
 
     resize();
-    if (calm) draw(0.985, 1);
+    draw(calm ? 0.985 : 0, calm ? 1 : 0);
     const seen = new IntersectionObserver(([entry]) => {
       cancelAnimationFrame(frame);
       last = 0;
-      if (entry.isIntersecting && !calm) frame = requestAnimationFrame(paint);
-    });
+      // The first drive waits until the road can be seen.
+      if (calm || !entry.isIntersecting || (!clock && entry.intersectionRatio < 0.35)) return;
+      frame = requestAnimationFrame(paint);
+    }, { threshold: [0, 0.35] });
     seen.observe(place);
     const resized = new ResizeObserver(() => {
       resize();
-      if (calm) draw(0.985, 1);
+      if (calm || !clock) draw(calm ? 0.985 : 0, calm ? 1 : 0);
     });
     resized.observe(place);
     return () => {

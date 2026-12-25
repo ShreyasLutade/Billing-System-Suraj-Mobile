@@ -40,6 +40,8 @@ export default function ShopApp() {
   const [pastHero, setPastHero] = useState(false);
   const [searchAway, setSearchAway] = useState(false);
   const [atFoot, setAtFoot] = useState(false);
+  /** The shop card is on the screen: nothing floats over it. */
+  const [atCard, setAtCard] = useState(false);
   const stock = useRef<HTMLElement>(null);
   const finder = useRef<HTMLElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -114,6 +116,7 @@ export default function ShopApp() {
     const onScroll = () => {
       setDaylight(window.scrollY > window.innerHeight * 0.3);
       setPastHero((stock.current?.getBoundingClientRect().top ?? 1) < 60);
+      setAtCard((document.getElementById("shop-card")?.getBoundingClientRect().top ?? Infinity) < window.innerHeight - 40);
       setAtFoot((stock.current?.getBoundingClientRect().bottom ?? Infinity) < window.innerHeight - 70);
       setSearchAway((field.current?.getBoundingClientRect().bottom ?? 1) < 70);
     };
@@ -273,7 +276,7 @@ export default function ShopApp() {
           <HowItWorks />
         </main>
         {data ? <Visit shop={data.shop} inStock={phones.length} onKind={toKind} onSaved={toSaved} /> : null}
-        <Floats on={pastHero} night={atFoot} list={finder} onSaved={toSaved} />
+        <Floats on={pastHero && !atCard} night={atFoot} list={finder} onSaved={toSaved} />
       </div>
 
       {openId && loaded ? (
