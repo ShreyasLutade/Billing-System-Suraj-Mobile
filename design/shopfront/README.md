@@ -1,4 +1,4 @@
-# The shopfront in the footer (`client/src/shop/shopfront.webp`)
+# The shopfront on the street model (`design/town/shop.webp`)
 
 Made from a photo of the shop. Needs `opencv-python-headless` and Playwright, all files in one folder.
 
@@ -7,4 +7,4 @@ Made from a photo of the shop. Needs `opencv-python-headless` and Playwright, al
 3. `room.py`: takes the cooler and the wires out, night outside the door → `front.png`
 4. `board.js`: hangs the board on the wall with frame, depth and glow → `shop.png`
 
-`shopfront.webp` is `shop.png` at quality 80. The board is its upper 45.6%; shop.css lights the two parts one after the other.
+`design/town/shop.webp` is `shop.png` at quality 80. The board is its upper 45.6%; town.py lights the two parts one after the other.

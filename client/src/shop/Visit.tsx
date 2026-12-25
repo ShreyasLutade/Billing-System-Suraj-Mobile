@@ -3,7 +3,7 @@ import { ArrowUp, ArrowUpRight, Navigation, Phone } from "lucide-react";
 import { askLink, mapLink, readablePhone, type ShopInfo } from "./data";
 import { Mark, Wordmark } from "./parts";
 import { reveal } from "./reveal";
-import { Road } from "./Road";
+import { Town } from "./Town";
 
 const STEPS = [
   ["Pick a phone", "Everything here is in our shop today. Once it sells, it leaves this page."],
@@ -41,15 +41,15 @@ export function HowItWorks() {
 export function Visit({ shop }: { shop: ShopInfo }) {
   return (
     <footer className="sx-foot">
-      <section className="sx-find">
+      <section id="our-shop" className="sx-find">
         <div className="sx-find-words">
           <h2>Come and see it.</h2>
           <address>{shop.address}</address>
-          <a className="sx-cta" href={mapLink(shop)} target="_blank" rel="noreferrer">
-            <Navigation size={18} fill="currentColor" /> Get directions
-          </a>
         </div>
-        <Road />
+        <Town />
+        <a className="sx-cta" href={mapLink(shop)} target="_blank" rel="noreferrer">
+          <Navigation size={18} fill="currentColor" /> Get directions
+        </a>
       </section>
 
       <div className="sx-foot-body">

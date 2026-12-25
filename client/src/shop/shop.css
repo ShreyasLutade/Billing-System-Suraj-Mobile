@@ -1106,187 +1106,126 @@ body {
   background: var(--night);
   color: #fff;
 }
+/* The way to us on one screen: words, the street as a model, directions. */
+.sx-find {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 100svh;
+  min-height: 560px;
+  max-height: 860px;
+  padding: clamp(28px, 6svh, 56px) var(--edge) clamp(18px, 3svh, 32px);
+}
 .sx-find-words {
   position: relative;
   z-index: 2;
-  padding: 78px var(--edge) 0;
+  align-self: stretch;
 }
 .sx-find h2 {
-  font-size: clamp(40px, 11vw, 92px);
-  font-stretch: 125%;
+  font-size: clamp(32px, 9.3vw, 44px);
+  font-stretch: 116%;
+  white-space: nowrap;
 }
 .sx-find address {
-  margin-top: 16px;
-  max-width: 31ch;
+  margin-top: 10px;
+  max-width: 34ch;
   font-style: normal;
-  font-size: 20px;
+  font-size: 17.5px;
   line-height: 1.4;
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(255, 255, 255, 0.8);
 }
 .sx-find .sx-cta {
-  margin-top: 24px;
-  min-height: 56px;
-  padding: 2px 27px 0 23px !important;
+  position: relative;
+  z-index: 2;
+  flex: none;
+  justify-content: center;
+  align-self: stretch;
+  min-height: 58px;
   font-size: 19px;
 }
-.sx-road {
-  --front: min(76vw, 310px);
+.sx-town {
   position: relative;
-  height: 780px;
-  margin-top: 4px;
+  flex: none;
+  width: min(106vw, (100svh - 246px) * 1.125, 640px);
+  aspect-ratio: 1080 / 960;
+  margin: auto 0;
 }
-.sx-road > canvas {
-  -webkit-mask: linear-gradient(#000 84%, transparent);
-  mask: linear-gradient(#000 84%, transparent);
+.sx-town canvas,
+.sx-town img,
+.sx-town svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
 }
-.sx-road-sky {
-  position: absolute;
-  inset: 0 0 auto;
-  height: calc(var(--horizon) + 1px);
-  overflow: hidden;
-  background: linear-gradient(transparent 8%, #0a2a36 46%, #51303a 82%, #a34c47);
-}
-.sx-road-sun {
+.sx-town-sun {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--front) * 0.06);
-  width: calc(var(--front) * 1.3);
+  top: 40%;
+  width: 150%;
   aspect-ratio: 1;
-  border-radius: 50%;
-  background: linear-gradient(#fff3ef, #ffbdb0 30%, var(--coral) 74%);
-  transform: translateX(-50%);
+  background: radial-gradient(closest-side, rgba(255, 106, 92, 0.5), rgba(255, 106, 92, 0.2) 42%, rgba(255, 106, 92, 0.05) 74%, rgba(255, 106, 92, 0));
+  opacity: 0.45;
+  transform: translate(-50%, -50%);
+  transition: opacity 1.4s var(--ease);
 }
-/* Its glow, stronger once the shop is lit. */
-.sx-road-sun::before {
-  content: "";
-  position: absolute;
-  inset: -32%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(255, 120, 104, 0) 60.4%, rgba(255, 120, 104, 0.85) 60.9%, rgba(255, 112, 98, 0.34) 74%, rgba(255, 106, 92, 0.1) 88%, rgba(255, 106, 92, 0));
-  opacity: 0.6;
-  transition: opacity 1.2s var(--ease);
-}
-.sx-road[data-there] .sx-road-sun::before {
+.sx-town[data-there] .sx-town-sun {
   opacity: 1;
 }
-/* Our real shopfront, dark until the road gets there: then the board comes on, then the room. */
-.sx-front {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% - var(--horizon) - 2px);
-  width: var(--front);
-  aspect-ratio: 1120 / 1344;
-  border-radius: 5px 5px 0 0;
-  background: #0b141b;
-  box-shadow: 0 0 34px 2px rgba(2, 13, 19, 0.55);
-  transform: translateX(-50%);
+/* A light that keeps walking to the door. */
+.sx-town path {
+  fill: none;
+  stroke: #fff4ee;
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-dasharray: 5 200;
+  stroke-dashoffset: 6;
+  filter: drop-shadow(0 0 9px #ff8a7c);
+  animation: sx-walk 3.4s 0.3s infinite cubic-bezier(0.45, 0, 0.4, 1);
 }
-.sx-front img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-}
-.sx-front-board {
-  clip-path: inset(0 0 54.4% 0);
-  filter: brightness(0.34) saturate(0.6);
-}
-.sx-front-room {
-  filter: brightness(0.2) saturate(0.45);
-}
-.sx-road[data-there] .sx-front-board {
-  filter: none;
-  animation: sx-tube 0.6s linear;
-}
-.sx-road[data-there] .sx-front-room {
-  filter: none;
-  transition: filter 1s 0.45s var(--ease);
-}
-@keyframes sx-tube {
-  0%,
-  22%,
-  44% {
-    filter: brightness(0.34) saturate(0.6);
+@keyframes sx-walk {
+  0% {
+    stroke-dashoffset: 6;
   }
-  12%,
-  34% {
-    filter: brightness(1.15);
-  }
-  70% {
-    filter: brightness(1.3);
+  70%,
+  100% {
+    stroke-dashoffset: -101;
   }
 }
-/* The room's light on the road in front of the door. */
-.sx-front-spill {
+.sx-spot {
   position: absolute;
-  left: 50%;
-  top: var(--horizon);
-  width: calc(var(--front) * 1.5);
-  height: 190px;
-  background: radial-gradient(50% 100% at 50% 0, rgba(255, 205, 120, 0.5), rgba(255, 180, 100, 0.14) 52%, rgba(255, 180, 100, 0));
-  opacity: 0;
-  transform: translateX(-50%);
-}
-.sx-road[data-there] .sx-front-spill {
-  opacity: 1;
-  transition: opacity 1s 0.45s var(--ease);
-}
-.sx-sign {
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  left: 0;
-}
-/* A quiet marker: a point on the road, a fine stem, the name beside it. */
-.sx-sign::before {
-  content: "";
-  position: absolute;
-  left: -0.5px;
-  bottom: 0;
-  width: 1px;
-  height: 22px;
-  background: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1));
-}
-.sx-sign::after {
-  content: "";
-  position: absolute;
-  left: -2.5px;
-  bottom: -2.5px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.45);
-  transition: background 0.5s, box-shadow 0.5s;
-}
-.sx-sign b {
-  position: absolute;
-  bottom: 22px;
-  left: 0;
-  padding: 5px 11px 4px;
+  padding: 4px 10px 3px;
   border-radius: 99px;
-  background: rgba(4, 24, 33, 0.72);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13);
-  font-size: 13px;
+  background: rgba(4, 24, 33, 0.7);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  font-size: 12.5px;
   font-weight: 500;
   line-height: 1.25;
-  letter-spacing: 0.01em;
   white-space: nowrap;
-  color: rgba(255, 255, 255, 0.62);
-  transform: translateX(-50%);
-  transition: color 0.6s, box-shadow 0.6s;
+  color: rgba(255, 255, 255, 0.92);
+  opacity: 0;
+  transform: translate(-50%, calc(-100% - 6px));
 }
-.sx-sign[data-lit] b {
-  color: rgba(255, 255, 255, 0.94);
-  box-shadow: inset 0 0 0 1px rgba(255, 196, 184, 0.34);
+.sx-spot::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 1px;
+  height: 12px;
+  background: linear-gradient(rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
 }
-.sx-sign[data-lit]::after {
-  background: #fff;
-  box-shadow: 0 0 10px 2px rgba(255, 150, 136, 0.85);
+.sx-town[data-there] .sx-spot {
+  opacity: 1;
+  transform: translate(-50%, calc(-100% - 12px));
+  transition: opacity 0.6s, transform 0.7s var(--ease);
+}
+.sx-town[data-there] .sx-spot:nth-of-type(3) {
+  transition-delay: 0.12s;
+}
+.sx-town[data-there] .sx-spot:nth-of-type(4) {
+  transition-delay: 0.24s;
 }
 .sx-foot-body {
   position: relative;
@@ -1649,40 +1588,42 @@ body {
     padding-top: 60px;
   }
   .sx-find {
-    position: relative;
+    display: grid;
+    grid-template: 1fr auto 1fr / 40% 1fr;
+    align-items: start;
+    gap: 0 24px;
+    min-height: 620px;
+    max-height: 900px;
+    padding-bottom: 0;
   }
   .sx-find-words {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: 40%;
-    padding-top: 78px;
+    align-self: end;
   }
   .sx-find h2 {
-    font-size: clamp(48px, 5vw, 84px);
+    font-size: clamp(44px, 4.9vw, 80px);
+    white-space: normal;
   }
-  .sx-road {
-    --front: 390px;
-    height: 960px;
-    margin: 0 0 0 30%;
+  .sx-find address {
+    margin-top: 18px;
+    font-size: 20px;
   }
-  .sx-find::before {
-    content: "";
-    position: absolute;
-    inset: 56% 0 0;
-    background: linear-gradient(#3b2029, #1a1c26 10%, #071a22 34%, var(--night));
+  .sx-find .sx-cta {
+    grid-area: 2 / 1;
+    justify-self: start;
+    align-self: start;
+    margin-top: 28px;
+    padding: 2px 30px 0 26px !important;
   }
-  .sx-road::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 0 -60%;
-    height: var(--horizon);
-    background: linear-gradient(transparent 8%, #0a2a36 46%, #51303a 82%, #a34c47);
+  .sx-town {
+    grid-area: 1 / 2 / 4 / 3;
+    align-self: center;
+    justify-self: center;
+    width: min(100%, (100svh - 60px) * 1.125, 900px);
+    margin: 0;
   }
-  .sx-road-sky {
-    overflow: visible;
-    clip-path: inset(-200px -100vw 0);
-    background: none;
+  .sx-spot {
+    padding: 6px 14px 5px;
+    font-size: 15px;
   }
   .sx-paper {
     display: grid;
@@ -1786,6 +1727,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .sx-town path {
+    animation: none;
+    opacity: 0;
+  }
   .sx-line > span,
   .sx-dock,
   .sx-rise {
