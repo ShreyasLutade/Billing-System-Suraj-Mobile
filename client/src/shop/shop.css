@@ -20,7 +20,15 @@
   --copper: #a34f14;
   --wa: #0b7a4b;
   --gap: 20px;
-  --r: 22px;
+  /* Corners: an inner corner is the outer one minus the gap between them. */
+  --k: 1;
+  /* Depth: one light from above, a 10% shadow below. */
+  --lift:
+    0 0 0 0.5px color-mix(in srgb, var(--ink) 10%, transparent), 0 1px 1px color-mix(in srgb, var(--ink) 5%, transparent),
+    0 5px 12px -2px color-mix(in srgb, var(--ink) 10%, transparent), 0 18px 30px -14px color-mix(in srgb, var(--ink) 18%, transparent);
+  --press:
+    inset 0 1px 0 rgb(255 255 255 / 0.24), inset 0 -1px 0 rgb(0 0 0 / 0.16), 0 1px 2px color-mix(in srgb, var(--ink) 14%, transparent),
+    0 6px 14px -5px color-mix(in srgb, var(--ink) 30%, transparent);
   --out: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: light;
 }
@@ -406,18 +414,26 @@ main:not(.is-home) {
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border-radius: 24px;
+  border-radius: calc(18px * var(--k));
   background: var(--white);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent),
-    0 1px 2px color-mix(in srgb, var(--ink) 5%, transparent),
-    0 14px 30px -14px color-mix(in srgb, var(--ink) 20%, transparent);
+  box-shadow: var(--lift);
   transition:
     scale 0.35s var(--out),
     box-shadow 0.35s;
 }
 .card:active {
   scale: 0.98;
+}
+/* The lit top edge and shaded bottom edge, above the picture. */
+.card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    inset 0 -1px 0 color-mix(in srgb, var(--ink) 7%, transparent);
+  pointer-events: none;
 }
 .card-link {
   display: flex;
@@ -485,7 +501,7 @@ main:not(.is-home) {
   content: "";
   position: absolute;
   inset: 4px;
-  border-radius: 13px;
+  border-radius: calc(10px * var(--k));
   background: var(--deep);
 }
 .add.is-in::before {
@@ -510,7 +526,7 @@ main:not(.is-home) {
 }
 .card-step .stepper {
   height: 40px;
-  border-radius: 14px;
+  border-radius: calc(11px * var(--k));
   background: var(--white);
   box-shadow: 0 4px 14px color-mix(in srgb, var(--ink) 20%, transparent);
   pointer-events: auto;
@@ -521,7 +537,7 @@ main:not(.is-home) {
   align-items: center;
   width: 100%;
   height: 44px;
-  border-radius: 16px;
+  border-radius: calc(12px * var(--k));
 }
 .stepper {
   gap: 0;
@@ -606,7 +622,7 @@ main:not(.is-home) {
   align-self: flex-start;
   padding: 3px 10px 4px;
   margin-left: -3px;
-  border-radius: 10px;
+  border-radius: calc(7px * var(--k));
   background: linear-gradient(100deg, var(--mint), color-mix(in srgb, var(--mint) 45%, #fff));
 }
 .price.is-ws {
@@ -627,7 +643,7 @@ main:not(.is-home) {
 }
 .price.is-big.is-set {
   padding: 6px 16px 7px;
-  border-radius: 16px;
+  border-radius: calc(11px * var(--k));
 }
 .price.is-big small {
   font-size: 1rem;
@@ -777,7 +793,7 @@ main:not(.is-home) {
 .finder {
   margin: 4px 0 14px;
   padding: 16px 16px 18px;
-  border-radius: 28px;
+  border-radius: calc(22px * var(--k));
   background:
     radial-gradient(80% 110% at 100% 0, color-mix(in srgb, var(--ultra) 75%, transparent), transparent 70%),
     radial-gradient(70% 90% at 0 100%, color-mix(in srgb, var(--teal) 90%, transparent), transparent 75%), var(--deep);
@@ -799,12 +815,12 @@ main:not(.is-home) {
   aspect-ratio: 1;
   flex: none;
   object-fit: cover;
-  border-radius: 22px;
+  border-radius: calc(16px * var(--k));
 }
 .finder .catphoto {
   width: 76px;
   margin-bottom: 8px;
-  border-radius: 20px;
+  border-radius: calc(14px * var(--k));
 }
 .finder label {
   font-size: 1.14rem;
@@ -826,7 +842,7 @@ main:not(.is-home) {
 .finder .go {
   width: auto;
   padding: 0 18px;
-  border-radius: 15px;
+  border-radius: calc(9px * var(--k));
   background: var(--deep);
   color: #fff;
   font-weight: 620;
@@ -840,7 +856,7 @@ main:not(.is-home) {
   margin: 10px 0 0;
   padding: 4px 0;
   list-style: none;
-  border-radius: 20px;
+  border-radius: calc(14px * var(--k));
   background: var(--white);
   color: var(--ink);
 }
@@ -876,7 +892,7 @@ main:not(.is-home) {
 .nofit {
   margin: 6px 0 26px;
   padding: 18px;
-  border-radius: 24px;
+  border-radius: calc(18px * var(--k));
   background: var(--white);
   box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -891,7 +907,7 @@ main:not(.is-home) {
   gap: 10px;
   margin: 4px 0 20px;
   padding: 18px 14px 18px 22px;
-  border-radius: 30px;
+  border-radius: calc(22px * var(--k));
   background: radial-gradient(70% 90% at 15% 0, rgb(255 255 255 / 0.8), transparent 75%), var(--tone);
   view-transition-name: cathead;
 }
@@ -963,7 +979,7 @@ main:not(.is-home) {
 }
 .os button {
   min-height: 48px;
-  border-radius: 18px;
+  border-radius: calc(13px * var(--k));
   font-weight: 600;
   background: var(--white);
   box-shadow: inset 0 0 0 1px var(--line);
@@ -983,7 +999,7 @@ main:not(.is-home) {
   min-height: 54px;
   margin-bottom: 12px;
   padding: 0 8px 0 18px;
-  border-radius: 20px;
+  border-radius: calc(14px * var(--k));
   background: var(--white);
   box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -1100,7 +1116,7 @@ main:not(.is-home) {
   position: relative;
   overflow: hidden;
   aspect-ratio: 1 / 1.08;
-  border-radius: 32px;
+  border-radius: calc(24px * var(--k));
   background:
     radial-gradient(70% 55% at 25% 10%, rgb(255 255 255 / 0.92), transparent 75%),
     color-mix(in oklab, var(--tone) 38%, var(--well));
@@ -1337,6 +1353,12 @@ dd {
   box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / 0.6);
 }
 
+.btn:not(.is-line, :disabled),
+.add::before {
+  background-image: linear-gradient(rgb(255 255 255 / 0.1), transparent 70%);
+  box-shadow: var(--press);
+}
+
 /* ---- How to buy, visit ---- */
 .how ol {
   display: grid;
@@ -1370,7 +1392,7 @@ dd {
 .visit {
   margin-top: 60px;
   padding: 34px 24px 26px;
-  border-radius: 32px;
+  border-radius: calc(24px * var(--k));
   color: #fff;
   background:
     radial-gradient(80% 90% at 100% 0, var(--ultra), transparent 70%),
@@ -1399,7 +1421,7 @@ dd {
 }
 .ghost {
   aspect-ratio: 4 / 5.6;
-  border-radius: var(--r);
+  border-radius: calc(18px * var(--k));
   background: linear-gradient(100deg, var(--well) 35%, var(--white) 50%, var(--well) 65%) 0 0 / 250% 100%;
   animation: sheen 1.5s linear infinite;
 }
@@ -1541,13 +1563,13 @@ dd {
   grid-template-columns: 92px 1fr;
   gap: 14px;
   padding: 10px;
-  border-radius: 22px;
+  border-radius: calc(18px * var(--k));
   background: var(--white);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 7%, transparent);
+  box-shadow: var(--lift);
 }
 .line .stage {
   aspect-ratio: 1;
-  border-radius: 15px;
+  border-radius: calc(8px * var(--k));
 }
 .line .soon {
   display: none;
@@ -1629,7 +1651,7 @@ dd {
 .field-box {
   display: flex;
   align-items: center;
-  border-radius: 18px;
+  border-radius: calc(12px * var(--k));
   background: var(--white);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 22%, var(--line));
 }
@@ -1690,7 +1712,7 @@ dd {
 .areas button {
   min-height: 40px;
   padding: 0 14px;
-  border-radius: 12px;
+  border-radius: calc(10px * var(--k));
   background: color-mix(in srgb, var(--teal) 11%, var(--white));
   color: var(--deep);
   font-size: 0.92rem;
@@ -1703,7 +1725,7 @@ dd {
   gap: 12px;
   margin: 12px 0;
   padding: 12px 16px;
-  border-radius: 16px;
+  border-radius: calc(13px * var(--k));
   background: color-mix(in srgb, var(--copper) 13%, var(--white));
 }
 .note button {
@@ -1802,7 +1824,7 @@ dd {
 .ticket {
   position: relative;
   margin-top: -136px;
-  border-radius: 26px;
+  border-radius: calc(22px * var(--k));
   background: var(--white);
   /* The two notches are cut out, so the dark top shows through them. */
   mask:
@@ -1851,7 +1873,7 @@ dd {
 .ticket .stage {
   width: 58px;
   aspect-ratio: 1;
-  border-radius: 15px;
+  border-radius: calc(12px * var(--k));
 }
 .ticket .soon {
   display: none;
@@ -1876,7 +1898,7 @@ dd {
   gap: 14px;
   margin: 8px 12px 0;
   padding: 14px 16px;
-  border-radius: 18px;
+  border-radius: calc(10px * var(--k));
   font-weight: 640;
   background: linear-gradient(100deg, var(--mint), color-mix(in srgb, var(--mint) 42%, #fff));
 }
@@ -1922,6 +1944,45 @@ dd {
 }
 .placed-do > :first-child {
   grid-column: 1 / -1;
+}
+
+/*
+ * Apple's continuous corner. It starts bending 1.528 times earlier than a
+ * circle of the same size, then eases in. 1.7 makes the curve pass through the
+ * same middle point as that circle. Older browsers keep the plain circle.
+ */
+@supports (corner-shape: superellipse(1.7)) {
+  :root {
+    --k: 1.528;
+  }
+  .card,
+  .add::before,
+  .stepper,
+  .price.is-set,
+  .price.is-big.is-set,
+  .finder,
+  .catphoto,
+  .finder .go,
+  .finder ul,
+  .nofit,
+  .cathead,
+  .os button,
+  .find,
+  .gallery,
+  .visit,
+  .ghost,
+  .line,
+  .line .stage,
+  .field-box,
+  .areas button,
+  .note,
+  .ticket,
+  .ticket .stage,
+  .ticket-total,
+  .card::after,
+  .stage::after {
+    corner-shape: superellipse(1.7);
+  }
 }
 
 /* ---- Bigger screens ---- */

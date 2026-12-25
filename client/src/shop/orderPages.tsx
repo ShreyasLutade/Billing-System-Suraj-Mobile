@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import { Check, MapPin, Phone as PhoneIcon } from "lucide-react";
-import { BackLink } from "./Layout";
+import { BackLink, BackToShopping } from "./Layout";
 import { cleanPhone, dropMissing, emptyCart, lookUpPin, OrderError, placeOrder, readContact, setQty, totalOf, useBag, useLines, type Entry, type Line, type PinInfo, type Placed } from "./cart";
 import { Stepper } from "./cartParts";
 import { WHOLESALE, rupees, shortSpecs, type Catalog } from "./data";
@@ -105,17 +105,21 @@ export function CartPage() {
   const { lines, gone } = useLines(data, cart);
   if (data && !cart.length)
     return (
-      <Empty title="Your cart is empty" text="Add covers, glass, chargers or a mobile and order in a minute.">
-        <Link to="/accessories" className="btn">
-          See accessories
-        </Link>
-        <Link to="/saved" className="textlink">
-          Open favourites
-        </Link>
-      </Empty>
+      <div className="page wrap">
+        <BackToShopping />
+        <Empty title="Your cart is empty" text="Add covers, glass, chargers or a mobile and order in a minute.">
+          <Link to="/accessories" className="btn">
+            See accessories
+          </Link>
+          <Link to="/saved" className="textlink">
+            Open favourites
+          </Link>
+        </Empty>
+      </div>
     );
   return (
     <div className="page wrap order">
+      <BackToShopping />
       <h1>Your cart</h1>
       <div className="order-main">
         <Gone gone={gone} list="cart" />

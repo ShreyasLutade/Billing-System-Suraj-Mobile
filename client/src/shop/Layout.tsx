@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Link, NavLink, Outlet, ScrollRestoration, useLocation } from "react-router-dom";
+import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, Headphones, Heart, House, MapPin, Phone as PhoneIcon, Search, ShoppingCart, Smartphone } from "lucide-react";
 import { useBag } from "./cart";
 import { WHOLESALE, loadCatalog, mapsUrl, useCatalog, type Shop } from "./data";
@@ -14,6 +14,10 @@ export function Wordmark() {
   );
 }
 
+/** Where the customer last looked at products, as a place in the browser's history. */
+let browsed: number | null = null;
+const spot = () => (window.history.state as { idx?: number } | null)?.idx ?? null;
+
 export function Layout() {
   const { data, failed, closed } = useCatalog();
   const { pathname } = useLocation();
@@ -21,6 +25,9 @@ export function Layout() {
   useEffect(() => {
     document.querySelector('meta[name="theme-color"]')?.setAttribute("content", pathname === "/placed" ? getComputedStyle(document.documentElement).getPropertyValue("--deep").trim() : home ? "#e2f2f9" : "#eef4f2");
   }, [home, pathname]);
+  useEffect(() => {
+    if (!/^\/(cart|checkout|placed)/.test(pathname)) browsed = spot();
+  }, [pathname]);
   const { cart, saved } = useBag();
   const glass = useGlass<HTMLDivElement>(14, 10);
   return (
@@ -136,5 +143,23 @@ export function BackLink({ to, children }: { to: string; children: string }) {
     <Link to={to} viewTransition className="back">
       <ArrowLeft /> {children}
     </Link>
+  );
+}
+
+/** From the cart to the page they were shopping on, at the same place on it; never back into checkout. */
+export function BackToShopping() {
+  const go = useNavigate();
+  return (
+    <button
+      type="button"
+      className="back"
+      onClick={() => {
+        const now = spot();
+        if (browsed !== null && now !== null && browsed < now) go(browsed - now);
+        else go("/", { viewTransition: true });
+      }}
+    >
+      <ArrowLeft /> Back
+    </button>
   );
 }
