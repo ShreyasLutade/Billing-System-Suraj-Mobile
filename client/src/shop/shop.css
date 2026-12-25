@@ -1130,9 +1130,10 @@ body {
   font-size: 19px;
 }
 .sx-road {
+  --front: min(76vw, 310px);
   position: relative;
-  height: 620px;
-  margin-top: -20px;
+  height: 780px;
+  margin-top: 4px;
 }
 .sx-road > canvas {
   -webkit-mask: linear-gradient(#000 84%, transparent);
@@ -1152,36 +1153,88 @@ body {
 .sx-road-sun {
   position: absolute;
   left: 50%;
-  top: 100%;
-  width: 236px;
-  height: 236px;
-  margin: -186px 0 0 -118px;
+  bottom: calc(var(--front) * 0.06);
+  width: calc(var(--front) * 1.3);
+  aspect-ratio: 1;
   border-radius: 50%;
-  background: linear-gradient(#fff3ef, #ffbdb0 26%, var(--coral) 66%);
-  box-shadow: 0 0 70px rgba(255, 106, 92, 0.75), 0 0 0 0 rgba(255, 189, 176, 0.5);
-  transition: box-shadow 1s var(--ease);
+  background: linear-gradient(#fff3ef, #ffbdb0 30%, var(--coral) 74%);
+  transform: translateX(-50%);
 }
-.sx-road[data-there] .sx-road-sun {
-  box-shadow: 0 0 120px rgba(255, 130, 114, 1), 0 0 0 16px rgba(255, 189, 176, 0.2);
-}
-.sx-road-sun > span {
+/* Its glow, stronger once the shop is lit. */
+.sx-road-sun::before {
+  content: "";
   position: absolute;
-  inset: 46px 0 auto;
-  text-align: center;
-  font-size: 50px;
-  font-weight: 750;
-  font-stretch: 122%;
-  line-height: 0.92;
-  letter-spacing: -0.04em;
-  color: var(--night);
+  inset: -32%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 120, 104, 0) 60.4%, rgba(255, 120, 104, 0.85) 60.9%, rgba(255, 112, 98, 0.34) 74%, rgba(255, 106, 92, 0.1) 88%, rgba(255, 106, 92, 0));
+  opacity: 0.6;
+  transition: opacity 1.2s var(--ease);
 }
-.sx-road[data-there] .sx-road-sun > span {
-  animation: sx-land 0.8s var(--ease);
+.sx-road[data-there] .sx-road-sun::before {
+  opacity: 1;
 }
-@keyframes sx-land {
-  35% {
-    transform: scale(1.09);
+/* Our real shopfront, dark until the road gets there: then the board comes on, then the room. */
+.sx-front {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - var(--horizon) - 2px);
+  width: var(--front);
+  aspect-ratio: 1120 / 1344;
+  border-radius: 5px 5px 0 0;
+  background: #0b141b;
+  box-shadow: 0 0 34px 2px rgba(2, 13, 19, 0.55);
+  transform: translateX(-50%);
+}
+.sx-front img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+.sx-front-board {
+  clip-path: inset(0 0 54.4% 0);
+  filter: brightness(0.34) saturate(0.6);
+}
+.sx-front-room {
+  filter: brightness(0.2) saturate(0.45);
+}
+.sx-road[data-there] .sx-front-board {
+  filter: none;
+  animation: sx-tube 0.6s linear;
+}
+.sx-road[data-there] .sx-front-room {
+  filter: none;
+  transition: filter 1s 0.45s var(--ease);
+}
+@keyframes sx-tube {
+  0%,
+  22%,
+  44% {
+    filter: brightness(0.34) saturate(0.6);
   }
+  12%,
+  34% {
+    filter: brightness(1.15);
+  }
+  70% {
+    filter: brightness(1.3);
+  }
+}
+/* The room's light on the road in front of the door. */
+.sx-front-spill {
+  position: absolute;
+  left: 50%;
+  top: var(--horizon);
+  width: calc(var(--front) * 1.5);
+  height: 190px;
+  background: radial-gradient(50% 100% at 50% 0, rgba(255, 205, 120, 0.5), rgba(255, 180, 100, 0.14) 52%, rgba(255, 180, 100, 0));
+  opacity: 0;
+  transform: translateX(-50%);
+}
+.sx-road[data-there] .sx-front-spill {
+  opacity: 1;
+  transition: opacity 1s 0.45s var(--ease);
 }
 .sx-sign {
   position: absolute;
@@ -1189,38 +1242,51 @@ body {
   top: 0;
   left: 0;
 }
-/* A post on the road, its board above it. */
+/* A quiet marker: a point on the road, a fine stem, the name beside it. */
 .sx-sign::before {
   content: "";
   position: absolute;
-  left: -1px;
+  left: -0.5px;
   bottom: 0;
-  width: 2px;
-  height: 26px;
-  background: linear-gradient(rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.25));
+  width: 1px;
+  height: 22px;
+  background: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.1));
+}
+.sx-sign::after {
+  content: "";
+  position: absolute;
+  left: -2.5px;
+  bottom: -2.5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.45);
+  transition: background 0.5s, box-shadow 0.5s;
 }
 .sx-sign b {
   position: absolute;
-  bottom: 24px;
+  bottom: 22px;
   left: 0;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 36px;
-  padding: 2px 15px 0;
-  border-radius: 12px;
-  background: rgba(16, 62, 77, 0.94);
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.4), 0 12px 24px -12px #000;
-  font-size: 17px;
-  font-weight: 620;
+  padding: 5px 11px 4px;
+  border-radius: 99px;
+  background: rgba(4, 24, 33, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.13);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: 0.01em;
   white-space: nowrap;
+  color: rgba(255, 255, 255, 0.62);
   transform: translateX(-50%);
-  transition: background 0.4s, color 0.4s, box-shadow 0.4s;
+  transition: color 0.6s, box-shadow 0.6s;
 }
 .sx-sign[data-lit] b {
+  color: rgba(255, 255, 255, 0.94);
+  box-shadow: inset 0 0 0 1px rgba(255, 196, 184, 0.34);
+}
+.sx-sign[data-lit]::after {
   background: #fff;
-  color: var(--ink);
-  box-shadow: 0 0 34px -4px rgba(255, 150, 136, 0.9);
+  box-shadow: 0 0 10px 2px rgba(255, 150, 136, 0.85);
 }
 .sx-foot-body {
   position: relative;
@@ -1276,30 +1342,12 @@ body {
 .sx-paper li a:active {
   opacity: 0.55;
 }
-.sx-foot-nav {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 14px;
-  margin-top: 34px;
-}
-.sx-foot-nav button {
-  min-height: 48px;
-  font-size: 17.5px;
-  font-weight: 560;
-  transition: color 0.2s;
-}
-.sx-foot-nav button:hover {
-  color: var(--coral);
-}
 .sx-foot-end {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-top: 22px;
-  padding-top: 26px;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  margin-top: 40px;
   font-size: clamp(13.5px, 3.7vw, 14.5px);
   line-height: 1.5;
   color: rgba(255, 255, 255, 0.66);
@@ -1592,13 +1640,14 @@ body {
     font-size: clamp(48px, 5vw, 84px);
   }
   .sx-road {
-    height: 760px;
+    --front: 390px;
+    height: 960px;
     margin: 0 0 0 30%;
   }
   .sx-find::before {
     content: "";
     position: absolute;
-    inset: 43% 0 0;
+    inset: 56% 0 0;
     background: linear-gradient(#3b2029, #1a1c26 10%, #071a22 34%, var(--night));
   }
   .sx-road::before {
@@ -1612,15 +1661,6 @@ body {
     overflow: visible;
     clip-path: inset(-200px -100vw 0);
     background: none;
-  }
-  .sx-road-sun {
-    width: 320px;
-    height: 320px;
-    margin: -252px 0 0 -160px;
-  }
-  .sx-road-sun > span {
-    top: 64px;
-    font-size: 68px;
   }
   .sx-paper {
     display: grid;
@@ -1645,11 +1685,6 @@ body {
   }
   .sx-paper li b {
     font-size: 25px;
-  }
-  .sx-foot-nav {
-    justify-content: flex-start;
-    gap: 0 38px;
-    margin-top: 44px;
   }
   .sx-foot-end {
     font-size: 16px;

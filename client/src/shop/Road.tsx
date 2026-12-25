@@ -1,11 +1,13 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import { useReducedMotion } from "framer-motion";
+import front from "./shopfront.webp";
 
-/** Seconds for one drive, and the pause at the shop. */
+/** Seconds for the first drive, for a later one, and the pause at the shop. */
+const FIRST = 2.6;
 const DRIVE = 5.2;
 const STAY = 2.6;
 const DEPTH = 3.4;
-const HORIZON = 0.43;
+const HORIZON = 0.56;
 /** How far along the road a point is that shows `down` (0 horizon → 1 bottom) on screen. */
 const alongAt = (down: number) => (1 / (down * (1 - 1 / (1 + DEPTH)) + 1 / (1 + DEPTH)) - 1) / DEPTH;
 
@@ -31,13 +33,13 @@ function roadAt(s: number, w: number, h: number) {
   return {
     x: w / 2 + Math.sin(s * Math.PI * 2.3) * wide * 0.34 * Math.pow(near, 0.5) * Math.sin(Math.pow(s, 0.7) * Math.PI),
     y: top + (h - top) * fall,
-    half: wide * 0.2 * near,
+    half: wide * (0.075 + 0.17 * near),
   };
 }
 
 /**
- * The way to the shop, as a night drive: a road that runs into the sun
- * (Suraj means sun), with the landmarks of the address as signs that light up in turn.
+ * The way to the shop, as a night drive: a road that ends at our real shopfront with the
+ * sun behind it (Suraj means sun). The landmarks of the address light up in turn, then the shop.
  */
 export function Road() {
   const box = useRef<HTMLDivElement>(null);
@@ -150,18 +152,18 @@ export function Road() {
       place.querySelectorAll<HTMLElement>("[data-at]").forEach((sign) => {
         sign.toggleAttribute("data-lit", gone >= Number(sign.dataset.at) - 0.02);
       });
-      place.toggleAttribute("data-there", drive >= 0.97);
+      place.toggleAttribute("data-there", gone >= 0.97);
     };
 
     const paint = (now: number) => {
       frame = requestAnimationFrame(paint);
       clock += last ? Math.min(now - last, 50) / 1000 : 0;
       last = now;
-      const t = clock % (DRIVE + STAY);
-      const x = Math.min(1, t / DRIVE);
+      const later = (clock - FIRST) % (STAY + DRIVE);
+      const x = clock < FIRST ? clock / FIRST : later < STAY ? 1 : (later - STAY) / DRIVE;
       const drive = x * x * (3 - 2 * x);
       // Once driven, the way stays lit; the light sets out again on it.
-      draw(clock < DRIVE ? drive * 0.985 : 0.985, drive);
+      draw(clock < FIRST ? drive * 0.985 : 0.985, drive);
     };
 
     resize();
@@ -170,9 +172,9 @@ export function Road() {
       cancelAnimationFrame(frame);
       last = 0;
       // The first drive waits until the road can be seen.
-      if (calm || !entry.isIntersecting || (!clock && entry.intersectionRatio < 0.35)) return;
+      if (calm || !entry.isIntersecting || (!clock && entry.intersectionRatio < 0.5)) return;
       frame = requestAnimationFrame(paint);
-    }, { threshold: [0, 0.35] });
+    }, { threshold: [0, 0.5] });
     seen.observe(place);
     const resized = new ResizeObserver(() => {
       resize();
@@ -187,17 +189,16 @@ export function Road() {
   }, [calm]);
 
   return (
-    <div ref={box} className="sx-road" style={{ "--horizon": `${HORIZON * 100}%` } as CSSProperties}>
+    <div ref={box} id="our-shop" className="sx-road" style={{ "--horizon": `${HORIZON * 100}%` } as CSSProperties}>
       <span className="sx-road-sky" aria-hidden>
-        <span className="sx-road-sun">
-          <span>
-            Suraj
-            <br />
-            Mobile
-          </span>
-        </span>
+        <span className="sx-road-sun" />
       </span>
       <canvas ref={canvas} aria-hidden />
+      <span className="sx-front-spill" aria-hidden />
+      <span className="sx-front">
+        <img className="sx-front-room" src={front} width={1120} height={1344} loading="lazy" decoding="async" alt="Our shop, Suraj Mobile, on Main Road in Balaghat" />
+        <img className="sx-front-board" src={front} width={1120} height={1344} loading="lazy" decoding="async" alt="" />
+      </span>
       {SIGNS.map(([name, at]) => (
         <span key={name} className="sx-sign" data-at={at}>
           <b>{name}</b>
