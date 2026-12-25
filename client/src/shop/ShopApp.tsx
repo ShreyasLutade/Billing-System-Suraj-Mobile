@@ -72,7 +72,7 @@ export default function ShopApp() {
       (phone) => (!activeBrand || phone.brand === activeBrand) && (!listQuery || matchesSearch(phone, listQuery)),
     );
     // Real photos first, newest first within each.
-    // The ones already shown in "Just came in" go to the end.
+    // The ones already shown in "New arrivals" go to the end.
     const rank = (phone: ShopPhone) =>
       (browsing && newest.includes(phone) ? 2 : 0) + (phone.photos.length ? 0 : 1);
     return [...found].sort((a, b) => rank(a) - rank(b));
@@ -164,7 +164,7 @@ export default function ShopApp() {
         <main ref={stock} className="sx-stock" id="phones">
           {newest.length ? (
             <section className="sx-newest-row">
-              <h2>Just came in</h2>
+              <h2>New arrivals</h2>
               <ul>
                 {newest.map((phone) => (
                   <NewestCard key={phone.id} phone={phone} onOpen={open} />
@@ -173,7 +173,7 @@ export default function ShopApp() {
             </section>
           ) : data || failed ? null : (
             <section className="sx-newest-row" aria-hidden>
-              <h2>Just came in</h2>
+              <h2>New arrivals</h2>
               <ul>
                 <li className="sx-ghost" />
                 <li className="sx-ghost" />
