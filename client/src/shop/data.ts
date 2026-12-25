@@ -20,7 +20,6 @@ export type Item = {
   brand: string;
   color: string;
   fits: string[];
-  fitBrands: string[];
   price: number | null;
   photos: string[];
   addedAt: string;
@@ -92,6 +91,11 @@ export const gb = (v: string) => (/^\d+$/.test(v) ? `${v} GB` : v.replace(/(\d)(
 export const phoneSpecs = (p: Phone) =>
   [p.ram && `${gb(p.ram)} RAM`, p.storage && gb(p.storage), p.color].filter(Boolean) as string[];
 
+/** One short line for cards: "6/128 GB · Black". */
+export const shortSpecs = (p: Phone) =>
+  [/^\d+$/.test(p.ram) && /^\d+$/.test(p.storage) ? `${p.ram}/${p.storage} GB` : [p.ram, p.storage].filter(Boolean).map(gb).join("/"), p.color]
+    .filter(Boolean)
+    .join(" · ");
 export function tally<T>(list: T[], of: (row: T) => string | string[]) {
   const map = new Map<string, number>();
   for (const row of list) for (const key of [of(row)].flat()) if (key) map.set(key, (map.get(key) ?? 0) + 1);
@@ -176,7 +180,7 @@ export function artHue(item: Item, icon?: string) {
 
 /* ---- WhatsApp enquiry ---- */
 
-export function enquiryUrl(shop: Shop, what: { phone?: Phone; item?: Item; photos?: boolean }) {
+export function enquiryUrl(shop: Shop, what: { phone?: Phone; item?: Item; photos?: boolean; need?: string; model?: string }) {
   const { phone, item } = what;
   const lines = [
     `Hi ${shop.name}, I want to purchase this. Please give me more details.`,
@@ -187,28 +191,12 @@ export function enquiryUrl(shop: Shop, what: { phone?: Phone; item?: Item; photo
         ? [`*${item.name}*`, item.price ? rupees(item.price) : ""]
         : []),
     phone || item ? `${location.origin}/shop/${phone ? "m" : "a"}/${(phone ?? item)!.id}` : "",
+    what.model ? `My mobile: ${what.model}` : "",
     what.photos ? "\nPlease send me its photos also." : "",
   ];
   const text = lines.filter((l, i) => l || i === 1).join("\n").trim();
-  return `https://wa.me/91${shop.phone}?text=${encodeURIComponent(phone || item ? text : `Hi ${shop.name}, I need some help.`)}`;
+  return `https://wa.me/91${shop.phone}?text=${encodeURIComponent(phone || item ? text : what.need ? `Hi ${shop.name}, I need ${what.need}. Do you have it?` : `Hi ${shop.name}, I need some help.`)}`;
 }
 
 export const mapsUrl = (shop: Shop) =>
   `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${shop.name}, ${shop.address}`)}`;
-
-/* ---- "My phone" brand, remembered on this device ---- */
-const MY = "shop_my_phone";
-export const readMyBrand = () => {
-  try {
-    return localStorage.getItem(MY) ?? "";
-  } catch {
-    return "";
-  }
-};
-export const saveMyBrand = (brand: string) => {
-  try {
-    localStorage.setItem(MY, brand);
-  } catch {
-    /* private mode */
-  }
-};

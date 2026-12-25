@@ -131,9 +131,6 @@ async function build() {
     color: p.color.trim(),
     /** Phones or phone brands it fits (covers, glass). */
     fits: [...new Set([p.model, ...p.models.map((m) => m.model)].map((m) => m.trim()).filter(Boolean))],
-    fitBrands: [
-      ...new Set([p.model, ...p.models.map((m) => m.model)].map((m) => phoneBrand(m)).filter((b) => b !== "Other")),
-    ],
     price: p.sellingPrice > 0 ? p.sellingPrice : null,
     photos: photosOf.get(`ACC:${p.id}`) ?? [],
     addedAt: p.createdAt.toISOString(),
@@ -155,7 +152,6 @@ async function build() {
       brand: "",
       color: "",
       fits: [],
-      fitBrands: [],
       price: null,
       photos: twin ? photosOf.get(`MOBILE:${twin.id}`)! : [],
       addedAt: g.createdAt.toISOString(),

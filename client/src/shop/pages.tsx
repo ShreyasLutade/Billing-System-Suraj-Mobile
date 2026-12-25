@@ -16,6 +16,7 @@ import {
   PhoneCard,
   Rail,
 } from "./parts";
+import { fitOf, loadModelNames, parseModel, readMyModel, saveMyModel, suggestModels, type Fit } from "./models";
 import { toneOf } from "./tone";
 import { useGlass } from "./useGlass";
 import {
@@ -26,9 +27,7 @@ import {
   mapsUrl,
   phoneSpecs,
   photoUrl,
-  readMyBrand,
   rupees,
-  saveMyBrand,
   shelfOf,
   tally,
   type Catalog,
@@ -310,27 +309,92 @@ export function MobilesPage() {
 
 /* ----------------------------------------------------------- Accessories */
 
-/** "Which phone do you have?" for covers and glass, remembered on this phone. */
-function MyPhone({ items, value, onChange }: { items: Item[]; value: string; onChange: (v: string) => void }) {
-  const brands = tally(items, (i) => i.fitBrands);
-  if (!brands.length) return null;
-  return (
-    <div className="myphone">
-      <strong>Which phone do you have?</strong>
-      <Chips label="Your phone's brand" options={brands} value={value} onChange={onChange} all="Any phone" />
-    </div>
-  );
-}
+const needsModel = (icon?: string) => icon === "smartphone" || icon === "shield";
 
-function useMyBrand() {
-  const [brand, setBrand] = useState(readMyBrand);
-  return [
-    brand,
-    (next: string) => {
-      setBrand(next);
-      saveMyBrand(next);
-    },
-  ] as const;
+/** Covers and glass start here: the customer's own mobile, remembered on their phone. */
+function ModelFinder({ title, icon, items, value, onChange }: { title: string; icon: string; items: Item[]; value: string; onChange: (v: string) => void }) {
+  const [text, setText] = useState(value);
+  const [names, setNames] = useState<string[]>([]);
+  const input = useRef<HTMLInputElement>(null);
+  const what = icon === "shield" ? "glass" : "covers";
+  useEffect(() => {
+    let on = true;
+    void loadModelNames().then((n) => on && setNames(n));
+    return () => {
+      on = false;
+    };
+  }, []);
+  const inShop = useMemo(() => new Set(items.flatMap((i) => i.fits)), [items]);
+  const known = useMemo(() => [...new Set([...inShop, ...names])], [inShop, names]);
+  const options = useMemo(() => (text.trim() && text !== value ? suggestModels(known, text, inShop) : []), [known, inShop, text, value]);
+  const pick = (v: string) => {
+    setText(v);
+    onChange(v);
+    input.current?.blur();
+  };
+  return (
+    <section className="finder">
+      <header>
+        <h1>{title}</h1>
+        <ProductArt kind={icon} />
+      </header>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (text.trim()) pick(text.trim());
+        }}
+      >
+        <label htmlFor="my-model">Which mobile do you have?</label>
+        <p>Type your model to see all {what} for it.</p>
+        <div className="find">
+          <Search />
+          <input
+            id="my-model"
+            ref={input}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Like Vivo Y29"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="search"
+          />
+          {text && text === value ? (
+            <button
+              type="button"
+              aria-label="Clear mobile model"
+              onClick={() => {
+                setText("");
+                onChange("");
+                input.current?.focus();
+              }}
+            >
+              <X />
+            </button>
+          ) : (
+            <button type="submit" className="go" disabled={!text.trim()}>
+              Show
+            </button>
+          )}
+        </div>
+        {options.length ? (
+          <ul aria-label="Matching mobiles">
+            {options.map((name) => {
+              const n = items.filter((i) => fitOf(i, parseModel(name)) === "model").length;
+              return (
+                <li key={name}>
+                  <button type="button" onClick={() => pick(name)}>
+                    {name}
+                    {n ? <small>{n} {n === 1 && icon !== "shield" ? "cover" : what}</small> : null}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </form>
+    </section>
+  );
 }
 
 export function AccessoriesPage() {
@@ -382,14 +446,14 @@ export function CategoryPage() {
   const sort = f.get("sort");
   const [q, setQ] = useState("");
   const query = useDeferredValue(q);
-  const [mine, setMine] = useMyBrand();
+  const [model, setModel] = useState(readMyModel);
   const category = data?.categories.find((c) => c.id === id);
   const l = category ? look(category) : null;
   useTitle(l?.label ?? "Accessories");
   useEffect(() => setQ(""), [id]);
 
   const all = useMemo(() => (data?.items ?? []).filter((i) => i.categoryId === id), [data, id]);
-  const forPhones = all.some((i) => i.fitBrands.length);
+  const forPhones = needsModel(l?.icon);
   const rows = useMemo(() => {
     const list = all.filter(
       (i) => (!type || shelfOf(i, category) === type) && (!brand || i.brand === brand) && matchesElasticFields([i.name, i.type, i.brand, i.color, ...i.fits], query),
@@ -410,30 +474,61 @@ export function CategoryPage() {
       </Empty>
     );
 
-  const fitting = forPhones && mine ? rows.filter((i) => i.fitBrands.includes(mine)) : rows;
-  const unsure = forPhones && mine ? rows.filter((i) => !i.fitBrands.length) : [];
-  const card = (i: Item) => <ItemCard key={i.id} item={i} category={category} />;
+  const mine = forPhones && model ? parseModel(model) : null;
+  const of = (kind: Fit) => rows.filter((i) => fitOf(i, mine!) === kind);
+  const matches: Array<[string, string, Item[]]> = mine
+    ? [
+        [`For your ${model}`, "", of("model")],
+        [mine.brand ? `For ${mine.brand} phones` : "", mine.key ? `Send an enquiry and we'll confirm it fits ${model}.` : "", of("brand")],
+        ["Ask if these fit", `Send an enquiry and we'll check for ${model}.`, of("ask")],
+      ]
+    : [];
+  const shown = mine ? matches[0][2].length + matches[1][2].length : rows.length;
+  const card = (i: Item) => (
+    <ItemCard key={i.id} item={i} category={category} note={mine?.key && fitOf(i, mine) === "model" ? `Fits ${model}` : undefined} />
+  );
   // Grouped by type until the customer searches or picks one.
-  const shelves = type || query.trim() || sort ? [] : tally(fitting, (i) => shelfOf(i, category));
-  const key = `${id}|${type}|${brand}|${query}|${sort}|${mine}`;
+  const shelves = type || query.trim() || sort ? [] : tally(rows, (i) => shelfOf(i, category));
+  const key = `${id}|${type}|${brand}|${query}|${sort}|${model}`;
   return (
     <div className="page wrap">
       <BackLink to="/accessories">All accessories</BackLink>
-      <header className="cathead" style={{ "--tone": l.tint } as React.CSSProperties}>
-        <div>
-          <h1>{l.label}</h1>
-          <p>{l.hint || `${all.length} to choose from`}</p>
-        </div>
-        <ProductArt kind={l.icon} />
-      </header>
-      {forPhones ? <MyPhone items={all} value={mine} onChange={setMine} /> : null}
-      <SearchBox value={q} onChange={setQ} placeholder={`Search ${l.label.toLowerCase()}`} />
-      <Chips label="Brand" options={tally(all, (i) => i.brand)} value={brand} onChange={(v) => f.set("brand", v)} all="All brands" />
-      <Chips label="Type" options={tally(all, (i) => shelfOf(i, category))} value={type} onChange={(v) => f.set("type", v)} all="All types" />
+      {forPhones ? (
+        <ModelFinder
+          key={id}
+          title={l.label}
+          icon={l.icon}
+          items={all}
+          value={model}
+          onChange={(v) => {
+            setModel(v);
+            saveMyModel(v);
+            f.set("type", "");
+          }}
+        />
+      ) : (
+        <>
+          <header className="cathead" style={{ "--tone": l.tint } as React.CSSProperties}>
+            <div>
+              <h1>{l.label}</h1>
+              <p>{l.hint || `${all.length} to choose from`}</p>
+            </div>
+            <ProductArt kind={l.icon} />
+          </header>
+          <SearchBox value={q} onChange={setQ} placeholder={`Search ${l.label.toLowerCase()}`} />
+          <Chips label="Brand" options={tally(all, (i) => i.brand)} value={brand} onChange={(v) => f.set("brand", v)} all="All brands" />
+          <Chips label="Type" options={tally(all, (i) => shelfOf(i, category))} value={type} onChange={(v) => f.set("type", v)} all="All types" />
+        </>
+      )}
       <div className="count">
         <span aria-live="polite">
-          {fitting.length} {forPhones && mine ? `for ${mine}` : fitting.length === 1 ? "item" : "items"}
+          {shown ? `${shown} ${shown === 1 ? "item" : "items"}` : ""}
         </span>
+        {forPhones && type ? (
+          <button type="button" className="picked" onClick={() => f.set("type", "")} aria-label={`Stop showing only ${type}`}>
+            {type} <X />
+          </button>
+        ) : null}
         <Sort
           value={sort}
           onChange={(v) => f.set("sort", v)}
@@ -445,37 +540,53 @@ export function CategoryPage() {
           ]}
         />
       </div>
-      {shelves.length > 1
-        ? shelves.map(([name, count]) => {
-            const row = fitting.filter((i) => shelfOf(i, category) === name);
-            return (
-              <section key={name} className="group shelf">
-                <header className="block-head">
-                  <h2>{name}</h2>
-                  {count > SHELF ? (
-                    <button type="button" className="more" onClick={() => f.set("type", name)}>
-                      See all {count}
-                    </button>
-                  ) : null}
-                </header>
-                <div className="grid">{row.slice(0, SHELF).map(card)}</div>
+      {mine ? (
+        <>
+          {!shown ? (
+            <div className="nofit">
+              <strong>No {l.label.toLowerCase()} saved for {model}</strong>
+              <p>Ask us. We may have it in the shop.</p>
+              <Enquire shop={data.shop} need={`${l.label.toLowerCase()} for ${model}`}>
+                Ask on WhatsApp
+              </Enquire>
+            </div>
+          ) : null}
+          {matches.map(([title, note, list]) =>
+            list.length ? (
+              <section key={title} className="group shelf">
+                <h2>{title}</h2>
+                {note ? <p className="note">{note}</p> : null}
+                <Grid rows={list} resetKey={key} render={card} />
               </section>
-            );
-          })
-        : fitting.length
-          ? <Grid rows={fitting} resetKey={key} render={card} />
-          : null}
-      {unsure.length ? (
-        <section className="group">
-          <h2>Ask if it fits your {mine}</h2>
-          <Grid rows={unsure} resetKey={key} render={card} />
-        </section>
-      ) : null}
-      {!fitting.length && !unsure.length ? (
+            ) : null,
+          )}
+        </>
+      ) : shelves.length > 1 ? (
+        shelves.map(([name, count]) => (
+          <section key={name} className="group shelf">
+            <header className="block-head">
+              <h2>{name}</h2>
+              {count > SHELF ? (
+                <button type="button" className="more" onClick={() => f.set("type", name)}>
+                  See all {count}
+                </button>
+              ) : null}
+            </header>
+            <div className="grid">
+              {rows
+                .filter((i) => shelfOf(i, category) === name)
+                .slice(0, SHELF)
+                .map(card)}
+            </div>
+          </section>
+        ))
+      ) : rows.length ? (
+        <Grid rows={rows} resetKey={key} render={card} />
+      ) : (
         <Empty title="No match in the shop" text="Tell us what you need and we'll check for you.">
           <Enquire shop={data.shop}>Ask on WhatsApp</Enquire>
         </Empty>
-      ) : null}
+      )}
     </div>
   );
 }
@@ -643,12 +754,14 @@ function ShareButton({ title }: { title: string }) {
 
 function BuyBar({ data, phone, item, soldOut }: { data: Catalog; phone?: Phone; item?: Item; soldOut?: boolean }) {
   const glass = useGlass<HTMLDivElement>(16, 5);
+  const category = item && data.categories.find((c) => c.id === item.categoryId);
+  const model = category && needsModel(look(category).icon) ? readMyModel() : "";
   return (
     <div className="buy" ref={glass}>
       <a className="round" href={`tel:+91${data.shop.phone}`} aria-label="Call the shop">
         <PhoneIcon />
       </a>
-      <Enquire shop={data.shop} phone={phone} item={item}>
+      <Enquire shop={data.shop} phone={phone} item={item} model={model}>
         {soldOut ? "Ask for one like this" : "Send enquiry"}
       </Enquire>
     </div>
@@ -689,7 +802,9 @@ export function PhonePage() {
     ...data.phones.filter((p) => p.brand === phone.brand && p.condition === phone.condition && p.name !== phone.name),
     ...data.phones.filter((p) => p.brand !== phone.brand && p.condition === phone.condition),
   ].slice(0, 10);
-  const extras = data.items.filter((i) => i.fitBrands.includes(phone.brand)).slice(0, 10);
+  const model = parseModel(phone.brand === "Apple" ? `iPhone ${phone.name}` : phone.name);
+  const fitting = (kind: Fit) => data.items.filter((i) => i.fits.length && fitOf(i, model) === kind);
+  const extras = [...fitting("model"), ...fitting("brand")].slice(0, 10);
   const isNew = phone.condition === "new";
   const facts = [
     ["Condition", isNew ? "New" : "Old (second hand)"],
@@ -745,7 +860,7 @@ export function PhonePage() {
         </Rail>
       ) : null}
       {extras.length ? (
-        <Rail title={`For your ${phone.brand}`} to="/accessories" more="All accessories">
+        <Rail title={`For ${phone.name}`} to="/accessories" more="All accessories">
           {extras.map((i) => (
             <ItemCard key={i.id} item={i} category={data.categories.find((c) => c.id === i.categoryId)} />
           ))}

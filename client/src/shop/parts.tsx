@@ -3,7 +3,7 @@ import { Link, useViewTransitionState } from "react-router-dom";
 import { ProductArt } from "../acc/productArt";
 import { PhoneArt } from "./PhoneArt";
 import { toneOf } from "./tone";
-import { artHue, enquiryUrl, look, phoneSpecs, photoUrl, rupees, shelfOf, type Category, type Item, type Phone, type Shop } from "./data";
+import { artHue, enquiryUrl, look, photoUrl, rupees, shelfOf, shortSpecs, type Category, type Item, type Phone, type Shop } from "./data";
 
 export const WhatsApp = () => (
   <svg viewBox="0 0 24 24" className="ic" fill="currentColor" aria-hidden>
@@ -44,7 +44,7 @@ export function PhoneCard({ phone, tag }: { phone: Phone; tag?: boolean }) {
       {tag ? <span className={`tag is-${phone.condition}`}>{phone.condition === "new" ? "New" : "Old"}</span> : null}
       <span className="card-body">
         <strong>{phone.name}</strong>
-        <small>{phoneSpecs(phone).join(" · ")}</small>
+        <small>{shortSpecs(phone)}</small>
         <b className="price is-ask">Ask today’s price</b>
       </span>
     </Link>
@@ -68,7 +68,7 @@ export function ItemStage({ item, category, morph }: { item: Item; category?: Ca
   );
 }
 
-export function ItemCard({ item, category }: { item: Item; category?: Category }) {
+export function ItemCard({ item, category, note }: { item: Item; category?: Category; note?: string }) {
   const to = `/a/${item.id}`;
   const morph = useViewTransitionState(to);
   const l = category ? look(category) : null;
@@ -78,7 +78,7 @@ export function ItemCard({ item, category }: { item: Item; category?: Category }
       <ItemStage item={item} category={category} morph={morph} />
       <span className="card-body">
         <strong>{item.name}</strong>
-        <small>{fits || [item.brand, shelfOf(item, category)].filter(Boolean).join(" · ") || l?.label}</small>
+        <small>{note || fits || [item.brand, shelfOf(item, category)].filter(Boolean).join(" · ") || l?.label}</small>
         {item.price ? <b className="price">{rupees(item.price)}</b> : <b className="price is-ask">Ask price</b>}
       </span>
     </Link>
@@ -114,6 +114,8 @@ export function Enquire({
   phone,
   item,
   photos,
+  need,
+  model,
   children = "Send enquiry",
   className = "btn is-wa",
 }: {
@@ -121,11 +123,13 @@ export function Enquire({
   phone?: Phone;
   item?: Item;
   photos?: boolean;
+  need?: string;
+  model?: string;
   children?: ReactNode;
   className?: string;
 }) {
   return (
-    <a className={className} href={enquiryUrl(shop, { phone, item, photos })} target="_blank" rel="noreferrer">
+    <a className={className} href={enquiryUrl(shop, { phone, item, photos, need, model })} target="_blank" rel="noreferrer">
       <WhatsApp /> {children}
     </a>
   );

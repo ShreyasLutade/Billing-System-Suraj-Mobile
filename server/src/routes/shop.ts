@@ -37,6 +37,17 @@ shopRouter.get("/catalog", async (req, res, next) => {
   }
 });
 
+/** Phone model names only, for "Which mobile do you have?". */
+shopRouter.get("/models", async (_req, res, next) => {
+  try {
+    const rows = await prisma.phoneModel.findMany({ distinct: ["name"], select: { name: true }, orderBy: { name: "asc" } });
+    res.setHeader("Cache-Control", "public, max-age=3600");
+    res.json({ data: rows.map((r) => r.name) });
+  } catch (error) {
+    next(error);
+  }
+});
+
 shopRouter.get("/phone/:id", async (req, res, next) => {
   try {
     const found = await findShopPhone(req.params.id);
