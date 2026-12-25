@@ -303,7 +303,7 @@ function OrderDetail({ id, known, onBack, onChanged }: { id: number; known?: Sho
           <h3 className={heading}>Address</h3>
           <p className="whitespace-pre-line text-[15px] leading-snug text-ink-900 [overflow-wrap:anywhere]">{order.address}</p>
           <div className="mt-1 flex gap-5 text-[14px] font-semibold text-tide-600">
-            <a className="flex min-h-[44px] items-center gap-1.5" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.address)}`}>
+            <a className="flex min-h-[44px] items-center gap-1.5" target="_blank" rel="noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(order.address.replace(/Landmark: .*\n/, "").replace(/\n/g, ", "))}`}>
               <MapPin className="h-4 w-4" /> Open map
             </a>
             <button type="button" className="flex min-h-[44px] items-center gap-1.5" onClick={() => void copy(`${order.name}\n+91 ${order.phone}\n${order.address}`)}>

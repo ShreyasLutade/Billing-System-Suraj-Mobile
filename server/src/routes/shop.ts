@@ -14,12 +14,24 @@ import {
 } from "../lib/shopPhotos";
 import { clearShopCatalog, findShopPhone, shopCatalog, wholesaleCatalog, type ShopCatalog } from "../services/shopCatalog";
 
+import { pincodeInfo } from "../services/pincodes";
 import { isWholesaleCode, resetWholesaleCode, wholesaleCode } from "../services/shopLink";
 
 /** Public website data: no login. */
 export const shopRouter = Router();
 
 const zipped = new WeakMap<ShopCatalog, Buffer>();
+
+/** City and areas for a PIN code, to fill in the address at checkout. */
+shopRouter.get("/pincode/:pin", (req, res) => {
+  const info = /^[1-9]\d{5}$/.test(req.params.pin) ? pincodeInfo(req.params.pin) : null;
+  if (!info) {
+    res.status(404).json({ error: "PIN code not found" });
+    return;
+  }
+  res.setHeader("Cache-Control", "public, max-age=86400");
+  res.json({ data: info });
+});
 
 shopRouter.get("/catalog", async (req, res, next) => {
   try {

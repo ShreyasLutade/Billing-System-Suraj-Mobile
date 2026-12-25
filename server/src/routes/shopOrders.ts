@@ -21,7 +21,7 @@ const orderSchema = z.object({
   token: z.string().regex(/^[\w-]{16,64}$/),
   name: text(80).min(2, "Enter your name"),
   phone: text(20).refine((v) => mobileNumber(v) !== "", "Enter a 10-digit mobile number").transform(mobileNumber),
-  address: text(300).min(8, "Enter your full address"),
+  address: text(600).min(8, "Enter your full address"),
   note: text(300).default(""),
   wholesaleCode: text(64).optional(),
   /** What the customer saw; if our prices have moved since, they check again first. */

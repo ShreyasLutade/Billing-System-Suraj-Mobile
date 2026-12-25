@@ -243,7 +243,7 @@ function HowAndVisit({ data }: { data: Catalog }) {
           </li>
           <li>
             <strong>Tap Buy now</strong>
-            <p>Give your name, number and address. You pay nothing on the website.</p>
+            <p>Enter your name, number and address, then place the order.</p>
           </li>
           <li>
             <strong>We call you</strong>

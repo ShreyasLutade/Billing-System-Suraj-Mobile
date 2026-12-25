@@ -102,21 +102,38 @@ export const totalOf = (lines: Line[]) => lines.reduce((sum, l) => sum + (l.pric
 
 /* ---- Placing the order ---- */
 
-export type Contact = { name: string; phone: string; address: string; note: string };
+export type Contact = { name: string; phone: string; flat: string; pin: string; city: string; district: string; state: string; area: string; landmark: string; note: string };
+const BLANK: Contact = { name: "", phone: "", flat: "", pin: "", city: "", district: "", state: "", area: "", landmark: "", note: "" };
+
+/** The way it is written on a parcel. */
+export const addressOf = (c: Contact) =>
+  [c.flat, c.area, c.landmark && `Landmark: ${c.landmark.trim()}`, `${[...new Set([c.city, c.district, c.state].map((v) => v.trim()).filter(Boolean))].join(", ")} ${c.pin}`]
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join("\n");
+
+export type PinInfo = { city: string; district: string; state: string; areas: string[] };
+/** Null when there is no such PIN code; throws when it could not be checked. */
+export async function lookUpPin(pin: string, signal: AbortSignal): Promise<PinInfo | null> {
+  const response = await fetch(`${API}/shop/pincode/${pin}`, { signal });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(String(response.status));
+  return ((await response.json()) as { data: PinInfo }).data;
+}
 export type Placed = { number: string; name: string; phone: string; address: string; total: number; ask: boolean; lines: { name: string; qty: number }[] };
 
 const CONTACT = "babu-shop-contact";
 export function readContact(): Contact {
   try {
     const c = JSON.parse(localStorage.getItem(CONTACT) ?? "{}");
-    return { name: String(c?.name ?? ""), phone: String(c?.phone ?? ""), address: String(c?.address ?? ""), note: "" };
+    return { ...(Object.fromEntries(Object.keys(BLANK).map((k) => [k, String(c?.[k] ?? "")])) as Contact), note: "" };
   } catch {
-    return { name: "", phone: "", address: "", note: "" };
+    return BLANK;
   }
 }
-function saveContact({ name, phone, address }: Contact) {
+function saveContact(contact: Contact) {
   try {
-    localStorage.setItem(CONTACT, JSON.stringify({ name, phone, address }));
+    localStorage.setItem(CONTACT, JSON.stringify({ ...contact, note: "" }));
   } catch {
     // Only a convenience for next time.
   }
@@ -142,8 +159,12 @@ function tokenFor(body: string) {
 }
 
 export async function placeOrder(contact: Contact, lines: Line[]): Promise<Placed> {
+  const address = addressOf(contact);
   const order = {
-    ...contact,
+    name: contact.name,
+    phone: contact.phone,
+    note: contact.note,
+    address,
     ...(WHOLESALE ? { wholesaleCode: CODE } : {}),
     total: totalOf(lines),
     lines: lines.map(({ kind, id, qty }) => ({ kind, id, qty })),
@@ -170,7 +191,7 @@ export async function placeOrder(contact: Contact, lines: Line[]): Promise<Place
     number: reply.data.number,
     name: contact.name.trim(),
     phone: cleanPhone(contact.phone),
-    address: contact.address.trim(),
+    address,
     total: order.total,
     ask: lines.some((l) => l.price === null),
     lines: lines.map((l) => ({ name: l.name, qty: l.qty })),

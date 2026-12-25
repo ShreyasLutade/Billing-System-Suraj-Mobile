@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Navigate, RouterProvider, createBrowserRouter } from "react-router-dom";
-import "@fontsource-variable/anek-latin/wdth.css";
+import "@fontsource-variable/public-sans/wght.css";
 import "./shop.css";
 import { BASE, loadCatalog } from "./data";
 import { Layout } from "./Layout";

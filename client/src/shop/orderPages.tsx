@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { BadgeCheck, Check, MapPin, Phone as PhoneIcon, ShieldCheck, Store } from "lucide-react";
+import { BadgeCheck, Check, MapPin, Phone as PhoneIcon } from "lucide-react";
 import { BackLink } from "./Layout";
-import { cleanPhone, dropMissing, emptyCart, OrderError, placeOrder, readContact, setQty, totalOf, useBag, useLines, type Entry, type Line, type Placed } from "./cart";
+import { cleanPhone, dropMissing, emptyCart, lookUpPin, OrderError, placeOrder, readContact, setQty, totalOf, useBag, useLines, type Entry, type Line, type PinInfo, type Placed } from "./cart";
 import { Stepper } from "./cartParts";
-import { WHOLESALE, mapsUrl, rupees, shortSpecs, type Catalog, type Shop } from "./data";
+import { WHOLESALE, mapsUrl, rupees, shortSpecs, type Catalog } from "./data";
 import { Empty, ItemCard, ItemStage, PhoneCard, PhoneStage, WhatsApp } from "./parts";
 
 const useShop = () => useOutletContext<Catalog | null>();
@@ -63,22 +63,6 @@ function Total({ lines }: { lines: Line[] }) {
       </span>
       <b>{total ? rupees(total) : "On call"}</b>
     </div>
-  );
-}
-
-function Promise({ shop }: { shop: Shop }) {
-  return (
-    <ul className="promise">
-      <li>
-        <ShieldCheck /> <span><strong>No payment now</strong> You don’t pay anything on this website.</span>
-      </li>
-      <li>
-        <PhoneIcon /> <span><strong>A real person calls you</strong> From the shop, on +91 {shop.phone.slice(0, 5)} {shop.phone.slice(5)}.</span>
-      </li>
-      <li>
-        <Store /> <span><strong>A shop you can visit</strong> {shop.address}{shop.gstin ? <em>GSTIN {shop.gstin}</em> : null}</span>
-      </li>
-    </ul>
   );
 }
 
@@ -149,19 +133,45 @@ export function CartPage() {
           <Link to="/checkout" viewTransition className="btn">
             Buy now
           </Link>
-          <Promise shop={data.shop} />
         </aside>
       ) : null}
     </div>
   );
 }
 
-const FIELDS = [
-  { key: "name", label: "Your name", auto: "name", hint: "Enter your name" },
-  { key: "phone", label: "Mobile number", auto: "tel-national", hint: "Enter a 10-digit mobile number" },
-  { key: "address", label: "Full address", auto: "street-address", hint: "Enter your full address with area and city" },
-] as const;
-type FieldKey = (typeof FIELDS)[number]["key"];
+type Key = "name" | "phone" | "flat" | "pin" | "city" | "area" | "landmark" | "note";
+
+function Field({
+  name,
+  label,
+  error,
+  hint,
+  optional,
+  prefix,
+  value,
+  onChange,
+  ...input
+}: { name: Key; label: string; error?: string; hint?: string; optional?: boolean; prefix?: string; value: string; onChange: (value: string) => void } & Omit<
+  React.InputHTMLAttributes<HTMLInputElement>,
+  "onChange" | "value" | "name" | "prefix"
+>) {
+  return (
+    <label className={error ? "field is-wrong" : "field"}>
+      <span>
+        {label} {optional ? <em>Optional</em> : null}
+      </span>
+      <span className="field-box">
+        {prefix ? <i>{prefix}</i> : null}
+        <input {...input} name={name} value={value} aria-invalid={Boolean(error)} aria-describedby={`${name}-e`} onChange={(e) => onChange(e.target.value)} />
+      </span>
+      {error || hint ? (
+        <small id={`${name}-e`} className={error ? "is-error" : undefined}>
+          {error || hint}
+        </small>
+      ) : null}
+    </label>
+  );
+}
 
 /** The whole cart, or just one product when they came from its Buy now. */
 export function CheckoutPage() {
@@ -177,11 +187,29 @@ export function CheckoutPage() {
   });
   const { lines, gone } = useLines(data, only ? one : cart);
   const [form, setForm] = useState(readContact);
-  const [wrong, setWrong] = useState<Partial<Record<FieldKey, string>>>({});
+  const [wrong, setWrong] = useState<Partial<Record<Key, string>>>({});
+  const [pin, setPin] = useState<{ pin: string; info: PinInfo | null } | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const box = useRef<HTMLFormElement>(null);
   const done = useRef(false);
+
+  // Six digits typed: fill in the city, and the area when there is only one.
+  const code = form.pin;
+  useEffect(() => {
+    if (code.length !== 6) return;
+    const stop = new AbortController();
+    lookUpPin(code, stop.signal).then(
+      (info) => {
+        setPin({ pin: code, info });
+        if (!info) return;
+        setForm((f) => (f.pin === code ? { ...f, city: info.city, district: info.district, state: info.state, area: f.area || (info.areas.length === 1 ? info.areas[0] : "") } : f));
+        setWrong((w) => ({ ...w, pin: undefined, city: undefined }));
+      },
+      () => undefined, // No connection: they type the city themselves.
+    );
+    return () => stop.abort();
+  }, [code]);
 
   if (!data) return <div className="page wrap" />;
   if (!lines.length && !done.current)
@@ -193,11 +221,24 @@ export function CheckoutPage() {
       </Empty>
     );
 
+  const set = (key: Key) => (value: string) => {
+    setForm((f) => ({ ...f, [key]: value }));
+    if (wrong[key]) setWrong({ ...wrong, [key]: undefined });
+  };
+  const field = (name: Key) => ({ name, value: form[name], error: wrong[name], onChange: set(name) });
+  const known = pin?.pin === code ? pin.info : undefined;
+  const typed = form.area.trim().toLowerCase();
+  const areas = (known?.areas ?? []).filter((a) => a.toLowerCase() !== typed && (!typed || a.toLowerCase().includes(typed)));
+
   const check = () => {
     const bad: typeof wrong = {};
-    if (form.name.trim().length < 2) bad.name = FIELDS[0].hint;
-    if (!/^[6-9]\d{9}$/.test(cleanPhone(form.phone))) bad.phone = FIELDS[1].hint;
-    if (form.address.trim().length < 8) bad.address = FIELDS[2].hint;
+    if (form.name.trim().length < 2) bad.name = "Enter your name";
+    if (!/^[6-9]\d{9}$/.test(cleanPhone(form.phone))) bad.phone = "Enter a 10-digit mobile number";
+    if (!form.flat.trim()) bad.flat = "Enter your flat or house number";
+    if (!/^[1-9]\d{5}$/.test(code)) bad.pin = "Enter a 6-digit PIN code";
+    else if (known === null) bad.pin = "This PIN code doesn't exist";
+    if (form.city.trim().length < 2) bad.city = "Enter your city";
+    if (form.area.trim().length < 2) bad.area = "Enter your area or street";
     return bad;
   };
   const focus = (key?: string) => key && box.current?.querySelector<HTMLElement>(`[name="${key}"]`)?.focus();
@@ -217,11 +258,10 @@ export function CheckoutPage() {
       navigate("/placed", { replace: true, state: placed, viewTransition: true });
       if (!only) emptyCart();
     } catch (err) {
-      const field = err instanceof OrderError ? FIELDS.find((f) => f.key === err.field)?.key : undefined;
       const text = err instanceof Error ? err.message : "Your order wasn't sent. Please try again.";
-      if (field) {
-        setWrong({ [field]: text });
-        focus(field);
+      if (err instanceof OrderError && (err.field === "name" || err.field === "phone")) {
+        setWrong({ [err.field]: text });
+        focus(err.field);
       } else setError(text);
       setBusy(false);
     }
@@ -230,42 +270,43 @@ export function CheckoutPage() {
   return (
     <div className="page wrap order">
       {only ? <BackLink to={`/${only.replace(":", "/")}`}>Back to product</BackLink> : <BackLink to="/cart">Back to cart</BackLink>}
-      <h1>Where should we call you?</h1>
-      <form className="order-main" onSubmit={submit} noValidate ref={box}>
-        {FIELDS.map(({ key, label, auto }) => (
-          <label key={key} className={wrong[key] ? "field is-wrong" : "field"}>
-            <span>{label}</span>
-            <span className="field-box">
-              {key === "phone" ? <i>+91</i> : null}
-              {key === "address" ? (
-                <textarea name={key} rows={3} maxLength={300} autoComplete={auto} value={form[key]} aria-invalid={Boolean(wrong[key])} aria-describedby={`${key}-e`} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
-              ) : (
-                <input name={key} type={key === "phone" ? "tel" : "text"} inputMode={key === "phone" ? "numeric" : undefined} maxLength={key === "phone" ? 16 : 80} autoComplete={auto} value={form[key]} aria-invalid={Boolean(wrong[key])} aria-describedby={`${key}-e`} onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
-              )}
-            </span>
-            <small id={`${key}-e`}>{wrong[key] ?? ""}</small>
-          </label>
-        ))}
-        <label className="field">
-          <span>
-            Anything to tell us? <em>Optional</em>
-          </span>
-          <span className="field-box">
-            <input name="note" maxLength={300} autoComplete="off" value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-          </span>
-        </label>
-        {error ? (
-          <p className="note is-bad" role="alert">
-            {error}
-          </p>
+      <h1>Checkout</h1>
+      <form id="checkout" className="order-main" onSubmit={submit} noValidate ref={box}>
+        <h2>Contact</h2>
+        <Field {...field("name")} label="Full name" autoComplete="name" maxLength={80} />
+        <Field {...field("phone")} label="Mobile number" prefix="+91" type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={16} />
+        <h2>Delivery address</h2>
+        <Field {...field("flat")} label="Flat or house no., floor, building" autoComplete="address-line1" maxLength={120} />
+        <div className="field-row">
+          <Field
+            {...field("pin")}
+            onChange={(v) => {
+              const next = v.replace(/\D/g, "").slice(0, 6);
+              setForm((f) => ({ ...f, pin: next, ...(next === f.pin ? {} : { city: "", district: "", state: "" }) }));
+              setWrong({ ...wrong, pin: undefined });
+            }}
+            error={wrong.pin ?? (known === null ? "This PIN code doesn't exist" : undefined)}
+            label="PIN code"
+            inputMode="numeric"
+            autoComplete="postal-code"
+          />
+          <Field {...field("city")} label="City" hint={form.state} autoComplete="address-level2" maxLength={60} />
+        </div>
+        <Field {...field("area")} label="Area, street or village" autoComplete="address-line2" maxLength={120} />
+        {areas.length ? (
+          <div className="areas" role="group" aria-label={`Areas in ${code}`}>
+            {areas.slice(0, 6).map((a) => (
+              <button key={a} type="button" onClick={() => set("area")(a)}>
+                {a}
+              </button>
+            ))}
+          </div>
         ) : null}
-        <button type="submit" className="btn is-wide" disabled={busy}>
-          {busy ? "Placing your order…" : "Place order"}
-        </button>
-        <p className="fine">We use your number and address only for this order.</p>
+        <Field {...field("landmark")} label="Landmark" optional autoComplete="off" maxLength={100} />
+        <Field {...field("note")} label="Note for the shop" optional autoComplete="off" maxLength={300} />
       </form>
       <aside className="slip">
-        <h2>Your order</h2>
+        <h2>Order summary</h2>
         <ul className="lines">
           {lines.map((l) => (
             <LineRow
@@ -277,7 +318,14 @@ export function CheckoutPage() {
           ))}
         </ul>
         <Total lines={lines} />
-        <Promise shop={data.shop} />
+        {error ? (
+          <p className="note is-bad" role="alert">
+            {error}
+          </p>
+        ) : null}
+        <button type="submit" form="checkout" className="btn" disabled={busy}>
+          {busy ? "Placing your order…" : "Place order"}
+        </button>
       </aside>
     </div>
   );
@@ -320,10 +368,10 @@ export function PlacedPage() {
           <PhoneIcon /> {prettyPhone(placed.phone)}
         </p>
         <p>
-          <MapPin /> {placed.address}
+          <MapPin /> <span>{placed.address}</span>
         </p>
       </section>
-      <p className="fine">You haven’t paid anything. Keep the order number if you call us.</p>
+      <p className="fine">Keep the order number if you call us.</p>
       {data ? (
         <div className="placed-do">
           <a className="btn is-wa" href={`https://wa.me/91${data.shop.phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
