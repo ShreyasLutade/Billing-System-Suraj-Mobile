@@ -102,8 +102,8 @@ export const totalOf = (lines: Line[]) => lines.reduce((sum, l) => sum + (l.pric
 
 /* ---- Placing the order ---- */
 
-export type Contact = { name: string; phone: string; flat: string; pin: string; city: string; district: string; state: string; area: string; landmark: string; note: string };
-const BLANK: Contact = { name: "", phone: "", flat: "", pin: "", city: "", district: "", state: "", area: "", landmark: "", note: "" };
+export type Contact = { name: string; phone: string; flat: string; pin: string; city: string; district: string; state: string; area: string; landmark: string };
+const BLANK: Contact = { name: "", phone: "", flat: "", pin: "", city: "", district: "", state: "", area: "", landmark: "" };
 
 /** The way it is written on a parcel. */
 export const addressOf = (c: Contact) =>
@@ -120,20 +120,20 @@ export async function lookUpPin(pin: string, signal: AbortSignal): Promise<PinIn
   if (!response.ok) throw new Error(String(response.status));
   return ((await response.json()) as { data: PinInfo }).data;
 }
-export type Placed = { number: string; name: string; phone: string; address: string; total: number; ask: boolean; lines: { name: string; qty: number }[] };
+export type Placed = { number: string; name: string; phone: string; address: string; total: number; ask: boolean; at: string; lines: { kind: Kind; id: string; name: string; qty: number; price: number | null }[] };
 
 const CONTACT = "babu-shop-contact";
 export function readContact(): Contact {
   try {
     const c = JSON.parse(localStorage.getItem(CONTACT) ?? "{}");
-    return { ...(Object.fromEntries(Object.keys(BLANK).map((k) => [k, String(c?.[k] ?? "")])) as Contact), note: "" };
+    return Object.fromEntries(Object.keys(BLANK).map((k) => [k, String(c?.[k] ?? "")])) as Contact;
   } catch {
     return BLANK;
   }
 }
 function saveContact(contact: Contact) {
   try {
-    localStorage.setItem(CONTACT, JSON.stringify({ ...contact, note: "" }));
+    localStorage.setItem(CONTACT, JSON.stringify(contact));
   } catch {
     // Only a convenience for next time.
   }
@@ -163,7 +163,6 @@ export async function placeOrder(contact: Contact, lines: Line[]): Promise<Place
   const order = {
     name: contact.name,
     phone: contact.phone,
-    note: contact.note,
     address,
     ...(WHOLESALE ? { wholesaleCode: CODE } : {}),
     total: totalOf(lines),
@@ -192,8 +191,9 @@ export async function placeOrder(contact: Contact, lines: Line[]): Promise<Place
     name: contact.name.trim(),
     phone: cleanPhone(contact.phone),
     address,
+    at: new Date().toISOString(),
     total: order.total,
     ask: lines.some((l) => l.price === null),
-    lines: lines.map((l) => ({ name: l.name, qty: l.qty })),
+    lines: lines.map(({ kind, id, name, qty, price }) => ({ kind, id, name, qty, price })),
   };
 }

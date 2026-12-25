@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
-import { BadgeCheck, Check, MapPin, Phone as PhoneIcon } from "lucide-react";
+import { Check, MapPin, Phone as PhoneIcon } from "lucide-react";
 import { BackLink } from "./Layout";
 import { cleanPhone, dropMissing, emptyCart, lookUpPin, OrderError, placeOrder, readContact, setQty, totalOf, useBag, useLines, type Entry, type Line, type PinInfo, type Placed } from "./cart";
 import { Stepper } from "./cartParts";
-import { WHOLESALE, mapsUrl, rupees, shortSpecs, type Catalog } from "./data";
+import { WHOLESALE, rupees, shortSpecs, type Catalog } from "./data";
 import { Empty, ItemCard, ItemStage, PhoneCard, PhoneStage, WhatsApp } from "./parts";
 
 const useShop = () => useOutletContext<Catalog | null>();
@@ -139,7 +139,7 @@ export function CartPage() {
   );
 }
 
-type Key = "name" | "phone" | "flat" | "pin" | "city" | "area" | "landmark" | "note";
+type Key = "name" | "phone" | "flat" | "pin" | "city" | "area" | "landmark";
 
 function Field({
   name,
@@ -303,7 +303,6 @@ export function CheckoutPage() {
           </div>
         ) : null}
         <Field {...field("landmark")} label="Landmark" optional autoComplete="off" maxLength={100} />
-        <Field {...field("note")} label="Note for the shop" optional autoComplete="off" maxLength={300} />
       </form>
       <aside className="slip">
         <h2>Order summary</h2>
@@ -331,63 +330,81 @@ export function CheckoutPage() {
   );
 }
 
+/** The product's picture as the shop shows it now; nothing if it has just left the shop. */
+function Thumb({ data, kind, id }: { data: Catalog; kind: "m" | "a"; id: string }) {
+  const phone = kind === "m" ? data.phones.find((p) => p.id === id) : undefined;
+  if (phone) return <PhoneStage phone={phone} />;
+  const item = data.items.find((i) => i.id === id);
+  return item ? <ItemStage item={item} category={data.categories.find((c) => c.id === item.categoryId)} /> : <span className="stage is-item" />;
+}
+
 export function PlacedPage() {
   useTitle("Order placed");
   const data = useShop();
   const placed = useLocation().state as Placed | null;
   if (!placed?.number) return <Navigate to="/" replace />;
   const text = `Hi Babu Mobile NX, I placed order ${placed.number} on your website.\n${placed.lines.map((l) => `${l.qty} x ${l.name}`).join("\n")}\nName: ${placed.name}`;
+  const when = new Date(placed.at ?? Date.now()).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  const pieces = placed.lines.reduce((n, l) => n + l.qty, 0);
   return (
-    <div className="page wrap placed">
-      <span className="tick" aria-hidden>
-        <Check />
-      </span>
-      <h1>Thank you, {placed.name.split(" ")[0]}</h1>
-      <p className="lead">Your order is placed successfully. We will call you if anything is required.</p>
-      <section className="receipt">
-        <header>
-          <span>
-            Order number
-            <b>{placed.number}</b>
-          </span>
-          <BadgeCheck />
-        </header>
+    <div className="placed">
+      <header className="placed-top">
+        <span className="seal" aria-hidden>
+          <Check />
+        </span>
+        <h1>Thank you, {placed.name.split(" ")[0]}</h1>
+        <p>Your order is placed successfully. We will call you if anything is required.</p>
+      </header>
+      <article className="ticket" aria-label={`Order ${placed.number}`}>
+        <div className="ticket-head">
+          <p>
+            Order number <b>{placed.number}</b>
+          </p>
+          <time>{when}</time>
+        </div>
+        <div className="ticket-tear" aria-hidden />
         <ul>
-          {placed.lines.map((l, i) => (
-            <li key={i}>
-              <span>{l.name}</span>
-              <b>× {l.qty}</b>
+          {placed.lines.map((l) => (
+            <li key={l.kind + l.id}>
+              {data ? <Thumb data={data} kind={l.kind} id={l.id} /> : <span className="stage is-item" />}
+              <span>
+                <strong>{l.name}</strong>
+                <small>{l.price ? `${l.qty} × ${rupees(l.price)}` : `Quantity ${l.qty}`}</small>
+              </span>
+              <b>{l.price ? rupees(l.price * l.qty) : "On call"}</b>
             </li>
           ))}
         </ul>
-        <p className="receipt-total">
-          <span>Total</span>
-          <b>{placed.total ? `${rupees(placed.total)}${placed.ask ? " + on call" : ""}` : "On call"}</b>
-        </p>
-        <p>
-          <PhoneIcon /> {prettyPhone(placed.phone)}
-        </p>
-        <p>
-          <MapPin /> <span>{placed.address}</span>
-        </p>
-      </section>
-      <p className="fine">Keep the order number if you call us.</p>
-      {data ? (
-        <div className="placed-do">
-          <a className="btn is-wa" href={`https://wa.me/91${data.shop.phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
-            <WhatsApp /> Message us
-          </a>
-          <a className="btn is-soft" href={`tel:+91${data.shop.phone}`}>
-            <PhoneIcon /> Call the shop
-          </a>
-          <a className="btn is-soft" href={mapsUrl(data.shop)} target="_blank" rel="noreferrer">
-            <MapPin /> Directions
-          </a>
+        <div className="ticket-total">
+          <span>
+            Total <small>{placed.total && placed.ask ? "Plus items we price on the call" : `${pieces} ${pieces === 1 ? "item" : "items"}`}</small>
+          </span>
+          <b>{placed.total ? rupees(placed.total) : "On call"}</b>
         </div>
-      ) : null}
-      <Link to="/" viewTransition className="textlink">
-        Continue shopping
-      </Link>
+        <address>
+          <MapPin />
+          <span>
+            <strong>{placed.name}</strong>
+            {placed.address}
+            <em>{prettyPhone(placed.phone)}</em>
+          </span>
+        </address>
+      </article>
+      <div className="placed-do">
+        <Link to="/" viewTransition className="btn">
+          Continue shopping
+        </Link>
+        {data ? (
+          <>
+            <a className="btn is-soft" href={`https://wa.me/91${data.shop.phone}?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+              <WhatsApp /> WhatsApp us
+            </a>
+            <a className="btn is-soft" href={`tel:+91${data.shop.phone}`}>
+              <PhoneIcon /> Call the shop
+            </a>
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }

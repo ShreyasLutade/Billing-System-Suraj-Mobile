@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
 import { Check, Heart, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { MAX_QTY, entryOf, same, setQty, toggleSaved, useBag, type Product } from "./cart";
 
@@ -74,9 +73,9 @@ export function ProductCard({ product, single, children }: { product: Product; s
           <div className="card-step">
             <Stepper name={name} qty={single ? 1 : qty} single={single} onChange={(n) => setQty(entry, n)} />
           </div>
-          <Link to="/cart" viewTransition className="add is-in" aria-label={`${name} is in your cart. Open cart`}>
+          <button type="button" className="add is-in" aria-label={`Take ${name} out of the cart`} title="In your cart. Tap to remove" onClick={() => setQty(entry, 0)}>
             <Check />
-          </Link>
+          </button>
         </>
       ) : (
         <button type="button" className="add" aria-label={`Add ${name} to cart`} title="Add to cart" onClick={() => setQty(entry, 1)}>

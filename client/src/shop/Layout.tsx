@@ -19,8 +19,8 @@ export function Layout() {
   const { pathname } = useLocation();
   const home = pathname === "/" && !failed;
   useEffect(() => {
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", home ? "#e2f2f9" : "#eef4f2");
-  }, [home]);
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", pathname === "/placed" ? getComputedStyle(document.documentElement).getPropertyValue("--deep").trim() : home ? "#e2f2f9" : "#eef4f2");
+  }, [home, pathname]);
   const { cart, saved } = useBag();
   const glass = useGlass<HTMLDivElement>(14, 10);
   return (
@@ -42,7 +42,7 @@ export function Layout() {
               Accessories
             </NavLink>
           </nav>
-          <NavLink to="/search" viewTransition className="round only-wide" aria-label="Search">
+          <NavLink to="/search" viewTransition className="round" aria-label="Search">
             <Search />
           </NavLink>
           <NavLink to="/saved" viewTransition className="round" aria-label={`Favourites, ${saved.length}`}>
@@ -81,11 +81,11 @@ export function Layout() {
   );
 }
 
-/** Floating glass bar: the four places, the same on every page. */
+/** Floating glass bar: the three places, the same on every page. */
 function Dock() {
   const glass = useGlass<HTMLElement>(16, 5);
-  // A product page has its own bar here, and checkout should have no distractions.
-  if (/^\/([ma]\/|checkout)/.test(useLocation().pathname)) return null;
+  // A product page has its own bar here, and checkout and its thank-you page need no menu.
+  if (/^\/([ma]\/|checkout|placed)/.test(useLocation().pathname)) return null;
   return (
     <nav className="dock" aria-label="Shop" ref={glass}>
       <div className="dock-main">
@@ -97,9 +97,6 @@ function Dock() {
         </NavLink>
         <NavLink to="/accessories" viewTransition>
           <Headphones /> Accessories
-        </NavLink>
-        <NavLink to="/search" viewTransition>
-          <Search /> Search
         </NavLink>
       </div>
     </nav>
