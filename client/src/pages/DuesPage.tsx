@@ -467,7 +467,8 @@ export function DuesPage() {
   const searchQuery = query.trim();
   const supplierRows = (supplierData?.suppliers ?? []).filter((row) => {
     const q = searchQuery.toLowerCase();
-    if (!q) return true;
+    // Suppliers with nothing to pay show only when searched.
+    if (!q) return row.outstanding !== 0;
     return (
       row.name.toLowerCase().includes(q) ||
       Boolean(row.phone && row.phone.replace(/\D/g, "").includes(q.replace(/\D/g, "") || "~"))
@@ -1446,7 +1447,7 @@ function ClearedDues({
   );
 }
 
-/** Supplier tab: who you owe, then who you paid extra (advance). */
+/** Supplier tab: who you owe, who you paid extra (advance), then searched ones at 0. */
 function SupplierDueList({
   rows,
   totalAdvance,
@@ -1458,9 +1459,11 @@ function SupplierDueList({
 }) {
   const owe = rows.filter((row) => row.outstanding > 0);
   const advance = rows.filter((row) => row.outstanding < 0);
+  const clear = rows.filter((row) => row.outstanding === 0);
   const groups = [
     { key: "owe", title: "To pay", color: "#E5484D", rows: owe, total: owe.reduce((s, r) => s + r.outstanding, 0) },
     { key: "advance", title: "Advance · you paid extra", color: "#34D399", rows: advance, total: totalAdvance },
+    { key: "clear", title: "Nothing to pay", color: "#C9D0DB", rows: clear, total: 0 },
   ].filter((group) => group.rows.length > 0);
   return (
     <div>
@@ -1482,8 +1485,9 @@ function SupplierDueList({
           </div>
           {group.rows.map((row) => {
             const adv = row.outstanding < 0;
+            const none = row.outstanding === 0;
             // Paid so far (payments + returned units) out of everything bought.
-            const paid = adv ? 0 : round2(Math.max(row.totalPurchased - row.outstanding, 0));
+            const paid = adv || none ? 0 : round2(Math.max(row.totalPurchased - row.outstanding, 0));
             const share = row.totalPurchased > 0 ? Math.min(paid / row.totalPurchased, 1) : 0;
             return (
               <article
@@ -1491,7 +1495,7 @@ function SupplierDueList({
                 role="link"
                 tabIndex={0}
                 className="due-card due-card-stripe interactive-card mb-1.5 cursor-pointer px-3 py-2.5"
-                style={{ "--due-accent": adv ? "#34D399" : "#FFB020" } as CSSProperties}
+                style={{ "--due-accent": none ? "#C9D0DB" : adv ? "#34D399" : "#FFB020" } as CSSProperties}
                 onClick={() => onOpen(row.id)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" || event.key === " ") {
@@ -1535,7 +1539,7 @@ function SupplierDueList({
                     <p
                       className={clsx(
                         "text-[15px] font-bold tabular-nums tracking-tight",
-                        adv ? "text-emerald-600 dark:text-emerald-400" : "text-ink-900",
+                        none ? "text-ink-400" : adv ? "text-emerald-600 dark:text-emerald-400" : "text-ink-900",
                       )}
                     >
                       {formatRupees(Math.abs(row.outstanding))}
@@ -1543,10 +1547,10 @@ function SupplierDueList({
                     <span
                       className={clsx(
                         "mt-0.5 block text-[10px] font-bold uppercase leading-4 tracking-wide",
-                        adv ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400",
+                        none ? "text-ink-400" : adv ? "text-emerald-600 dark:text-emerald-400" : "text-rose-600 dark:text-rose-400",
                       )}
                     >
-                      {adv ? "Advance" : "To pay"}
+                      {none ? "No dues" : adv ? "Advance" : "To pay"}
                     </span>
                   </div>
                 </div>

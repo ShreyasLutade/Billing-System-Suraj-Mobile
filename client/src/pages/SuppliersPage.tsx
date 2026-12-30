@@ -307,10 +307,10 @@ export function SuppliersPage() {
 
   const filtered = useMemo(() => {
     if (imeiMode) return [];
-    const active = suppliers.filter(supplierHasActivity);
+    // The list keeps to suppliers with business; search finds every name.
     const matched = !query.trim()
-      ? active
-      : active.filter((s) =>
+      ? suppliers.filter(supplierHasActivity)
+      : suppliers.filter((s) =>
           matchesElasticFields([s.name, s.phone], query),
         );
     return [...matched].sort((a, b) =>

@@ -397,7 +397,7 @@ async function supplierDueDetail(supplierId: string) {
   };
 }
 
-/** Admin: suppliers you owe (or who owe you), for the Dues page. */
+/** Admin: every supplier with what you owe them (0 too, so search finds all), for the Dues page. */
 suppliersRouter.get("/dues", requireAdmin, async (_req, res, next) => {
   try {
     await settlePendingReturnCredits();
@@ -426,14 +426,12 @@ suppliersRouter.get("/dues", requireAdmin, async (_req, res, next) => {
         };
       }),
     );
-    const open = rows
-      .filter((row) => Math.abs(row.outstanding) > 0.005)
-      .sort((a, b) => b.outstanding - a.outstanding);
+    rows.sort((a, b) => b.outstanding - a.outstanding);
     res.json({
       data: {
-        totalOwed: round2(open.reduce((sum, r) => sum + Math.max(r.outstanding, 0), 0)),
-        totalAdvance: round2(open.reduce((sum, r) => sum + Math.max(-r.outstanding, 0), 0)),
-        suppliers: open,
+        totalOwed: round2(rows.reduce((sum, r) => sum + Math.max(r.outstanding, 0), 0)),
+        totalAdvance: round2(rows.reduce((sum, r) => sum + Math.max(-r.outstanding, 0), 0)),
+        suppliers: rows,
       },
     });
   } catch (error) {
