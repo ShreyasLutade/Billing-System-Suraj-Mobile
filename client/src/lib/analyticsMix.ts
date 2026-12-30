@@ -42,13 +42,6 @@ export const MIX = {
     softDark: "rgba(245,158,11,0.2)",
     inkDark: "#FBBF24",
   },
-  received: {
-    color: "#14B8A6",
-    soft: "#E3F7F4",
-    ink: "#0F857A",
-    softDark: "rgba(20,184,166,0.2)",
-    inkDark: "#5EEAD4",
-  },
   exchange: {
     color: "#0EA5E9",
     soft: "#E0F2FE",

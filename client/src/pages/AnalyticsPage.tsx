@@ -525,6 +525,7 @@ export function AnalyticsPage() {
           name: "Cash received",
           value: summary.cash,
           share: shares?.cash ?? 0,
+          dues: summary.dueReceived.cash,
           colors: MIX.cash,
           icon: Banknote,
         },
@@ -533,6 +534,7 @@ export function AnalyticsPage() {
           name: "Online · UPI",
           value: summary.online,
           share: shares?.online ?? 0,
+          dues: summary.dueReceived.online,
           colors: MIX.online,
           icon: MonitorSmartphone,
         },
@@ -541,6 +543,7 @@ export function AnalyticsPage() {
           name: "Card",
           value: summary.card,
           share: shares?.card ?? 0,
+          dues: summary.dueReceived.card,
           colors: MIX.card,
           icon: CreditCard,
         },
@@ -549,33 +552,16 @@ export function AnalyticsPage() {
           name: "Financed (EMI)",
           value: summary.finance,
           share: shares?.finance ?? 0,
+          dues: 0,
           colors: MIX.finance,
           icon: ChartColumn,
-        },
-        {
-          key: "received",
-          name: "Dues received",
-          value: summary.dueReceived.total,
-          share: 0,
-          colors: MIX.received,
-          icon: HandCoins,
-          // No share bar: this money is already in the rows above.
-          note:
-            [
-              ["cash", summary.dueReceived.cash] as const,
-              ["online", summary.dueReceived.online] as const,
-              ["card", summary.dueReceived.card] as const,
-            ]
-              .filter(([, amount]) => amount > 0)
-              .map(([name, amount]) => `${formatRupees(amount)} ${name}`)
-              .join(" · ")
-              .replace(/^(?=.)/, "Included above: ") || "None in this period",
         },
         {
           key: "due",
           name: "Due created",
           value: summary.due,
           share: shares?.due ?? 0,
+          dues: 0,
           colors: MIX.due,
           icon: Clock3,
         },
@@ -805,27 +791,29 @@ export function AnalyticsPage() {
                             className="shrink-0 text-sm font-bold tabular-nums text-ink-900"
                           />
                         </span>
-                        {"note" in kpi ? (
-                          <span className="mt-0.5 block text-[11px] font-semibold tabular-nums text-ink-500">
-                            {kpi.note}
+                        <span className="mt-1.5 flex items-center gap-2">
+                          <span className="h-1 flex-1 overflow-hidden rounded-full bg-ink-900/[0.06] dark:bg-white/10">
+                            <motion.span
+                              className="block h-full rounded-full"
+                              style={{ background: kpi.colors.color, originX: 0 }}
+                              initial={{ scaleX: 0 }}
+                              whileInView={{ scaleX: Math.min(kpi.share, 100) / 100 }}
+                              viewport={{ once: true }}
+                              transition={{ type: "spring", stiffness: 120, damping: 22, delay: 0.2 }}
+                            />
                           </span>
-                        ) : (
-                          <span className="mt-1.5 flex items-center gap-2">
-                            <span className="h-1 flex-1 overflow-hidden rounded-full bg-ink-900/[0.06] dark:bg-white/10">
-                              <motion.span
-                                className="block h-full rounded-full"
-                                style={{ background: kpi.colors.color, originX: 0 }}
-                                initial={{ scaleX: 0 }}
-                                whileInView={{ scaleX: Math.min(kpi.share, 100) / 100 }}
-                                viewport={{ once: true }}
-                                transition={{ type: "spring", stiffness: 120, damping: 22, delay: 0.2 }}
-                              />
-                            </span>
-                            <span className="w-11 shrink-0 text-right text-[11px] font-semibold tabular-nums text-ink-500">
-                              {formatShare(kpi.share)}
-                            </span>
+                          <span className="w-11 shrink-0 text-right text-[11px] font-semibold tabular-nums text-ink-500">
+                            {formatShare(kpi.share)}
                           </span>
-                        )}
+                        </span>
+                        {kpi.dues > 0 ? (
+                          <span
+                            className="mt-1 block text-[11px] font-semibold tabular-nums"
+                            style={{ color: dark ? kpi.colors.inkDark : kpi.colors.ink }}
+                          >
+                            {formatRupees(kpi.dues)} from dues
+                          </span>
+                        ) : null}
                       </span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-ink-300" aria-hidden />
                     </Link>
