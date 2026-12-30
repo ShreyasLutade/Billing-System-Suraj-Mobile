@@ -6,6 +6,7 @@ import {
   ChartColumn,
   Clock3,
   CreditCard,
+  HandCoins,
   MonitorSmartphone,
   Search,
   type LucideIcon,
@@ -78,6 +79,13 @@ const MODE_META: Record<
     colors: MIX.finance,
     icon: ChartColumn,
   },
+  received: {
+    name: "Dues received",
+    verb: "Dues received",
+    countLabel: "Payments",
+    colors: MIX.received,
+    icon: HandCoins,
+  },
   due: {
     name: "Due",
     verb: "Due created",
@@ -99,6 +107,8 @@ function amountFor(row: SourceRow, mode: PaymentMode) {
   if (mode === "online") return row.onlineAmount;
   if (mode === "card") return row.cardAmount;
   if (mode === "due") return row.dueAmount;
+  if (mode === "received")
+    return row.kind === "DUE_RECEIVED" ? row.cashAmount + row.onlineAmount + row.cardAmount : 0;
   return row.financeAmount;
 }
 
@@ -130,7 +140,8 @@ function readMode(search: URLSearchParams): PaymentMode {
     raw === "card" ||
     raw === "finance" ||
     raw === "cash" ||
-    raw === "due"
+    raw === "due" ||
+    raw === "received"
   )
     return raw;
   return "cash";
@@ -227,7 +238,9 @@ export function AnalyticsPaymentsPage() {
           ? summary?.card ?? 0
           : mode === "due"
             ? summary?.due ?? 0
-            : summary?.finance ?? 0;
+            : mode === "received"
+              ? summary?.dueReceived.total ?? 0
+              : summary?.finance ?? 0;
   const share = mixTotal > 0 ? Math.round((modeTotal / mixTotal) * 100) : 0;
 
   function setMode(next: PaymentMode) {
@@ -245,13 +258,14 @@ export function AnalyticsPaymentsPage() {
         Payment breakdown · {data?.periodLabel || "All time"}
       </p>
 
-      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
         {(
           [
             ["cash", MODE_META.cash, summary?.cash ?? 0],
             ["online", MODE_META.online, summary?.online ?? 0],
             ["card", MODE_META.card, summary?.card ?? 0],
             ["finance", MODE_META.finance, summary?.finance ?? 0],
+            ["received", MODE_META.received, summary?.dueReceived.total ?? 0],
             ["due", MODE_META.due, summary?.due ?? 0],
           ] as const
         ).map(([key, item, value]) => {
@@ -388,6 +402,10 @@ export function AnalyticsPaymentsPage() {
                   ? query.trim()
                     ? "No dues match"
                     : "No dues created in this period"
+                  : mode === "received"
+                    ? query.trim()
+                      ? "No dues received match"
+                      : "No dues received in this period"
                   : query.trim()
                     ? `No ${mode} payments match`
                     : `No ${mode} payments`
@@ -397,6 +415,8 @@ export function AnalyticsPaymentsPage() {
                   ? "Try another search, or clear the search box."
                   : mode === "due"
                     ? "Bills with an amount left to pay will show here."
+                    : mode === "received"
+                      ? "Money you get in Dues will show here."
                     : "Bills with this payment mode will show here."
               }
             />
@@ -433,7 +453,7 @@ export function AnalyticsPaymentsPage() {
                       {row.customerName}
                     </p>
                     <p className="mt-0.5 truncate text-xs text-ink-400">
-                      {row.invoiceNumber}
+                      {row.noBill ? "No bill" : row.invoiceNumber}
                       <span className="mx-1.5 opacity-50">·</span>
                       {format(new Date(row.paidAt || row.billDate), "dd MMM")}
                     </p>
@@ -442,8 +462,14 @@ export function AnalyticsPaymentsPage() {
                         className="mt-1 text-[11.5px] font-semibold"
                         style={{ color: dark ? MIX.due.inkDark : MIX.due.ink }}
                       >
-                        ● Due received · bill of{" "}
-                        {format(new Date(row.billDate), "dd MMM")}
+                        ● {mode === "received"
+                          ? row.cashAmount > 0
+                            ? "Cash"
+                            : row.onlineAmount > 0
+                              ? "Online"
+                              : "Card"
+                          : "Due received"}
+                        {row.noBill ? null : ` · bill of ${format(new Date(row.billDate), "dd MMM")}`}
                       </p>
                     ) : null}
                     {mode === "finance" && row.financeLabel ? (
@@ -464,7 +490,7 @@ export function AnalyticsPaymentsPage() {
                     <p className="font-display text-base font-bold tabular-nums text-ink-900">
                       {formatINR(amount)}
                     </p>
-                    {amount + 0.005 < row.billTotal ? (
+                    {!row.noBill && amount + 0.005 < row.billTotal ? (
                       <p className="mt-0.5 text-[11px] text-ink-400">
                         of {formatINR(row.billTotal)} bill
                       </p>

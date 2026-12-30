@@ -195,6 +195,8 @@ export type AnalyticsSummary = {
     card: number;
     finance: number;
     due: number;
+    /** Dues paid in the period; already counted in cash / online / card. */
+    dueReceived: { total: number; cash: number; online: number; card: number };
     bills: number;
     collected: number;
     mixTotal: number;
@@ -276,6 +278,8 @@ export type AnalyticsSummary = {
     entryId?: string;
     /** SALE: paid when billed. DUE_RECEIVED: a due paid on `paidAt`. */
     kind?: "SALE" | "DUE_RECEIVED";
+    /** DUE_RECEIVED for a person's due with no bill behind it. */
+    noBill?: boolean;
     paidAt?: string | null;
     invoiceNumber: string;
     customerName: string;

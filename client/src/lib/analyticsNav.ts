@@ -1,6 +1,6 @@
 import type { AnalyticsPeriodValue } from "../components/PeriodFilter";
 
-export type PaymentMode = "cash" | "online" | "card" | "finance" | "due";
+export type PaymentMode = "cash" | "online" | "card" | "finance" | "due" | "received";
 
 function periodSearchParams(
   period: AnalyticsPeriodValue,

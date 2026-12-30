@@ -145,6 +145,7 @@ function summarySentence(
   collected: number,
   bills: number,
   profit: number,
+  dues: number,
 ) {
   const when =
     period === "all"
@@ -152,12 +153,13 @@ function summarySentence(
       : period === "custom"
         ? `From ${label}`
         : label;
+  if (bills === 0 && dues > 0) return `${when}, you collected ${formatRupees(collected)} from dues.`;
   if (bills === 0) {
     return period === "all" ? "No bills yet." : `${when}: no bills yet.`;
   }
   return `${when}, you collected ${formatRupees(collected)} from ${bills} bill${
     bills === 1 ? "" : "s"
-  } and made ${formatRupees(profit)} profit.`;
+  }${dues > 0 ? " and dues," : ""} and made ${formatRupees(profit)} profit.`;
 }
 
 /** Small uppercase heading above a group of cards. */
@@ -551,6 +553,25 @@ export function AnalyticsPage() {
           icon: ChartColumn,
         },
         {
+          key: "received",
+          name: "Dues received",
+          value: summary.dueReceived.total,
+          share: 0,
+          colors: MIX.received,
+          icon: HandCoins,
+          // No share bar: this money is already in the rows above.
+          note:
+            [
+              ["cash", summary.dueReceived.cash] as const,
+              ["online", summary.dueReceived.online] as const,
+              ["card", summary.dueReceived.card] as const,
+            ]
+              .filter(([, amount]) => amount > 0)
+              .map(([name, amount]) => `${formatRupees(amount)} ${name}`)
+              .join(" · ")
+              .replace(/^(?=.)/, "Included above: ") || "None in this period",
+        },
+        {
           key: "due",
           name: "Due created",
           value: summary.due,
@@ -640,7 +661,7 @@ export function AnalyticsPage() {
                     </motion.span>
                   ) : null}
                   <p className="mt-3 max-w-sm text-[13.5px] leading-relaxed text-[#C4CEDD]">
-                    {summarySentence(data.period, data.periodLabel, summary.collected, summary.bills, profitAmount)}
+                    {summarySentence(data.period, data.periodLabel, summary.collected, summary.bills, profitAmount, summary.dueReceived.total)}
                   </p>
 
                   <div className="mt-4 grid w-full grid-cols-3 gap-1.5 sm:gap-2">
@@ -784,21 +805,27 @@ export function AnalyticsPage() {
                             className="shrink-0 text-sm font-bold tabular-nums text-ink-900"
                           />
                         </span>
-                        <span className="mt-1.5 flex items-center gap-2">
-                          <span className="h-1 flex-1 overflow-hidden rounded-full bg-ink-900/[0.06] dark:bg-white/10">
-                            <motion.span
-                              className="block h-full rounded-full"
-                              style={{ background: kpi.colors.color, originX: 0 }}
-                              initial={{ scaleX: 0 }}
-                              whileInView={{ scaleX: Math.min(kpi.share, 100) / 100 }}
-                              viewport={{ once: true }}
-                              transition={{ type: "spring", stiffness: 120, damping: 22, delay: 0.2 }}
-                            />
+                        {"note" in kpi ? (
+                          <span className="mt-0.5 block text-[11px] font-semibold tabular-nums text-ink-500">
+                            {kpi.note}
                           </span>
-                          <span className="w-11 shrink-0 text-right text-[11px] font-semibold tabular-nums text-ink-500">
-                            {formatShare(kpi.share)}
+                        ) : (
+                          <span className="mt-1.5 flex items-center gap-2">
+                            <span className="h-1 flex-1 overflow-hidden rounded-full bg-ink-900/[0.06] dark:bg-white/10">
+                              <motion.span
+                                className="block h-full rounded-full"
+                                style={{ background: kpi.colors.color, originX: 0 }}
+                                initial={{ scaleX: 0 }}
+                                whileInView={{ scaleX: Math.min(kpi.share, 100) / 100 }}
+                                viewport={{ once: true }}
+                                transition={{ type: "spring", stiffness: 120, damping: 22, delay: 0.2 }}
+                              />
+                            </span>
+                            <span className="w-11 shrink-0 text-right text-[11px] font-semibold tabular-nums text-ink-500">
+                              {formatShare(kpi.share)}
+                            </span>
                           </span>
-                        </span>
+                        )}
                       </span>
                       <ChevronRight className="h-4 w-4 shrink-0 text-ink-300" aria-hidden />
                     </Link>

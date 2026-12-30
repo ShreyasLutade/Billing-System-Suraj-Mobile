@@ -88,7 +88,7 @@ type BillRow = {
 
 type PayMethod = "cash" | "online" | "card";
 
-/** A due paid in the period: money received that day, for an older (or same-day) bill. */
+/** A due paid in the period: money received that day, for an older (or same-day) bill, or for a person's due with no bill. */
 type DueCollection = {
   id: string;
   billId: string;
@@ -96,6 +96,7 @@ type DueCollection = {
   customerName: string;
   billDate: Date;
   billTotal: number;
+  noBill: boolean;
   paidAt: Date;
   method: PayMethod;
   amount: number;
@@ -216,8 +217,10 @@ function summarizeBills(bills: BillRow[], collections: DueCollection[] = []) {
   );
 
   // Dues received in the period count on the day they were paid.
+  const dueReceived = { cash: 0, online: 0, card: 0 };
   for (const collection of collections) {
     summary[collection.method] += collection.amount;
+    dueReceived[collection.method] += collection.amount;
   }
 
   const mixTotal =
@@ -235,6 +238,13 @@ function summarizeBills(bills: BillRow[], collections: DueCollection[] = []) {
     card: round2(summary.card),
     finance: round2(summary.finance),
     due: round2(summary.due),
+    // Already counted in cash / online / card above.
+    dueReceived: {
+      total: round2(dueReceived.cash + dueReceived.online + dueReceived.card),
+      cash: round2(dueReceived.cash),
+      online: round2(dueReceived.online),
+      card: round2(dueReceived.card),
+    },
     bills: summary.bills,
     cost: round2(summary.cost),
     profit: round2(summary.profit),
@@ -393,6 +403,7 @@ function mapPaymentSources(bills: BillRow[], collections: DueCollection[] = []) 
     billDate: c.billDate.toISOString(),
     paidAt: c.paidAt.toISOString(),
     billTotal: c.billTotal,
+    noBill: c.noBill,
     cashAmount: c.method === "cash" ? c.amount : 0,
     onlineAmount: c.method === "online" ? c.amount : 0,
     cardAmount: c.method === "card" ? c.amount : 0,
@@ -404,7 +415,7 @@ function mapPaymentSources(bills: BillRow[], collections: DueCollection[] = []) 
   return [...sales, ...received];
 }
 
-/** Dues paid in the period by cash / online / card (shop bills only). */
+/** Dues paid in the period by cash / online / card: shop bills and dues with no bill. */
 async function loadDueCollections(
   paidAtFilter: ReturnType<typeof toDateFilter>,
 ): Promise<DueCollection[]> {
@@ -412,7 +423,7 @@ async function loadDueCollections(
     where: {
       method: { in: ["cash", "online", "card"] },
       amount: { gt: 0 },
-      bill: { withGst: false, noPurchase: false },
+      bill: { OR: [{ withGst: false }, { noPurchase: true }] },
       ...(paidAtFilter ? { paidAt: paidAtFilter } : {}),
     },
     orderBy: { paidAt: "desc" },
@@ -429,6 +440,7 @@ async function loadDueCollections(
           billDate: true,
           payableAmount: true,
           grandTotal: true,
+          noPurchase: true,
         },
       },
     },
@@ -440,6 +452,7 @@ async function loadDueCollections(
     customerName: row.bill.customerName,
     billDate: row.bill.billDate,
     billTotal: round2(row.bill.payableAmount || row.bill.grandTotal),
+    noBill: row.bill.noPurchase,
     paidAt: row.paidAt,
     method: row.method as PayMethod,
     amount: round2(row.amount),
@@ -951,6 +964,7 @@ analyticsRouter.get("/summary", async (req, res, next) => {
           card: summary.card,
           finance: summary.finance,
           due: summary.due,
+          dueReceived: summary.dueReceived,
           bills: summary.bills,
           cost: summary.cost,
           profit: summary.profit,
