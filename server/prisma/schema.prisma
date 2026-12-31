@@ -625,7 +625,6 @@ model AccCustomer {
 
   @@index([groupId])
   @@index([name])
-
   @@index([phone])
 }
 
@@ -741,16 +740,21 @@ model AccSupplier {
 
 /// Stock bought in one go (from a supplier or opening stock).
 model AccPurchase {
-  id            String            @id @default(cuid())
-  supplierId    String?
-  purchaseDate  DateTime          @default(now())
-  billNo        String            @default("")
-  total         Float             @default(0)
-  note          String            @default("")
-  createdByName String?
-  createdAt     DateTime          @default(now())
-  supplier      AccSupplier?      @relation(fields: [supplierId], references: [id])
-  items         AccPurchaseItem[]
+  id              String            @id @default(cuid())
+  supplierId      String?
+  purchaseDate    DateTime          @default(now())
+  billNo          String            @default("")
+  /// What the supplier is owed: the goods, plus transport when it is on their bill
+  total           Float             @default(0)
+  /// Freight on this lot. Kept out of the products' cost price.
+  transportCharge Float             @default(0)
+  /// true: on the supplier's bill; false: paid to the transporter directly
+  transportInBill Boolean           @default(true)
+  note            String            @default("")
+  createdByName   String?
+  createdAt       DateTime          @default(now())
+  supplier        AccSupplier?      @relation(fields: [supplierId], references: [id])
+  items           AccPurchaseItem[]
 
   @@index([supplierId])
   @@index([purchaseDate])
@@ -792,28 +796,28 @@ model AccCounter {
 
 /// A shop worker (no login of their own): attendance and money given are tracked.
 model Staff {
-  id            String            @id @default(cuid())
-  name          String
-  phone         String            @default("")
-  active        Boolean           @default(true)
+  id              String            @id @default(cuid())
+  name            String
+  phone           String            @default("")
+  active          Boolean           @default(true)
   /// Auto salary: on salaryDay each month, salaryAmount is added as a SALARY entry
-  autoSalary    Boolean           @default(false)
-  salaryAmount  Float             @default(0)
+  autoSalary      Boolean           @default(false)
+  salaryAmount    Float             @default(0)
   /// 1–31 (short months use their last day)
-  salaryDay     Int               @default(1)
+  salaryDay       Int               @default(1)
   /// CASH | ONLINE
-  salaryMode    String            @default("CASH")
+  salaryMode      String            @default("CASH")
   /// yyyy-mm-dd the auto salary was turned on (nothing before it is added)
-  autoSince     String            @default("")
+  autoSince       String            @default("")
   /// yyyy-mm of the last month handled (an entry deleted by hand is not re-added)
-  lastAutoMonth String            @default("")
+  lastAutoMonth   String            @default("")
   /// Not used any more; kept so the live database doesn't lose the column on deploy
-  joinedOn      String            @default("")
+  joinedOn        String            @default("")
   /// yyyy-mm-dd up to which days were filled in as present automatically
-  autoPresentUpTo String          @default("")
-  createdAt     DateTime          @default(now())
-  attendance    StaffAttendance[]
-  payments      StaffPayment[]
+  autoPresentUpTo String            @default("")
+  createdAt       DateTime          @default(now())
+  attendance      StaffAttendance[]
+  payments        StaffPayment[]
 }
 
 /// One day of attendance. Days with no row before today count as absent.

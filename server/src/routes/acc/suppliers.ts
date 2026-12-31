@@ -11,6 +11,9 @@ import { money } from "../../services/pdf";
 /** Note on the opening-balance entry ("Previous pending amount"). */
 const PREVIOUS_DUE_NOTE = "Previous pending amount";
 
+/** Freight that is part of what the supplier is owed (0 when paid to the transporter). */
+const billedTransport = (p: { transportCharge: number; transportInBill: boolean }) => (p.transportInBill ? p.transportCharge : 0);
+
 export const accSuppliersRouter = Router();
 
 function badRequest(res: import("express").Response, error: z.ZodError) {
@@ -271,7 +274,7 @@ async function supplierAccount(id: string) {
       id: p.id,
       previousDue: !p.items.length,
       detail: p.items.length
-        ? `${p.items.length} product${p.items.length === 1 ? "" : "s"} · ${p.items.reduce((a, i) => a + i.qty, 0)} pcs`
+        ? `${p.items.length} product${p.items.length === 1 ? "" : "s"} · ${p.items.reduce((a, i) => a + i.qty, 0)} pcs${billedTransport(p) > 0 ? " + transport" : ""}`
         : p.note || PREVIOUS_DUE_NOTE,
       reference: p.billNo,
       debit: p.total,
@@ -314,6 +317,8 @@ async function supplierAccount(id: string) {
       purchaseDate: p.purchaseDate,
       billNo: p.billNo,
       total: p.total,
+      transportCharge: p.transportCharge,
+      transportInBill: p.transportInBill,
       note: p.note,
       createdByName: p.createdByName,
       previousDue: !p.items.length,
@@ -388,11 +393,14 @@ accSuppliersRouter.get("/suppliers/:id/pdf", async (req, res, next) => {
           { key: "cost", label: "Cost", width: 14, align: "right" },
           { key: "amount", label: "Amount", width: 18, align: "right" },
         ],
-        rows: [...a.purchases].reverse().flatMap((p) =>
-          p.items.map((i) => ({
+        rows: [...a.purchases].reverse().flatMap((p) => [
+          ...p.items.map((i) => ({
             cells: { date: pdfDay(p.purchaseDate), item: i.name, qty: String(i.qty), cost: money(i.unitCost), amount: money(i.amount) },
           })),
-        ),
+          ...(billedTransport(p) > 0
+            ? [{ cells: { date: pdfDay(p.purchaseDate), item: "Transport charges", qty: "", cost: "", amount: money(p.transportCharge) } }]
+            : []),
+        ]),
         total: { item: "Total", qty: String(a.pieces), amount: money(a.purchased) },
         empty: "Nothing bought yet.",
       },
@@ -468,6 +476,9 @@ const purchaseSchema = z.object({
   billNo: z.string().trim().max(40).default(""),
   note: z.string().trim().max(300).default(""),
   paidNow: z.coerce.number().min(0).max(100_000_000).default(0),
+  transportCharge: z.coerce.number().min(0).max(10_000_000).default(0),
+  /** false: paid to the transporter, so it is not owed to the supplier. */
+  transportInBill: z.boolean().default(true),
   /** Money already owed to this supplier from before (added once, as an opening balance). */
   previousDue: z.coerce.number().min(0).max(100_000_000).default(0),
   /** Ticked "Add to godown": these pieces go to the godown, not the shop. */
@@ -545,13 +556,15 @@ accSuppliersRouter.post("/purchases", async (req, res, next) => {
         }
         items.push({ productId: productId!, qty: item.qty, unitCost: item.unitCost, sellingPrice: item.sellingPrice, wholesalePrice: item.wholesalePrice });
       }
-      const total = round2(items.reduce((a, i) => a + i.qty * i.unitCost, 0));
+      const transport = { transportCharge: input.opening ? 0 : round2(input.transportCharge), transportInBill: input.transportInBill };
+      const total = round2(items.reduce((a, i) => a + i.qty * i.unitCost, 0) + billedTransport(transport));
       const created = await tx.accPurchase.create({
         data: {
           supplierId,
           billNo: input.billNo,
           note: input.opening ? input.note || "Opening stock" : input.note,
           total,
+          ...transport,
           createdByName: by,
           items: { create: items.map((i) => ({ productId: i.productId, qty: i.qty, unitCost: i.unitCost })) },
         },
@@ -637,6 +650,8 @@ accSuppliersRouter.get("/purchases/:id", async (req, res, next) => {
         note: p.note,
         purchaseDate: p.purchaseDate,
         total: p.total,
+        transportCharge: p.transportCharge,
+        transportInBill: p.transportInBill,
         toGodown,
         items: p.items.map((i) => ({ id: i.id, productId: i.productId, qty: i.qty, unitCost: i.unitCost })),
       },
@@ -716,6 +731,9 @@ accSuppliersRouter.put("/purchases/:id", requireAdmin, async (req, res, next) =>
         billNo: z.string().trim().max(40).default(""),
         /** yyyy-mm-dd (IST). */
         date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+        /** Left out: stays as saved. */
+        transportCharge: z.coerce.number().min(0).max(10_000_000).optional(),
+        transportInBill: z.boolean().optional(),
         items: z
           .array(
             z
@@ -868,12 +886,17 @@ accSuppliersRouter.put("/purchases/:id", requireAdmin, async (req, res, next) =>
           });
         }
       }
-      const total = round2(input.items.reduce((a, i) => a + i.qty * i.unitCost, 0));
+      const transport = {
+        transportCharge: purchase.supplierId ? round2(input.transportCharge ?? purchase.transportCharge) : 0,
+        transportInBill: input.transportInBill ?? purchase.transportInBill,
+      };
+      const total = round2(input.items.reduce((a, i) => a + i.qty * i.unitCost, 0) + billedTransport(transport));
       await tx.accPurchase.update({
         where: { id: purchase.id },
         data: {
           billNo: input.billNo,
           total,
+          ...transport,
           ...(input.date && input.date !== istDateString(purchase.purchaseDate)
             ? { purchaseDate: new Date(`${input.date}T12:00:00.000+05:30`) }
             : {}),
@@ -1063,7 +1086,11 @@ accSuppliersRouter.put("/purchase-items/:id/cost", async (req, res, next) => {
       const item = await tx.accPurchaseItem.findUniqueOrThrow({ where: { id: req.params.id }, include: { product: true } });
       await tx.accPurchaseItem.update({ where: { id: item.id }, data: { unitCost: cost } });
       const all = await tx.accPurchaseItem.findMany({ where: { purchaseId: item.purchaseId } });
-      await tx.accPurchase.update({ where: { id: item.purchaseId }, data: { total: round2(all.reduce((a, i) => a + i.qty * i.unitCost, 0)) } });
+      const purchase = await tx.accPurchase.findUniqueOrThrow({ where: { id: item.purchaseId } });
+      await tx.accPurchase.update({
+        where: { id: item.purchaseId },
+        data: { total: round2(all.reduce((a, i) => a + i.qty * i.unitCost, 0) + billedTransport(purchase)) },
+      });
       await tx.accStockMove.updateMany({ where: { refId: item.purchaseId, productId: item.productId, unitCost: 0 }, data: { unitCost: cost } });
       // Product cost: set it if unknown, else blend with what's in stock.
       const p = item.product;

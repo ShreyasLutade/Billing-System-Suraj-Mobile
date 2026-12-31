@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboa
 import { textMatch } from "../lib/textMatch";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import clsx from "clsx";
-import { Archive, Check, ChevronDown, FileDown, Info, Loader2, Plus, Search, Share2, Trash2, Wallet } from "lucide-react";
+import { Archive, Check, ChevronDown, FileDown, Info, Loader2, Plus, Search, Share2, Trash2, Truck, Wallet } from "lucide-react";
 import { BackLink, SearchClearButton } from "../components/ui";
 import { PaySupplierModal } from "../components/PaySupplierModal";
 import {
@@ -641,6 +641,9 @@ export function AccStockInPage() {
   const [lines, setLines] = useState<InLine[]>(() => Array.from({ length: 5 }, emptyStockSheetLine));
   const [paid, setPaid] = useState("");
   const [method, setMethod] = useState<"CASH" | "UPI">("CASH");
+  const [transport, setTransport] = useState("");
+  /** On the supplier's bill (owed to them), or paid to the transporter directly. */
+  const [transportInBill, setTransportInBill] = useState(true);
   const [toGodown, setToGodown] = useState(false);
   const [busy, setBusy] = useState(false);
   /** Old stock already in the shop: no supplier and nothing to pay. */
@@ -666,6 +669,8 @@ export function AccStockInPage() {
         if (data.supplier) setSupplierId(data.supplier.id);
         else setOldStock(true);
         setToGodown(data.toGodown);
+        setTransport(data.transportCharge ? String(data.transportCharge) : "");
+        setTransportInBill(data.transportInBill);
       })
       .catch((err) => setLoadError(errorText(err)));
   }, [purchaseId]);
@@ -725,7 +730,10 @@ export function AccStockInPage() {
   }, [preselect, catalog]);
 
   const enteredLines = lines.filter(isStockSheetLineActive);
-  const total = enteredLines.reduce((a, l) => a + lineAmount(l), 0);
+  const goodsTotal = enteredLines.reduce((a, l) => a + lineAmount(l), 0);
+  const transportCharge = oldStock ? 0 : Math.max(Math.round((Number(transport) || 0) * 100) / 100, 0);
+  /** What the supplier is owed for this purchase. */
+  const total = Math.round((goodsTotal + (transportInBill ? transportCharge : 0)) * 100) / 100;
   const pieces = enteredLines.reduce((a, l) => a + (Math.floor(Number(l.qty)) || 0), 0);
   const paidNow = Math.min(Number(paid) || 0, total);
   const hasSupplier = supplierMode === "NEW" || Boolean(supplierId);
@@ -734,6 +742,15 @@ export function AccStockInPage() {
   function choosePayment(nextMethod: "CASH" | "UPI") {
     setMethod(nextMethod);
     if (!(Number(paid) > 0)) setPaid(total > 0 ? String(total) : "");
+  }
+
+  /** Full payment already chosen: keep it full when transport changes the total. */
+  function changeTransport(value: string, inBill: boolean) {
+    if (total > 0 && Number(paid) === total) {
+      setPaid(String(Math.round((goodsTotal + (inBill ? Math.max(Number(value) || 0, 0) : 0)) * 100) / 100));
+    }
+    setTransport(value);
+    setTransportInBill(inBill);
   }
 
   function focusInvalid(selector: string, message: string) {
@@ -831,6 +848,8 @@ export function AccStockInPage() {
         await accApi.updatePurchase(purchaseId, {
           billNo: billNo.trim(),
           date: billDate,
+          transportCharge,
+          transportInBill,
           items: linesForSave.map(({ line: l }) => ({
             ...(l.itemId && l.product ? { id: l.itemId } : l.product ? { productId: l.product.id } : {
               newProduct: {
@@ -867,6 +886,8 @@ export function AccStockInPage() {
                 : { supplierId }),
               paidNow,
               previousDue,
+              transportCharge,
+              transportInBill,
             }),
         paidMethod: method,
         toGodown: godown && toGodown,
@@ -1023,6 +1044,9 @@ export function AccStockInPage() {
                   <input type="date" value={billDate} onChange={(e) => setBillDate(e.target.value)} />
                 </label>
               </div>
+            ) : null}
+            {!oldStock ? (
+              <TransportField amount={transport} charge={transportCharge} inBill={transportInBill} goodsTotal={goodsTotal} onChange={changeTransport} />
             ) : null}
             {!oldStock && !editing ? (
             <div className="acc-payment-options is-stock">
@@ -1528,6 +1552,64 @@ function BulkStockSheet({
           </button>
         </div>
       </Sheet>
+    </div>
+  );
+}
+
+/** Freight on this lot, and who it was paid to: that decides if the supplier is owed it. */
+function TransportField({
+  amount,
+  charge,
+  inBill,
+  goodsTotal,
+  onChange,
+}: {
+  amount: string;
+  charge: number;
+  inBill: boolean;
+  goodsTotal: number;
+  onChange: (amount: string, inBill: boolean) => void;
+}) {
+  return (
+    <div className={clsx("acc-stock-transport", charge > 0 && "is-on")}>
+      <label>
+        <Truck aria-hidden />
+        <span>
+          <b>Transport charges</b>
+          <small>Optional</small>
+        </span>
+        <div className="acc-money-input">
+          <b>₹</b>
+          <input
+            type="number"
+            inputMode="decimal"
+            min="0"
+            step="0.01"
+            value={amount}
+            onChange={(e) => onChange(e.target.value, inBill)}
+            onFocus={(e) => e.currentTarget.select()}
+            placeholder="0"
+            aria-label="Transport charges"
+          />
+        </div>
+      </label>
+      {charge > 0 ? (
+        <>
+          <Segmented
+            value={inBill ? "BILL" : "OWN"}
+            onChange={(v) => onChange(amount, v === "BILL")}
+            options={[
+              { value: "BILL", label: "In supplier bill" },
+              { value: "OWN", label: "Paid to transporter" },
+            ]}
+          />
+          <p>
+            {inBill
+              ? `Products ${inr(goodsTotal)} + transport ${inr(charge)}`
+              : `${inr(charge)} is saved here but not added to the supplier's due.`}
+          </p>
+        </>
+      ) : null}
     </div>
   );
 }

@@ -244,6 +244,8 @@ export type AccPurchaseForEdit = {
   note: string;
   purchaseDate: string;
   total: number;
+  transportCharge: number;
+  transportInBill: boolean;
   toGodown: boolean;
   items: Array<{ id: string; productId: string; qty: number; unitCost: number }>;
 };
@@ -267,7 +269,10 @@ export type AccSupplierDetail = {
     id: string;
     purchaseDate: string;
     billNo: string;
+    /** Goods, plus transport when it is on the supplier's bill. */
     total: number;
+    transportCharge: number;
+    transportInBill: boolean;
     note: string;
     createdByName: string | null;
     /** Opening balance entry ("Previous pending amount"), no items. */
@@ -553,6 +558,8 @@ export const accApi = {
     body: {
       billNo: string;
       date: string;
+      transportCharge: number;
+      transportInBill: boolean;
       items: Array<{
         id?: string;
         productId?: string;
@@ -576,6 +583,9 @@ export const accApi = {
     billNo?: string;
     note?: string;
     paidNow?: number;
+    transportCharge?: number;
+    /** false: paid to the transporter, not owed to the supplier. */
+    transportInBill?: boolean;
     /** Money already owed to this supplier from before (opening balance). */
     previousDue?: number;
     paidMethod?: string;

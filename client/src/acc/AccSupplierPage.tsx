@@ -247,6 +247,15 @@ export function AccSupplierPage() {
                           <SegregateLink product={{ id: i.productId, categoryName: i.categoryName }} className="acc-seg-link" />
                         </li>
                       ))}
+                      {p.transportCharge > 0 ? (
+                        <li>
+                          <span className="acc-bv-item-text">
+                            <strong>Transport charges</strong>
+                            <small>{p.transportInBill ? "In supplier bill" : "Paid to transporter, not in the total"}</small>
+                          </span>
+                          <b className="acc-bv-amount">{inr(p.transportCharge)}</b>
+                        </li>
+                      ) : null}
                       {isAdmin && !p.previousDue ? (
                         <li className="acc-pe-edit-row">
                           <button type="button" className="acc-btn" onClick={() => navigate(`/acc/purchases/${p.id}/edit`)}>
