@@ -50,6 +50,8 @@ export default function ShopApp() {
 
   const data = settled ? loaded : null;
   const phones = useMemo(() => data?.phones ?? [], [data]);
+  /** With no new phones listed there is nothing to switch between. */
+  const usedOnly = phones.every((phone) => phone.condition === "USED");
   // The switch and the search box answer at once; the list follows.
   const listKind = useDeferredValue(kind);
   const listQuery = useDeferredValue(query).trim();
@@ -206,8 +208,8 @@ export default function ShopApp() {
               <BrandRail brands={brands} active={activeBrand} onPick={setBrand} />
             ) : null}
 
-            <div ref={bar} className="sx-bar">
-              <KindSwitch kind={kind} onPick={setKind} />
+            <div ref={bar} className="sx-bar" data-only={usedOnly || undefined}>
+              {usedOnly ? <p className="sx-only">Second hand phones</p> : <KindSwitch kind={kind} onPick={setKind} />}
               <button
                 type="button"
                 className="sx-round sx-glass sx-bar-search"

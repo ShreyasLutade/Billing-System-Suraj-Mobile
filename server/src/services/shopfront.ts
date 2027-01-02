@@ -176,6 +176,8 @@ export function clearShopfront() {
  * stay saved in stock, but are neither listed nor served publicly.
  */
 const SHOW_OWN_PHOTOS = false;
+/** For now the website lists second-hand phones only. */
+const SHOW_NEW_PHONES = false;
 
 async function loadSnapshot(): Promise<Snapshot> {
   const units = await prisma.stockItem.findMany({
@@ -195,6 +197,7 @@ async function loadSnapshot(): Promise<Snapshot> {
       continue;
     }
     const phone = toShopPhone(unit, photos.get(unit.id) ?? []);
+    if (!SHOW_NEW_PHONES && phone.condition === "NEW") continue;
     phones.push(phone);
     listedAs.set(unit.id, phone);
     if (key) byModel.set(key, phone);
@@ -221,6 +224,7 @@ export async function shopPhone(id: string): Promise<{ phone: ShopPhone; sold: b
     select: unitSelect,
   });
   if (!unit) return null;
+  if (!SHOW_NEW_PHONES && toShopPhone(unit, []).condition === "NEW") return null;
   // The same new model may still be here as another unit.
   const key = stockPhotoKey(unit);
   if (key) {

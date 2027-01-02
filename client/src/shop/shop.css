@@ -658,6 +658,28 @@ body {
   pointer-events: none;
   transition: opacity 0.25s, transform 0.5s var(--ease);
 }
+.sx-bar[data-only] {
+  justify-content: center;
+  max-width: none;
+  height: 50px;
+}
+.sx-only {
+  height: 50px;
+  margin: 0;
+  padding: 1px 28px 0;
+  border-radius: 99px;
+  background: var(--ink);
+  color: #fff;
+  line-height: 49px;
+  font-weight: 560;
+  white-space: nowrap;
+  box-shadow: 0 12px 26px -12px rgba(6, 34, 45, 0.55);
+}
+/* Out of the row, so the words stay in the middle of the page. */
+.sx-bar[data-only] .sx-bar-search {
+  position: absolute;
+  right: 0;
+}
 .sx-bar-search[data-on] {
   opacity: 1;
   transform: none;
