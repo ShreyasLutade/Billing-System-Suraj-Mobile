@@ -1,3 +1,4 @@
+import { stockPhoto } from "./stock";
 import { useState, type ReactNode } from "react";
 import { backdropOf, satinOf } from "./colors";
 import { photoUrl, type ShopPhone } from "./data";
@@ -52,6 +53,7 @@ function Soon({ phone }: { phone: ShopPhone }) {
 /** The phone's photo, or satin and "coming soon" until it has one. */
 export function Picture({ phone, children }: { phone: ShopPhone; children?: ReactNode }) {
   const cover = phone.photos[0];
+  const stock = cover ? undefined : stockPhoto(phone);
   const [ready, setReady] = useState(false);
   return (
     <span className="sx-picture" data-picture={phone.id} style={{ background: backdropOf(phone.color) }}>
@@ -69,6 +71,11 @@ export function Picture({ phone, children }: { phone: ShopPhone; children?: Reac
             if (img?.complete && img.naturalWidth && !ready) setReady(true);
           }}
         />
+      ) : stock ? (
+        <span className="sx-company">
+          <img src={stock} alt={`${phone.name}, company picture`} loading="lazy" decoding="async" draggable={false} />
+          <small>Company photo</small>
+        </span>
       ) : (
         <Soon phone={phone} />
       )}

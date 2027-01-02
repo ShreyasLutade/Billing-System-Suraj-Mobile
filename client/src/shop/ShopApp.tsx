@@ -1,6 +1,7 @@
 import {
   memo, startTransition, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from "react";
+import { stockPhoto } from "./stock";
 import { MotionConfig } from "framer-motion";
 import { ChevronDown, Phone, Search, X } from "lucide-react";
 import "./shop.css";
@@ -74,7 +75,7 @@ export default function ShopApp() {
     // Real photos first, newest first within each.
     // The ones already shown in "New arrivals" go to the end.
     const rank = (phone: ShopPhone) =>
-      (browsing && newest.includes(phone) ? 2 : 0) + (phone.photos.length ? 0 : 1);
+      (browsing && newest.includes(phone) ? 2 : 0) + (phone.photos.length || stockPhoto(phone) ? 0 : 1);
     return [...found].sort((a, b) => rank(a) - rank(b));
   }, [ofKind, activeBrand, listQuery, browsing, newest]);
 

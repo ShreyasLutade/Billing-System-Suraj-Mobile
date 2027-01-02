@@ -469,6 +469,46 @@ body {
   aspect-ratio: 0.74;
   border-radius: 34px;
 }
+/* A company picture stands whole on a pale stage, not cropped like a real photo. */
+.sx-company {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 90% at 50% 30%, #fff 0%, #eef3f5 55%, #d9e3e7 100%);
+}
+.sx-company img {
+  position: absolute;
+  left: 8%;
+  top: 14%;
+  width: 84%;
+  height: 72%;
+  object-fit: contain;
+  filter: drop-shadow(0 14px 18px rgba(6, 34, 45, 0.22));
+}
+.sx-company small {
+  position: absolute;
+  left: 12px;
+  bottom: 9px;
+  font-size: 10px;
+  color: #5b7078;
+}
+/* The name plate lies over the foot of the wide card. */
+.sx-newest .sx-company img {
+  top: 12%;
+  height: 62%;
+}
+.sx-newest .sx-company small {
+  top: 12px;
+  left: 16px;
+  bottom: auto;
+}
+.sx-gallery-wrap .sx-company img {
+  top: 14%;
+  height: 68%;
+}
+.sx-gallery-wrap .sx-company small {
+  left: 20px;
+  bottom: 30px;
+}
 .sx-picture > img {
   position: absolute;
   inset: 0;
