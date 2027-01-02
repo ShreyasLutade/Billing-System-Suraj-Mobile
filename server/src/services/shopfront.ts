@@ -171,13 +171,19 @@ export function clearShopfront() {
   cached = null;
 }
 
+/**
+ * For now the website shows only the makers' pictures. The shop's own photos
+ * stay saved in stock, but are neither listed nor served publicly.
+ */
+const SHOW_OWN_PHOTOS = false;
+
 async function loadSnapshot(): Promise<Snapshot> {
   const units = await prisma.stockItem.findMany({
     where: { status: "AVAILABLE", NOT: { kind: "ACCESSORY" } },
     select: unitSelect,
     orderBy: { createdAt: "desc" },
   });
-  const photos = await stockPhotos(units);
+  const photos = SHOW_OWN_PHOTOS ? await stockPhotos(units) : new Map<string, string[]>();
   const phones: ShopPhone[] = [];
   const listedAs = new Map<string, ShopPhone>();
   const byModel = new Map<string, ShopPhone>();
